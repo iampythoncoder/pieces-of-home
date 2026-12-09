@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pieces of Home · voice check</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b1020; --panel: #141b31; --line: #26304f; --text: #e8ecf8; --dim: #8f9abb; --accent: #7cc4ff; --warn: #ffb86b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .dim { color: var(--dim); }
+  .bar { display: flex; gap: 10px; align-items: center; margin: 16px 0 24px; flex-wrap: wrap; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 16px; overflow: hidden; }
+  section > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  section h2 { margin: 0; font-size: 17px; }
+  .row { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: start; padding: 9px 16px; border-top: 1px solid #1c2440; }
+  .row:first-of-type { border-top: 0; }
+  .row.playing { background: #1b2848; }
+  .row .where { color: var(--dim); font-size: 12px; }
+  .row .file { color: var(--dim); font: 12px ui-monospace, monospace; white-space: nowrap; }
+  .missing { color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Voice check</h1>
+  <p class="dim">Every spoken line in the game, grouped by character. Lines without a file still use the browser's computer voice in the game. Make them with <code>node tools/make-voices.js</code>.</p>
+  <div class="bar"><button id="all">▶ Play everything</button><button id="stop">■ Stop</button><span id="sum" class="dim"></span></div>
+  <div id="list"></div>
+</main>
+<script src="../js/content.js"></script>
+<script src="../js/puzzles.js"></script>
+<script>
+(async function () {
+  const C = SG.Content, W = SG.World;
+  const key = (who, text) => { let h = 5381; const s = who + '|' + text; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return who + '-' + h.toString(36); };
+  const lines = [], seen = new Set();
+  const add = (who, text, where) => { const k = key(who, text); if (seen.has(k)) return; seen.add(k); lines.push({ who, text, where, key: k }); };
+  for (const id in C.cutscenes) C.cutscenes[id].forEach(l => add(l.who, l.text, 'Cutscene: ' + id));
+  for (const id of W.order) { const p = W.puzzles[id]; if (p.intro) add(p.intro[0], p.intro[1], 'Puzzle intro: ' + p.name); }
+  for (const id in C.dialogues) C.dialogues[id].forEach(l => { if (l.who && l.text) add(l.who, l.text, 'Conversation: ' + id); });
+
+  const get = u => fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  const manifest = await get('../voices/manifest.json'), ai = await get('../voices/ai-voices.json');
+
+  const audio = new Audio();
+  let queue = [], current = null;
+  function play(list) {
+    stop(); queue = list.filter(l => manifest[l.key]); next();
+  }
+  function next() {
+    if (current) current.row.classList.remove('playing');
+    current = queue.shift() || null;
+    if (!current) return;
+    current.row.classList.add('playing');
+    current.row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    audio.src = '../voices/' + manifest[current.key];
+    audio.play().catch(next);
+  }
+  function stop() { queue = []; audio.pause(); if (current) current.row.classList.remove('playing'); current = null; }
+  audio.onended = () => setTimeout(next, 250);
+  audio.onerror = next;
+
+  const by = {};
+  for (const l of lines) (by[l.who] = by[l.who] || []).push(l);
+  const list = document.getElementById('list');
+  let made = 0;
+  for (const who in by) {
+    const p = C.people[who] || { name: who, role: '' };
+    const sec = document.createElement('section');
+    const voices = [...new Set(by[who].map(l => ai[l.key] && `${ai[l.key].engine} · ${ai[l.key].voice}`).filter(Boolean))];
+    sec.innerHTML = `<header><div><h2></h2><div class="dim"></div></div><button>▶ Play all</button></header>`;
+    sec.querySelector('h2').textContent = p.name;
+    sec.querySelector('.dim').textContent = [p.role, voices.length ? 'AI voice: ' + voices.join(', ') : ''].filter(Boolean).join(' · ');
+    sec.querySelector('header button').onclick = () => play(by[who]);
+    for (const l of by[who]) {
+      const row = document.createElement('div'); row.className = 'row'; l.row = row;
+      const file = manifest[l.key];
+      if (file) made++;
+      row.innerHTML = `<button aria-label="Play">▶</button><div><div class="text"></div><div class="where"></div></div><div class="file"></div>`;
+      row.querySelector('.text').textContent = l.text;
+      row.querySelector('.where').textContent = l.where;
+      const f = row.querySelector('.file');
+      f.textContent = file ? (ai[l.key] ? 'AI' : 'recorded') + ' · ' + file : 'no file yet';
+      if (!file) { f.classList.add('missing'); row.querySelector('button').disabled = true; }
+      row.querySelector('button').onclick = () => play([l]);
+      sec.appendChild(row);
+    }
+    list.appendChild(sec);
+  }
+  document.getElementById('sum').textContent = `${made} of ${lines.length} lines have a voice file`;
+  document.getElementById('all').onclick = () => play(lines);
+  document.getElementById('stop').onclick = stop;
+})();
+</script>
+</body>
+</html>

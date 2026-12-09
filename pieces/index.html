@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pieces of Home</title>
+<meta name="description" content="A deep-space puzzle RPG: put the Earth back together, one piece at a time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D view"></canvas>
+<canvas id="loader" aria-hidden="true"></canvas>
+
+<div id="ui">
+  <button id="press-start" class="hidden">Press any key</button>
+  <div id="skip-hint" class="hint-line">LOADING · CLICK TO SKIP WHEN READY</div>
+  <div id="load-error" class="hidden" role="alert"></div>
+
+  <section id="title-screen" class="hidden pre" aria-label="Title">
+    <div class="title-wrap">
+      <p class="kicker">A deep-space puzzle RPG</p>
+      <h1 class="logo" aria-label="Pieces of Home"><span>P</span><span>I</span><span>E</span><span>C</span><span>E</span><span>S</span><em> of </em><span>H</span><span>O</span><span>M</span><span>E</span></h1>
+      <p class="tagline">Earth broke into 28 pieces. You have a tug, a tractor beam, and a lot of puzzles.</p>
+      <nav id="title-menu" class="menu" aria-label="Main menu"></nav>
+      <p class="title-foot">Keyboard, mouse, gamepad or touch · Best with sound on</p>
+    </div>
+  </section>
+
+  <section id="map" class="hidden" aria-label="Level map">
+    <div class="map-panel">
+      <div class="map-head">
+        <p class="kicker" id="map-kicker">Level 1</p>
+        <h2 id="map-title">Low Orbit</h2>
+        <p id="map-blurb" class="dim"></p>
+        <div id="map-strip"></div>
+      </div>
+      <button class="btn go map-play" id="m-play">▶ Play next puzzle</button>
+      <div class="map-scroll">
+        <ol id="map-list"></ol>
+        <div class="map-foot">
+          <div id="pilot-card"></div>
+          <div class="row">
+            <button class="btn" id="m-ark">The Ark</button>
+            <button class="btn" id="m-notes">Field notes</button>
+            <button class="btn" id="m-how">How to play</button>
+            <button class="btn" id="m-opt">Options</button>
+            <button class="btn" id="m-title">Title</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="earth-meter"><b id="earth-count">0</b><span>/28 pieces home</span><div class="bar"><i id="earth-bar"></i></div></div>
+  </section>
+
+  <section id="ark" class="hidden" aria-label="The Ark">
+    <div class="ark-panel">
+      <header class="ark-head">
+        <div><p class="kicker">The Ark · council deck</p><h2 id="ark-level">Level 1</h2></div>
+        <div class="row"><button class="btn" id="ark-look">Look outside</button><button class="btn" id="ark-map">Globe map</button><button class="btn" id="ark-title">Title</button></div>
+      </header>
+      <div class="ark-body">
+        <div class="ark-side"><div id="ark-ship" class="ark-box"></div><div id="ark-crew" class="ark-box"></div></div>
+        <div id="ark-board" class="ark-box ark-main"></div>
+      </div>
+    </div>
+    <div id="ark-outside" role="group" aria-label="Looking at the Ark from outside">
+      <div><p class="kicker">The Ark · outside</p><p id="ark-outside-status"></p><p class="ark-outside-help">Drag or use the arrow keys to look around. Scroll to zoom.</p></div>
+      <button class="btn go" id="ark-back">Back to the council</button>
+    </div>
+  </section>
+
+  <div id="hud" class="hidden">
+    <div id="hud-obj" class="panel">
+      <div class="obj-head"><b id="obj-title">Puzzle</b><span id="obj-kind"></span></div>
+      <p id="obj-aim"></p>
+      <p id="obj-text"></p>
+      <div id="obj-stats"></div>
+      <ul id="obj-steps" class="hidden" aria-label="Flight school"></ul>
+      <div id="obj-stars"></div>
+    </div>
+    <div id="clues" class="hidden" aria-live="polite"></div>
+    <div id="coach" class="hidden" aria-live="polite"></div>
+    <div id="speedo" class="hidden">
+      <div class="spdrow"><div class="spd"><b id="spd">0.0</b><small>km/s</small></div><div id="hullpips"></div></div>
+      <div id="fuelrow"><span>FUEL</span><div class="bar"><i id="fuelbar"></i></div></div>
+    </div>
+    <div id="board-bar" class="hidden">
+      <button class="btn" id="b-undo" title="Undo (Z)">↶ Undo</button>
+      <button class="btn" id="b-reset" title="Start over (R)">⟲ Reset</button>
+      <button class="btn hidden" id="b-pull" title="Switch push / pull (E)">PUSH</button>
+      <button class="btn hidden" id="b-rot" title="Turn piece (Q / E)">⟳ Turn</button>
+      <button class="btn hidden brace" id="b-brace" title="Brace (C)">BRACE (C)</button>
+      <button class="btn hidden go" id="b-launch" title="Launch (Enter)">Launch ▸</button>
+      <button class="btn" id="b-hint" title="Hint (H)">? Hint</button>
+    </div>
+    <div id="banner"></div>
+    <div id="callout"></div>
+    <div id="warn" class="hidden"></div>
+    <div id="arrow" class="hidden"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M36 20 L8 6 L14 20 L8 34 Z" fill="currentColor"/></svg><span></span></div>
+    <div id="labels"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="hud-buttons">
+      <button id="btn-map" title="Zoom out (Tab)" aria-label="Zoom out">MAP</button>
+      <button id="btn-sound" title="Sound (M)" aria-label="Toggle sound">♪</button>
+      <button id="btn-pause" title="Pause (Esc)" aria-label="Pause">II</button>
+    </div>
+    <div id="touch" class="hidden">
+      <div class="tl fly"><button data-t="left" aria-label="Turn left">◀</button><button data-t="right" aria-label="Turn right">▶</button></div>
+      <div class="tr fly"><button data-t="action" class="act" aria-label="Clamp or let go">E</button><button data-t="retro" aria-label="Brake">BRAKE</button><button data-t="thrust" class="big" aria-label="Thrust">THRUST</button></div>
+      <div class="dpad slide"><button data-d="0" aria-label="Up">▲</button><button data-d="3" aria-label="Left">◀</button><button data-d="1" aria-label="Right">▶</button><button data-d="2" aria-label="Down">▼</button></div>
+    </div>
+  </div>
+
+  <div id="letterbox" class="hidden"><span id="cine-skip">Click or Space: next line · Esc: skip</span></div>
+  <div id="skip-ret" class="hidden">Any key or click: skip</div>
+  <div id="pin-label" class="hidden" aria-live="polite"></div>
+  <div id="tip" class="hidden" role="status"></div>
+  <div id="dialogue" class="hidden" role="dialog" aria-label="Conversation">
+    <div class="portrait"></div>
+    <div class="body">
+      <div class="who"></div>
+      <p class="text"></p>
+      <div class="choices"></div>
+      <div class="next hidden">Space / click to continue ▸</div>
+    </div>
+  </div>
+  <div id="chapter-card" class="hidden"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal-layer" class="hidden"></div>
+  <div id="ending" class="hidden"></div>
+  <div id="fade"></div>
+  <div id="flash"></div>
+</div>
+
+<script src="js/earthmap.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/boards.js"></script>
+<script src="js/mend.js"></script>
+<script src="js/flight.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/content.js"></script>
+<script src="js/campaign.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/loading.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/props.js"></script>
+<script src="js/arkmodel.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/mendview.js"></script>
+<script src="js/people3d.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

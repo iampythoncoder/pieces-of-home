@@ -1,0 +1,10 @@
+# Local editor and tool settings (they hold machine-specific paths)
+.claude/
+.DS_Store
+*.log
+node_modules/
+.env
+.env.*
+
+# Downloaded voice model for tools/make-voices.js (about 400 MB)
+.tts/

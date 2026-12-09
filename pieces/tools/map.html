@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pieces of Home · map check</title>
+<style>
+  body { margin: 0; background: #05070d; color: #cfd8ea; font: 13px system-ui, sans-serif; padding: 16px; }
+  canvas { display: block; max-width: 100%; margin: 0 0 12px; border: 1px solid #223; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  .row div { text-align: center; }
+</style>
+</head>
+<body>
+<p>The whole world, then each puzzle region as the board sees it.</p>
+<div id="world"></div>
+<div class="row" id="regions"></div>
+<script src="../js/earthmap.js"></script>
+<script>
+  const E = SG.EarthMap;
+  const t0 = performance.now();
+  const w = E.paint(2048, 1024); w.style.width = '100%';
+  document.getElementById('world').appendChild(w);
+  const t1 = performance.now();
+  const sizes = { iceland: [2, 1], srilanka: [1, 2], britain: [1, 3], madagascar: [2, 3], cuba: [4, 2], japan: [4, 4], hidden: [2, 2], training: [2, 1] };
+  const rt = {};
+  for (const id in sizes) {
+    const [c, r] = sizes[id], ta = performance.now(), cv = E.paintRegion(id, c, r, 160), d = document.createElement('div'); rt[id] = Math.round(performance.now() - ta); cv.style.width = (c * 120) + 'px';
+    d.appendChild(cv); d.appendChild(document.createTextNode(E.regions[id].name));
+    document.getElementById('regions').appendChild(d);
+  }
+  document.title += ` (${Math.round(t1 - t0)} ms world)`;
+  window.paintMs = Math.round(t1 - t0); window.regionMs = rt;
+</script>
+</body>
+</html>

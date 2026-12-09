@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Ark · model preview · Pieces of Home</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #dfe8f2; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #view.drag { cursor: grabbing; }
+  #panel { position: fixed; top: 12px; right: 12px; width: 250px; box-sizing: border-box; padding: 12px 14px 10px; background: rgba(8, 12, 20, 0.8); border: 1px solid rgba(120, 170, 210, 0.22); border-radius: 10px; backdrop-filter: blur(6px); }
+  #panel.hidden { display: none; }
+  h1 { margin: 0 0 2px; font-size: 15px; letter-spacing: 0.06em; }
+  .sub { margin: 0 0 10px; color: #8ea2b8; font-size: 11.5px; }
+  .row { display: grid; grid-template-columns: 74px 1fr 22px; align-items: center; gap: 6px; margin: 5px 0; }
+  .row output { text-align: right; color: #9fd8ff; }
+  input[type=range] { width: 100%; accent-color: #5ef0ff; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+  button { font: inherit; font-size: 12px; padding: 4px 8px; color: #dfe8f2; background: #1a2433; border: 1px solid #2f4258; border-radius: 6px; cursor: pointer; }
+  button.on { background: #0f4a5a; border-color: #5ef0ff; color: #fff; }
+  hr { border: 0; border-top: 1px solid rgba(120, 170, 210, 0.15); margin: 9px 0; }
+  .keys { color: #7d90a6; font-size: 11px; margin-top: 8px; }
+  #stats { position: fixed; left: 12px; bottom: 10px; color: #7d90a6; font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
+  #err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 30px; color: #ffb0a0; }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D preview of the Ark"></canvas>
+<div id="panel">
+  <h1>THE ARK</h1>
+  <p class="sub">Home while we mend. Drag to orbit, wheel to zoom.</p>
+  <div class="btns" id="views"></div>
+  <hr>
+  <div class="row"><span>Power</span><input type="range" id="power" min="0" max="3" step="1" value="1"><output></output></div>
+  <div class="row"><span>Greenhouse</span><input type="range" id="greenhouse" min="0" max="3" step="1" value="0"><output></output></div>
+  <div class="row"><span>Tracking</span><input type="range" id="tracking" min="0" max="3" step="1" value="1"><output></output></div>
+  <div class="btns"><button id="spin" class="on">Turntable</button></div>
+  <p class="keys">Keys: 1-5 views · T turntable · H hide panel</p>
+</div>
+<div id="stats"></div>
+<div id="err"></div>
+<script>
+(function () {
+  'use strict';
+  const LOCAL = '../js/vendor/three.min.js', CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  function load(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
+  function fail(e) { const el = document.getElementById('err'); el.style.display = 'flex'; el.textContent = 'Preview failed: ' + (e && e.message ? e.message : e); console.error(e); }
+  const [first, second] = location.protocol === 'file:' ? [LOCAL, CDN] : [CDN, LOCAL];
+  load(first).catch(() => load(second)).then(() => load('../js/arkmodel.js')).then(start).catch(fail);
+
+  function start() {
+    const T = window.THREE, $ = id => document.getElementById(id);
+    const canvas = $('view');
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = T.sRGBEncoding;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    const scene = new T.Scene(); scene.background = new T.Color(0x000000);
+    const camera = new T.PerspectiveCamera(42, 1, 0.5, 6000);
+    // Same lights as the game.
+    const sun = new T.DirectionalLight(0xfff0dc, 2.0); sun.position.copy(new T.Vector3(0.55, 0.45, -0.7).normalize().multiplyScalar(1000)); scene.add(sun);
+    scene.add(new T.HemisphereLight(0x5070a0, 0x120c16, 0.5));
+    { const N = 3000, pos = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); pos.set([Math.cos(a) * r * 4000, u * 4000, Math.sin(a) * r * 4000], i * 3); }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+      scene.add(new T.Points(geo, new T.PointsMaterial({ size: 1.5, sizeAttenuation: false, color: 0xcfe0ff }))); }
+
+    const t0 = performance.now();
+    const ark = SG.ArkModel.build(T);
+    const buildMs = performance.now() - t0;
+    scene.add(ark.g);
+
+    const VIEWS = {
+      game: { label: 'Game shot', yaw: 0.5, pitch: 0.16, dist: 200, fov: 48 },
+      hero: { label: 'Hero', yaw: 2.3, pitch: 0.28, dist: 150, fov: 42 },
+      ring: { label: 'Ring close', yaw: 0.9, pitch: 0.1, dist: 70, fov: 42, ty: 10, tx: 60 },
+      bridge: { label: 'Bridge', yaw: -0.6, pitch: 0.2, dist: 52, fov: 42, ty: 66 },
+      engines: { label: 'Engines', yaw: 1.2, pitch: -0.35, dist: 75, fov: 42, ty: -70 },
+    };
+    const orb = { yaw: 0.5, pitch: 0.16, dist: 200, fov: 48, tx: 0, ty: 0 };
+    let spin = true;
+    function setView(n) { const v = VIEWS[n]; Object.assign(orb, { tx: 0, ty: 0 }, v); document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === n)); }
+    Object.keys(VIEWS).forEach((k, i) => { const b = document.createElement('button'); b.textContent = VIEWS[k].label; b.dataset.v = k; b.title = String(i + 1); b.onclick = () => setView(k); $('views').appendChild(b); });
+    setView('game');
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); });
+    canvas.addEventListener('pointermove', e => { if (!drag) return; orb.yaw += (e.clientX - drag.x) * 0.006; orb.pitch = Math.max(-1.4, Math.min(1.45, orb.pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; });
+    const endDrag = () => { drag = null; canvas.classList.remove('drag'); };
+    canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); orb.dist = Math.max(20, Math.min(600, orb.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+    ['power', 'greenhouse', 'tracking'].forEach(k => { const el = $(k), out = el.nextElementSibling; const f = () => { out.textContent = el.value; ark.setStatus({ [k]: +el.value }); }; el.oninput = f; f(); });
+    $('spin').onclick = () => { spin = !spin; $('spin').classList.toggle('on', spin); };
+    addEventListener('keydown', e => { const n = +e.key; if (n >= 1 && n <= 5) setView(Object.keys(VIEWS)[n - 1]); if (e.key === 't') $('spin').click(); if (e.key === 'h') $('panel').classList.toggle('hidden'); });
+    function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+    addEventListener('resize', resize); resize();
+    let last = performance.now(), fr = 0, acc = 0, fps = 0;
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (spin && !drag) orb.yaw += dt * 0.05;
+      ark.update(dt);
+      const cp = Math.cos(orb.pitch);
+      camera.fov = orb.fov; camera.updateProjectionMatrix();
+      camera.position.set(orb.tx + Math.cos(orb.yaw) * cp * orb.dist, orb.ty + Math.sin(orb.pitch) * orb.dist, Math.sin(orb.yaw) * cp * orb.dist);
+      camera.lookAt(orb.tx, orb.ty, 0);
+      renderer.render(scene, camera);
+      fr++; acc += dt; if (acc > 0.5) { fps = fr / acc; fr = 0; acc = 0; }
+      const info = renderer.info.render;
+      $('stats').textContent = `${info.triangles.toLocaleString()} triangles · ${info.calls} draw calls · built in ${buildMs.toFixed(0)} ms · ${fps.toFixed(0)} fps`;
+      requestAnimationFrame(frame);
+    }
+    window.ARK = { ark, renderer, setView, orb, frame: () => frame(performance.now()) };
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

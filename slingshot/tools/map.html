@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slingshot — track map</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #04070e; color: #dfe8f3; font: 13px/1.4 ui-monospace, Menlo, monospace; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  #bar { position: fixed; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  #bar button { background: #0c1424; color: inherit; border: 1px solid #2a3c58; border-radius: 6px; padding: 5px 9px; cursor: pointer; font: inherit; }
+  #bar button.on { border-color: #5ef0ff; color: #5ef0ff; }
+  #info { position: fixed; left: 10px; bottom: 10px; background: rgba(8, 12, 22, .85); padding: 8px 10px; border-radius: 6px; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"></div>
+<div id="info"></div>
+<script src="../js/physics.js"></script>
+<script src="../js/world.js"></script>
+<script>
+/* A level-designer's view of the Kessa system: every track, gate, shortcut,
+ * boost cell and rock, drawn from the same data the game uses.
+ * Drag to pan, scroll to zoom, click a track name to focus it. */
+const P = SG.Physics, Wd = SG.World;
+const world = P.buildWorld(Wd);
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let view = { x: 200, z: 100, s: 0.32 }, focus = 'all', mouse = { x: 0, z: 0 };
+function resize() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; draw(); }
+const sx = x => (x - view.x) * view.s * devicePixelRatio + cv.width / 2;
+const sz = z => (z - view.z) * view.s * devicePixelRatio + cv.height / 2;
+function draw() {
+  g.fillStyle = '#04070e'; g.fillRect(0, 0, cv.width, cv.height);
+  const k = view.s * devicePixelRatio;
+  // rings
+  g.strokeStyle = 'rgba(240,220,180,0.08)'; g.lineWidth = (Wd.rings.r1 - Wd.rings.r0) * k;
+  g.beginPath(); g.arc(sx(0), sz(0), (Wd.rings.r0 + Wd.rings.r1) / 2 * k, 0, 7); g.stroke();
+  g.strokeStyle = '#04070e'; g.lineWidth = (Wd.rings.gap[1] - Wd.rings.gap[0]) * k;
+  g.beginPath(); g.arc(sx(0), sz(0), (Wd.rings.gap[0] + Wd.rings.gap[1]) / 2 * k, 0, 7); g.stroke();
+  // bodies + skim bands
+  for (const b of world.bodies) {
+    g.fillStyle = b.kind === 'giant' ? '#a8784e' : b.kind === 'ice' ? '#9fc4dd' : '#a0503a';
+    g.beginPath(); g.arc(sx(b.x), sz(b.z), b.R * k, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(94,240,255,0.5)'; g.setLineDash([4, 4]); g.lineWidth = 1;
+    g.beginPath(); g.arc(sx(b.x), sz(b.z), (b.R + b.band) * k, 0, 7); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#fff'; g.fillText(b.name, sx(b.x) - 14, sz(b.z));
+  }
+  g.fillStyle = '#7dffb2'; g.fillRect(sx(Wd.station.x) - 5, sz(Wd.station.z) - 5, 10, 10); g.fillText('Station', sx(Wd.station.x) + 8, sz(Wd.station.z));
+  // rocks
+  for (const r of world.rocks) {
+    g.fillStyle = r.kind === 'barrier' ? '#ff5a5a' : r.solid ? (r.kind === 'ice' ? '#cfe6ff' : '#8a7f74') : 'rgba(140,130,120,0.25)';
+    g.beginPath(); g.arc(sx(r.x), sz(r.z), Math.max(0.8, r.r * k), 0, 7); g.fill();
+  }
+  // tracks
+  for (const id in world.tracks) {
+    if (focus !== 'all' && focus !== id) continue;
+    const tr = world.tracks[id], col = tr.def.color;
+    g.strokeStyle = col; g.globalAlpha = 0.18; g.lineWidth = tr.half * 2 * k;
+    g.beginPath(); for (let i = 0; i <= tr.n; i++) { const j = i % tr.n; i ? g.lineTo(sx(tr.x[j]), sz(tr.z[j])) : g.moveTo(sx(tr.x[j]), sz(tr.z[j])); } g.stroke();
+    g.globalAlpha = 1; g.lineWidth = 1.5;
+    g.beginPath(); for (let i = 0; i <= tr.n; i++) { const j = i % tr.n; i ? g.lineTo(sx(tr.x[j]), sz(tr.z[j])) : g.moveTo(sx(tr.x[j]), sz(tr.z[j])); } g.stroke();
+    for (const gt of tr.gates) {
+      g.strokeStyle = gt.i === 0 ? '#fff' : col; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(sx(gt.x + gt.tz * gt.r), sz(gt.z - gt.tx * gt.r)); g.lineTo(sx(gt.x - gt.tz * gt.r), sz(gt.z + gt.tx * gt.r)); g.stroke();
+      g.fillStyle = col; g.fillText(String(gt.i), sx(gt.x) + 6, sz(gt.z) - 6);
+    }
+    for (const c of tr.cells) { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(sx(c.x), sz(c.z), 3, 0, 7); g.fill(); }
+    for (const sc of tr.shortcuts) {
+      g.strokeStyle = '#ff7ad9'; g.setLineDash([6, 4]); g.lineWidth = 2;
+      g.beginPath(); sc.pts.forEach((p, i) => i ? g.lineTo(sx(p.x), sz(p.z)) : g.moveTo(sx(p.x), sz(p.z))); g.stroke(); g.setLineDash([]);
+    }
+    // curvature hot spots (tighter than AI comfort)
+    const v = P.speedProfile(tr, { aLat: tr.def.ai.aLat, vTop: tr.def.ai.vTop, skim: tr.def.ai.skim, accel: 24, decel: 55 });
+    for (let i = 0; i < tr.n; i += 4) if (v[i] < 50) { g.fillStyle = `rgba(255,${Math.round(v[i] * 3)},60,0.9)`; g.fillRect(sx(tr.x[i]) - 1.5, sz(tr.z[i]) - 1.5, 3, 3); }
+    const ti = tr.def.ai; let t = 0; for (let i = 0; i < tr.n; i++) t += tr.step / Math.max(5, v[i]);
+    tr._aiLap = t;
+  }
+  // trials
+  const T = Wd.trials;
+  g.strokeStyle = '#7dffb2';
+  for (const r of T.deadstop.rings) { g.beginPath(); g.arc(sx(r.x), sz(r.z), T.deadstop.ringR * k, 0, 7); g.stroke(); }
+  g.fillStyle = '#7dffb2'; for (const t of [T.deadstop, T.borrowed, T.clearance]) { g.beginPath(); g.arc(sx(t.start.x), sz(t.start.z), 4, 0, 7); g.fill(); g.fillText(t.name, sx(t.start.x) + 6, sz(t.start.z) + 12); }
+  g.strokeStyle = '#ffd166'; g.beginPath(); g.arc(sx(T.borrowed.beacon.x), sz(T.borrowed.beacon.z), T.borrowed.beacon.r * k, 0, 7); g.stroke();
+  g.fillStyle = '#c59bff'; for (const b of T.clearance.beacons) { g.beginPath(); g.arc(sx(b.x), sz(b.z), 5, 0, 7); g.fill(); }
+  g.fillStyle = '#9fd3ff'; g.fillRect(sx(T.clearance.rig.x) - 6, sz(T.clearance.rig.z) - 6, 12, 12);
+  g.fillStyle = '#ffa34d'; g.fillRect(sx(T.clearance.hauler.x) - 4, sz(T.clearance.hauler.z) - 4, 8, 8);
+  const lines = [`x ${mouse.x.toFixed(0)}  z ${mouse.z.toFixed(0)}`];
+  for (const id in world.tracks) { const tr = world.tracks[id]; lines.push(`${tr.def.name.padEnd(16)} lap ${tr.L.toFixed(0)}u  gates ${tr.gates.length}  AI lap ~${(tr._aiLap || 0).toFixed(1)}s` + tr.shortcuts.map(s => `  ${s.id}: ${s.len.toFixed(0)} vs ${s.mainLen.toFixed(0)}`).join('')); }
+  lines.push(`rocks ${world.rocks.length} (solid ${world.rocks.filter(r => r.solid).length})`);
+  document.getElementById('info').textContent = lines.join('\n');
+}
+const bar = document.getElementById('bar');
+['all'].concat(Object.keys(world.tracks)).forEach(id => {
+  const b = document.createElement('button'); b.textContent = id; b.onclick = () => { focus = id; [...bar.children].forEach(c => c.classList.toggle('on', c === b)); draw(); }; bar.appendChild(b);
+});
+let drag = null;
+cv.onmousedown = e => drag = { x: e.clientX, y: e.clientY, vx: view.x, vz: view.z };
+onmouseup = () => drag = null;
+cv.onmousemove = e => {
+  mouse.x = (e.clientX - innerWidth / 2) / view.s + view.x; mouse.z = (e.clientY - innerHeight / 2) / view.s + view.z;
+  if (drag) { view.x = drag.vx - (e.clientX - drag.x) / view.s; view.z = drag.vz - (e.clientY - drag.y) / view.s; }
+  draw();
+};
+cv.onwheel = e => { e.preventDefault(); view.s *= e.deltaY < 0 ? 1.15 : 1 / 1.15; draw(); };
+addEventListener('resize', resize); resize();
+</script>
+</body>
+</html>

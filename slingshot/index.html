@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slingshot: The Kessa Cup</title>
+<meta name="description" content="A 3D rocket racing RPG. No brakes. Gravity is your engine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="3D race view"></canvas>
+<canvas id="loader" aria-hidden="true"></canvas>
+
+<div id="ui">
+  <button id="press-start" class="hidden">Press any key</button>
+  <div id="skip-hint" class="hint-line">LOADING · CLICK TO SKIP WHEN READY</div>
+  <div id="load-error" class="hidden" role="alert"></div>
+
+  <section id="title-screen" class="hidden pre" aria-label="Title">
+    <div class="title-wrap">
+      <p class="kicker">The Kessa Cup</p>
+      <h1 class="logo" aria-label="Slingshot"><span>S</span><span>L</span><span>I</span><span>N</span><span>G</span><span>S</span><span>H</span><span>O</span><span>T</span></h1>
+      <p class="tagline">A rocket racing RPG. No brakes. Gravity is your engine.</p>
+      <nav id="title-menu" class="menu" aria-label="Main menu"></nav>
+      <p class="title-foot">Keyboard, gamepad or touch · Best with sound on</p>
+    </div>
+  </section>
+
+  <div id="hud" class="hidden">
+    <div id="hud-pos" class="panel">
+      <div class="place"><b id="place">4</b><sup id="place-suf">th</sup><span>/6</span></div>
+      <div class="lapline"><span>LAP <b id="lap">1</b>/<b id="laps">3</b></span><span id="rtime">0:00.0</span></div>
+    </div>
+    <div id="hud-obj" class="panel hidden">
+      <div class="obj-head"><b id="obj-title">Trial</b><span id="obj-time">0:00.0</span></div>
+      <p id="obj-text"></p>
+      <div id="obj-speed" class="hidden">Speed <b id="obj-spd">0</b> <small>(stop under 4)</small></div>
+      <div id="obj-fuel" class="hidden"><span>Fuel</span><div class="bar"><i id="obj-fuelbar"></i></div></div>
+      <ul id="obj-steps" class="hidden" aria-label="Flight school"></ul>
+    </div>
+    <div id="phys" class="hidden" aria-live="off"></div>
+    <canvas id="minimap" width="180" height="180" aria-label="Minimap"></canvas>
+    <div id="radio" class="hidden" aria-live="polite"></div>
+    <div id="speedo">
+      <div id="charge" class="hidden"><div class="bar"><i id="chargebar"></i></div><span id="chargelbl">SLINGSHOT</span></div>
+      <div class="spdrow"><div class="spd"><b id="spd">0.0</b><small>km/s</small></div>
+        <div id="cells" title="Boost cells (Space)"><i></i><i></i><i></i></div></div>
+      <div class="bar spdbar"><i id="spdbar"></i></div>
+    </div>
+    <div id="banner"></div>
+    <div id="callout"></div>
+    <div id="warn" class="hidden"></div>
+    <div id="arrow" class="hidden"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M36 20 L8 6 L14 20 L8 34 Z" fill="currentColor"/></svg><span></span></div>
+    <div id="labels"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="hud-buttons">
+      <button id="btn-map" title="Big map (Tab)" aria-label="Big map">MAP</button>
+      <button id="btn-sound" title="Sound (M)" aria-label="Toggle sound">♪</button>
+      <button id="btn-pause" title="Pause (Esc)" aria-label="Pause">II</button>
+    </div>
+    <div id="touch" class="hidden">
+      <div class="tl"><button data-t="left" aria-label="Turn left">◀</button><button data-t="right" aria-label="Turn right">▶</button></div>
+      <div class="tr"><button data-t="action" class="hidden act" aria-label="Tow">TOW</button><button data-t="boost" aria-label="Boost">BOOST</button><button data-t="retro" aria-label="Brake">BRAKE</button><button data-t="thrust" class="big" aria-label="Thrust">THRUST</button></div>
+    </div>
+  </div>
+
+  <div id="tip" class="hidden" role="status"></div>
+  <div id="dialogue" class="hidden" role="dialog" aria-label="Conversation">
+    <div class="portrait"></div>
+    <div class="body">
+      <div class="who"></div>
+      <p class="text"></p>
+      <div class="choices"></div>
+      <div class="next hidden">Space / click to continue ▸</div>
+    </div>
+  </div>
+  <div id="chapter-card" class="hidden"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal-layer" class="hidden"></div>
+  <div id="ending" class="hidden"></div>
+  <div id="fade"></div>
+</div>
+
+<script src="js/physics.js"></script>
+<script src="js/world.js"></script>
+<script src="js/content.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/loading.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

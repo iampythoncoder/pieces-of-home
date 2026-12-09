@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spinward</title>
+<meta name="description" content="A deep-space puzzle RPG. Turn the rings of a damaged station so every crew member has a way out.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Spinward station view"></canvas>
+
+<div id="ui">
+  <!-- Loading -->
+  <div id="skip-hint" class="hint-line">Click to speed up</div>
+  <div id="press-start" class="hidden" role="button" tabindex="0">Click or press any key to begin</div>
+
+  <!-- Title -->
+  <section id="title-screen" class="hidden" aria-label="Title screen">
+    <div class="title-wrap">
+      <h1 class="logo" aria-label="Spinward"><span>S</span><span>P</span><span>I</span><span>N</span><span>W</span><span>A</span><span>R</span><span>D</span></h1>
+      <p class="tagline">Turn the station. Leave no one behind.</p>
+      <nav class="menu" id="title-menu" aria-label="Main menu"></nav>
+      <p class="title-foot">A deep-space puzzle RPG · Best with sound on · Keyboard, mouse or touch</p>
+    </div>
+  </section>
+
+  <!-- In-game HUD -->
+  <section id="hud" class="hidden" aria-label="Game controls">
+    <div id="hud-left">
+      <div id="chapter-tag"></div>
+      <div id="objectives" class="panel" aria-live="polite"></div>
+    </div>
+    <div id="hud-right">
+      <div id="reserve" class="panel" title="Every ring turn uses one unit of life-support reserve"></div>
+      <div id="player" class="panel"></div>
+      <div id="hud-buttons">
+        <button id="btn-hint" class="icon-btn" title="Hint (H)"><span aria-hidden="true">?</span><em>Hint</em></button>
+        <button id="btn-reset" class="icon-btn" title="Reset this stage (R)"><span aria-hidden="true">↺</span><em>Reset</em></button>
+        <button id="btn-sound" class="icon-btn" title="Sound on or off (M)"><span aria-hidden="true">♪</span><em>Sound</em></button>
+        <button id="btn-menu" class="icon-btn" title="Menu (Esc)"><span aria-hidden="true">≡</span><em>Menu</em></button>
+      </div>
+    </div>
+    <div id="ring-pad" class="panel" aria-label="Ring controls"></div>
+    <div id="tip" class="hidden" role="status"></div>
+    <button id="launch-btn" class="hidden">Launch the beacon</button>
+    <div id="crew-bar" aria-label="Crew"></div>
+  </section>
+
+  <!-- Dialogue -->
+  <section id="dialogue" class="hidden" aria-live="polite">
+    <canvas id="portrait" width="104" height="104" aria-hidden="true"></canvas>
+    <div class="dlg-body">
+      <div class="dlg-name"></div>
+      <div class="dlg-text"></div>
+      <div class="dlg-choices"></div>
+      <div class="dlg-next" aria-hidden="true">Click or press Space ▸</div>
+    </div>
+  </section>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="chapter-card" class="hidden"></div>
+  <div id="ending" class="hidden"></div>
+  <div id="modal-layer" class="hidden"><div class="modal" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script src="js/logic.js"></script>
+<script src="js/content.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

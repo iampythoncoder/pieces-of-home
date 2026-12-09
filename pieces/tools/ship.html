@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mender W-07 · tug preview · Pieces of Home</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #dfe8f2; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #view.drag { cursor: grabbing; }
+  #panel { position: fixed; top: 12px; right: 12px; width: 258px; max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; padding: 12px 14px 10px; background: rgba(8, 12, 20, 0.8); border: 1px solid rgba(120, 170, 210, 0.22); border-radius: 10px; backdrop-filter: blur(6px); }
+  #panel.hidden { display: none; }
+  h1 { margin: 0 0 2px; font-size: 15px; letter-spacing: 0.06em; }
+  .sub { margin: 0 0 10px; color: #8ea2b8; font-size: 11.5px; }
+  .row { display: grid; grid-template-columns: 52px 1fr 38px; align-items: center; gap: 6px; margin: 5px 0; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; color: #9fd8ff; }
+  input[type=range] { width: 100%; accent-color: #5ef0ff; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+  button { font: inherit; font-size: 12px; padding: 4px 8px; color: #dfe8f2; background: #1a2433; border: 1px solid #2f4258; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #22324a; }
+  button.on { background: #0f4a5a; border-color: #5ef0ff; color: #fff; }
+  .tier button { min-width: 44px; }
+  .sw { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+  hr { border: 0; border-top: 1px solid rgba(120, 170, 210, 0.15); margin: 9px 0; }
+  .keys { color: #7d90a6; font-size: 11px; margin-top: 8px; }
+  #stats { position: fixed; left: 12px; bottom: 10px; color: #7d90a6; font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
+  #err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 30px; color: #ffb0a0; }
+  input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid #2f4258; border-radius: 6px; background: none; }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D preview of the Mender tug"></canvas>
+<div id="panel">
+  <h1>MENDER · W-07</h1>
+  <p class="sub">The player's tug. Drag to orbit, wheel to zoom.</p>
+  <div class="btns" id="views"></div>
+  <hr>
+  <div class="row"><span>Thrust</span><input type="range" id="thrust" min="0" max="1" step="0.01" value="0"><output></output></div>
+  <div class="row"><span>Retro</span><input type="range" id="retro" min="0" max="1" step="0.01" value="0"><output></output></div>
+  <div class="row"><span>Steer</span><input type="range" id="steer" min="-1" max="1" step="0.01" value="0"><output></output></div>
+  <div class="row"><span>Clamp</span><input type="range" id="clamp" min="0" max="1" step="0.01" value="0"><output></output></div>
+  <div class="btns tier" id="tier"><span style="align-self:center;margin-right:4px">Boost</span></div>
+  <div class="btns">
+    <button id="knock" title="Space">Knock (snap clamps)</button>
+    <button id="bump" title="B">Bump shield</button>
+    <button id="pull" title="F">Tractor beam</button>
+    <button id="towing" title="T">Towing</button>
+  </div>
+  <hr>
+  <div class="btns" style="align-items:center">
+    <span>Colour</span>
+    <input type="color" id="color" value="#5ef0ff">
+    <span id="swatches" class="btns" style="margin:0"></span>
+  </div>
+  <div class="btns">
+    <button id="demo">Auto demo</button>
+    <button id="spin">Turntable</button>
+    <button id="reset">Reset controls</button>
+  </div>
+  <p class="keys">Keys: W/S thrust/retro · A/D steer · Space knock · B bump · F beam · T tow · 0-3 boost · G game view · H hide panel</p>
+</div>
+<div id="stats"></div>
+<div id="err"></div>
+<script>
+(function () {
+  'use strict';
+  const LOCAL = '../js/vendor/three.min.js', CDN = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  function load(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
+  function fail(e) { const el = document.getElementById('err'); el.style.display = 'flex'; el.textContent = 'Preview failed: ' + (e && e.message ? e.message : e); console.error(e); }
+  // Same policy as js/main.js: a local copy first when opened as a file, the CDN first over http
+  // (so a missing js/vendor/three.min.js doesn't log a 404), and each falls back to the other.
+  const [first, second] = location.protocol === 'file:' ? [LOCAL, CDN] : [CDN, LOCAL];
+  load(first).catch(() => load(second)).then(() => load('../js/ship.js')).then(start).catch(fail);
+
+  function start() {
+    const T = window.THREE, $ = id => document.getElementById(id);
+    const canvas = $('view');
+    const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = T.sRGBEncoding;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    const scene = new T.Scene(); scene.background = new T.Color(0x000000);
+    const camera = new T.PerspectiveCamera(38, 1, 0.1, 3000);
+
+    // Same lights as the game.
+    const sun = new T.DirectionalLight(0xfff0dc, 2.0); sun.position.copy(new T.Vector3(0.55, 0.45, -0.7).normalize().multiplyScalar(100)); scene.add(sun);
+    scene.add(new T.HemisphereLight(0x5070a0, 0x120c16, 0.5));
+
+    // Starfield.
+    { const N = 2600, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), c = new T.Color();
+      for (let i = 0; i < N; i++) {
+        const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+        pos.set([Math.cos(a) * r * 900, u * 900, Math.sin(a) * r * 900], i * 3);
+        c.setHSL(0.55 + (Math.random() - 0.5) * 0.25, 0.4, 0.45 + Math.pow(Math.random(), 4) * 0.5); col.set([c.r, c.g, c.b], i * 3);
+      }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
+      scene.add(new T.Points(geo, new T.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true }))); }
+
+    const ship = SG.ShipModel.build(T, { color: 0x5ef0ff });
+    scene.add(ship.g);
+
+    /* ---------- camera ---------- */
+    const VIEWS = {
+      hero: { label: '3/4 front', yaw: -0.85, pitch: 0.34, dist: 10.5, fov: 38, tx: 0.1 },
+      side: { label: 'Side', yaw: -Math.PI / 2, pitch: 0.06, dist: 10.5, fov: 38, tx: 0 },
+      rear: { label: 'Rear 3/4', yaw: Math.PI + 0.55, pitch: 0.42, dist: 10.5, fov: 38, tx: -0.2 },
+      top: { label: 'Top', yaw: Math.PI, pitch: 1.5, dist: 11, fov: 38, tx: 0 },
+      front: { label: 'Front', yaw: 0.0001, pitch: 0.12, dist: 9.5, fov: 38, tx: 0 },
+      game: { label: 'Game size', game: true },
+    };
+    const orb = { yaw: 0, pitch: 0, dist: 10, fov: 38, tx: 0, game: false, view: 'hero' };
+    function setView(name) {
+      const v = VIEWS[name]; if (!v) return;
+      orb.view = name; orb.game = !!v.game;
+      if (!v.game) Object.assign(orb, { yaw: v.yaw, pitch: v.pitch, dist: v.dist, fov: v.fov, tx: v.tx });
+      document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === name));
+    }
+    function placeCamera() {
+      if (orb.game) {
+        // The game's follow camera (scene.js camFollow at rest): ship scale 1.8, nose toward -z.
+        ship.g.scale.setScalar(1.8); ship.g.rotation.set(0, Math.PI / 2, 0);
+        camera.fov = 56; camera.position.set(0, 42, 67); camera.lookAt(0, 0, -12.6);
+      } else {
+        ship.g.scale.setScalar(1); ship.g.rotation.set(0, 0, 0);
+        camera.fov = orb.fov;
+        const cp = Math.cos(orb.pitch);
+        camera.position.set(orb.tx + Math.cos(orb.yaw) * cp * orb.dist, Math.sin(orb.pitch) * orb.dist, Math.sin(orb.yaw) * cp * orb.dist);
+        camera.lookAt(orb.tx, 0, 0);
+      }
+      camera.updateProjectionMatrix();
+    }
+    let drag = null;
+    canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); spin = false; $('spin').classList.remove('on');
+      if (orb.game) { setView('rear'); } });
+    canvas.addEventListener('pointermove', e => { if (!drag) return; orb.yaw += (e.clientX - drag.x) * 0.008; orb.pitch = Math.max(-1.45, Math.min(1.53, orb.pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; orb.view = ''; document.querySelectorAll('#views button').forEach(b => b.classList.remove('on')); });
+    const endDrag = () => { drag = null; canvas.classList.remove('drag'); };
+    canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); if (!orb.game) orb.dist = Math.max(4, Math.min(60, orb.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+
+    /* ---------- controls ---------- */
+    const st = { thrust: 0, retro: 0, steer: 0, boost: 0, bump: 0, towing: false, clamp: 0, pull: false };
+    const ui = { knockT: 0, bumpT: 0 };
+    let demo = false, spin = false;
+    for (const k in VIEWS) { const b = document.createElement('button'); b.textContent = VIEWS[k].label; b.dataset.v = k; b.onclick = () => setView(k); $('views').appendChild(b); }
+    const sliders = ['thrust', 'retro', 'steer', 'clamp'];
+    const syncOut = id => { const el = $(id); el.nextElementSibling.textContent = (+el.value).toFixed(2); };
+    sliders.forEach(id => { $(id).addEventListener('input', () => { st[id] = +$(id).value; syncOut(id); }); syncOut(id); });
+    const setSlider = (id, v) => { $(id).value = v; st[id] = v; syncOut(id); };
+    const tierBtns = [0, 1, 2, 3].map(i => { const b = document.createElement('button'); b.textContent = i ? 'T' + i : 'Off'; b.title = 'Key ' + i; b.onclick = () => setTier(i); $('tier').appendChild(b); return b; });
+    function setTier(i) { st.boost = i; tierBtns.forEach((b, k) => b.classList.toggle('on', k === i)); }
+    setTier(0);
+    const toggle = (key, id) => { st[key] = !st[key]; $(id).classList.toggle('on', st[key]); };
+    $('pull').onclick = () => toggle('pull', 'pull');
+    $('towing').onclick = () => toggle('towing', 'towing');
+    const knock = () => { ui.knockT = 0.22; };
+    const bump = () => { ui.bumpT = 0.3; };
+    $('knock').onclick = knock; $('bump').onclick = bump;
+    $('color').addEventListener('input', e => ship.setColor(e.target.value));
+    for (const hex of ['#5ef0ff', '#ff8a3d', '#7dff9a', '#ff5fa2', '#ffd24a', '#a98bff']) { const b = document.createElement('button'); b.className = 'sw'; b.style.background = hex; b.title = hex; b.onclick = () => { $('color').value = hex; ship.setColor(hex); }; $('swatches').appendChild(b); }
+    $('demo').onclick = () => { demo = !demo; $('demo').classList.toggle('on', demo); if (!demo) resetControls(); };
+    $('spin').onclick = () => { spin = !spin; $('spin').classList.toggle('on', spin); };
+    function resetControls() { sliders.forEach(id => setSlider(id, 0)); setTier(0); st.pull = st.towing = false; $('pull').classList.remove('on'); $('towing').classList.remove('on'); }
+    $('reset').onclick = () => { demo = false; $('demo').classList.remove('on'); resetControls(); };
+
+    const keys = {};
+    addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+      const k = e.key.toLowerCase(); if (keys[k]) return; keys[k] = true;
+      if (k === ' ') { knock(); e.preventDefault(); }
+      else if (k === 'b') bump(); else if (k === 'f') toggle('pull', 'pull'); else if (k === 't') toggle('towing', 'towing');
+      else if (k >= '0' && k <= '3') setTier(+k); else if (k === 'g') setView(orb.game ? 'hero' : 'game');
+      else if (k === 'h') $('panel').classList.toggle('hidden');
+    });
+    addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+    /* ---------- loop ---------- */
+    function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    addEventListener('resize', resize); resize();
+    let last = performance.now(), fpsT = 0, frames = 0, fps = 0, time = 0;
+    const out = {};
+    function frame(now) {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
+      ui.knockT = Math.max(0, ui.knockT - dt); ui.bumpT = Math.max(0, ui.bumpT - dt);
+      Object.assign(out, st);
+      if (demo) { // a loop that shows every effect in turn
+        const c = time % 16;
+        out.thrust = c < 6 ? Math.min(1, c / 2) : c < 8 ? 0.2 : 0;
+        out.boost = c >= 3.5 && c < 6 ? 1 + Math.floor((c - 3.5) / 0.85) % 3 : 0;
+        out.steer = c >= 6 && c < 9 ? Math.sin((c - 6) * 2.1) : 0;
+        out.retro = c >= 9 && c < 10.5 ? 1 : 0;
+        out.clamp = (c >= 11 && c < 11.25) || (c >= 14.5) ? 1 : 0;
+        out.bump = (c >= 12 && c < 12.3) ? 1 : 0;
+        out.pull = c >= 12.8 && c < 14.5;
+        out.towing = c >= 14.5;
+      }
+      if (keys.w || keys.arrowup) out.thrust = 1;
+      if (keys.s || keys.arrowdown) out.retro = 1;
+      if (keys.a || keys.arrowleft) out.steer = -1;
+      if (keys.d || keys.arrowright) out.steer = 1;
+      if (ui.knockT > 0) out.clamp = 1;
+      if (ui.bumpT > 0) out.bump = 1;
+      if (spin && !orb.game) orb.yaw += dt * 0.35;
+      ship.update(dt, out);
+      placeCamera();
+      renderer.render(scene, camera);
+      frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
+      const inf = renderer.info.render;
+      $('stats').textContent = `${fps.toFixed(0)} fps · ${inf.calls} draw calls · ${inf.triangles} triangles (scene incl. stars)`;
+      requestAnimationFrame(frame);
+    }
+    setView('hero');
+    requestAnimationFrame(frame);
+
+    window.preview = { THREE: T, renderer, scene, camera, ship, st, setView, setTier, VIEWS, orb,
+      setState(o) { Object.assign(st, o); sliders.forEach(id => { if (id in o) setSlider(id, o[id]); }); if ('boost' in o) setTier(o.boost); $('pull').classList.toggle('on', !!st.pull); $('towing').classList.toggle('on', !!st.towing); },
+      knock, bump, setDemo(v) { demo = !!v; $('demo').classList.toggle('on', demo); },
+      hidePanel(v) { $('panel').classList.toggle('hidden', v !== false); } };
+  }
+})();
+</script>
+</body>
+</html>
