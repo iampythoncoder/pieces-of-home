@@ -1,0 +1,65 @@
+/* PIECES OF HOME — styles for flight. Shared styles and colours are in style.css. */
+#fl { position: absolute; inset: 0; pointer-events: none; }
+#fl-top { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-radius: 999px; background: rgba(4, 9, 18, 0.72); border: 1px solid var(--line); font: 700 15px var(--display); letter-spacing: 0.04em; white-space: nowrap; }
+#fl-top:has(span:empty) { display: none; }
+.fl-dots { display: flex; gap: 5px; }
+.fl-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
+.fl-dots i.done { background: var(--go); } .fl-dots i.cur { background: #ffd166; box-shadow: 0 0 10px #ffd166; }
+
+#fl-title { position: absolute; left: 0; right: 0; top: 26%; text-align: center; opacity: 0; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.8); }
+#fl-title small { display: block; font: 600 15px var(--mono); color: #ffd166; letter-spacing: 0.1em; }
+#fl-title b { display: block; font: 700 clamp(30px, 5vw, 56px)/1.1 var(--display); color: #fff; }
+#fl-title.show { animation: flTitle 2.2s ease-out forwards; }
+@keyframes flTitle { 0% { opacity: 0; transform: translateX(-60px); } 12%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(40px); } }
+#fl-title.show ~ #fl-why { top: 46%; }
+
+#fl-why { position: absolute; left: 50%; top: 36%; width: min(440px, calc(100vw - 32px)); transform: translate(-50%, 12px); padding: 14px 20px; border-radius: 14px; background: rgba(38, 10, 10, 0.88); border: 1px solid var(--warn); text-align: center; opacity: 0; transition: opacity .18s, transform .18s; }
+#fl-why.show { opacity: 1; transform: translate(-50%, 0); }
+#fl-why b { display: block; font: 700 24px/1.15 var(--display); color: #ffd5d0; }
+#fl-why p { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
+
+#fl-meter { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: min(440px, calc(100vw - 32px)); font: 700 14px var(--display); letter-spacing: 0.05em; text-shadow: 0 1px 4px #000; }
+#fl-meter > b { min-width: 74px; font: 700 15px var(--mono); white-space: nowrap; }
+.fl-bar { position: relative; flex: 1; height: 14px; border-radius: 7px; background: rgba(4, 9, 18, 0.8); border: 1px solid var(--line-strong); }
+.fl-bar i { display: block; height: 100%; border-radius: 6px; background: #ffd166; }
+.fl-bar em { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: #fff; }
+#hud:has(#speedo.hidden) #fl-meter { bottom: 34px; }
+#hud.talking #fl { display: none; }
+
+#hud.fl-on #prompt { bottom: 124px; font-size: 17px; }
+#hud.fl-on #prompt.fl-now { background: rgba(120, 82, 0, 0.94); border-color: #ffd166; color: #fff; font-size: 21px; }
+#hud.fl-on #warn { top: 74px; }
+#hud.fl-on #callout { top: 16%; }
+#hud.fl-on #hud-obj { width: min(350px, calc(100vw - 230px)); }
+#hud.fl-on #hud-obj { z-index: 2; }
+#hud.fl-go #obj-keys, #hud.fl-go #obj-stars { display: none; }
+#hud.fl-on #obj-stats { font-size: 14px; }
+.fl-gold { display: block; margin-top: 3px; color: #ffd166; } .fl-gold.got { color: var(--go); }
+.fl-learn { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.fl-learn .fl-bar i { background: var(--go); }
+#coach .fl-learn kbd { min-width: 34px; padding: 5px 9px; font-size: 17px; }
+#coach .fl-learn kbd.on { background: var(--go); color: #04120a; border-color: var(--go); }
+#b-launch.pulse { animation: flPulse 1s ease-in-out infinite; }
+@keyframes flPulse { 50% { box-shadow: 0 0 26px rgba(125, 255, 178, 0.8); } }
+
+@media (max-width: 1080px) { #fl-top { left: auto; right: 16px; top: 62px; transform: none; } }
+@media (pointer: coarse) {
+  #fl-meter, #hud:has(#speedo.hidden) #fl-meter { bottom: 196px; }
+  #hud.fl-on #prompt { bottom: 228px; } #hud.fl-on #speedo { bottom: 104px; left: 14px; transform: none; width: 230px; }
+  #hud.fl-on #speedo .spdrow { justify-content: flex-start; }
+}
+@media (max-width: 760px) {
+  #hud.fl-on #hud-obj { width: calc(100vw - 206px); }
+  #hud.fl-on #obj-stats { font-size: 13px; } #hud.fl-go #obj-aim { display: none; }
+  #fl-top { font-size: 12px; padding: 5px 10px; right: 8px; gap: 7px; z-index: 3; } .fl-dots { gap: 3px; } .fl-dots i { width: 6px; height: 6px; }
+  #hud.fl-on #prompt { font-size: 14px; width: max-content; } #hud.fl-on #prompt.fl-now { font-size: 17px; }
+  #fl-meter { width: calc(100vw - 28px); }
+  #fl-why b { font-size: 20px; } #fl-why p { font-size: 14px; }
+}
+@media (max-height: 480px) {
+  #hud.fl-on #hud-obj { padding: 8px 14px; } #hud.fl-on #obj-kind, #hud.fl-go #obj-aim { display: none; }
+  #fl-meter, #hud:has(#speedo.hidden) #fl-meter { bottom: 14px; width: 270px; }
+  #hud.fl-on #speedo { bottom: 34px; } #hud.fl-on #prompt { bottom: 86px; font-size: 14px; padding: 6px 14px; } #hud.fl-on #prompt.fl-now { font-size: 16px; }
+}
+@media (max-height: 480px) and (pointer: coarse) { #hud.fl-on #speedo { bottom: 92px; } #hud.fl-on #prompt { bottom: 46px; } }
+@media (prefers-reduced-motion: reduce) { #b-launch.pulse { animation: none; } }

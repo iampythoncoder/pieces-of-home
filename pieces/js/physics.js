@@ -158,6 +158,9 @@
     let ax = g.ax, az = g.az;
     let th = clamp(inp.thrust || 0, 0, 1), rt = clamp(inp.retro || 0, 0, 1);
     if (s.fuel <= 0) { th = 0; rt = 0; }
+    s.thrustOut = th; s.retroOut = rt;
+    // Economy mode (Around the Back): the engine alone can't push you past prm.eco.
+    if (prm.eco && th > 0) th *= clamp((prm.eco - (s.vx * cx + s.vz * cz)) / 3, 0, 1);
     const m = s.mass || 1;
     if (th > 0) { ax += cx * prm.thrust * th / m; az += cz * prm.thrust * th / m; }
     if (rt > 0) { ax -= cx * prm.retro * rt / m; az -= cz * prm.retro * rt / m; }
@@ -174,8 +177,16 @@
     }
     // Flight computer speed limit: extra speed bleeds off gently, so
     // slingshots and boosts still feel fast.
-    const sp = Math.hypot(s.vx, s.vz), cap = prm.vmax + (s.boostT > 0 ? prm.boostV : 0);
-    if (sp > cap) { const ns = cap + (sp - cap) * Math.exp(-1.5 * dt); s.vx *= ns / sp; s.vz *= ns / sp; }
+    const sp = Math.hypot(s.vx, s.vz), cap = prm.eco && s.boostT <= 0 ? prm.eco : prm.vmax + (s.boostT > 0 ? prm.boostV : 0);
+    if (sp > cap) { const ns = cap + (sp - cap) * Math.exp(-(prm.eco && s.boostT <= 0 ? prm.bleed : 1.5) * dt); s.vx *= ns / sp; s.vz *= ns / sp; }
+    // Skim grip: inside a skim band the path (and the nose) curls round the body. Speed is unchanged.
+    if (prm.skimGrip && g.near && g.alt < g.near.band && g.alt > -1) {
+      const q = g.near, rx = s.x - q.x, rz = s.z - q.z, rr = Math.hypot(rx, rz) || 1, side = (rx * s.vz - rz * s.vx) / rr;
+      const da = side / rr * prm.skimGrip * clamp((g.alt - 7) / 9, -1.5, 1) * dt, c = Math.cos(da), n = Math.sin(da), vx = s.vx;
+      s.vx = vx * c - s.vz * n; s.vz = vx * n + s.vz * c; s.h = wrapA(s.h + da);
+      // A cushion of force just above the ground, so a low pass slides instead of crashing.
+      if (g.alt < 12) { const up = 90 * (1 - g.alt / 12) * dt; s.vx += rx / rr * up; s.vz += rz / rr * up; }
+    }
 
     s.x += s.vx * dt; s.z += s.vz * dt;
 
@@ -220,7 +231,7 @@
     const b = g.near;
     if (b && g.alt < b.band && g.alt > -1) {
       const close = 1 - clamp(g.alt / b.band, 0, 1);
-      s.charge = Math.min(1, s.charge + dt * 0.36 * (0.3 + 0.7 * close) * clamp(sp / 55, 0.3, 1.3));
+      s.charge = Math.min(1, s.charge + dt * 0.36 * (prm.chargeMul || 1) * (0.3 + 0.7 * close) * clamp(sp / 55, 0.3, 1.3));
       s.skim = b.id;
       s.chargeTier = s.charge >= 1 ? 3 : s.charge >= 0.6 ? 2 : s.charge >= 0.28 ? 1 : 0;
     } else if (s.charge > 0) {
@@ -231,7 +242,6 @@
       }
       s.charge = 0; s.chargeTier = 0; s.skim = null;
     }
-    s.thrustOut = th; s.retroOut = rt;
     s.speed = Math.hypot(s.vx, s.vz);
     s.alt = g.alt; s.near = b ? b.id : null;
   };

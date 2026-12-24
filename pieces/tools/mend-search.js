@@ -62,7 +62,7 @@ function randomBoard(spec, R) {
 /* How many different shortest solutions; and how often random play wins. */
 function countOptimal(P, opt, best) {
   if (!best) return 0;
-  const moves = M.moveList(opt);
+  const moves = M.moveList(opt, P);
   let layer = new Map([[M.key(M.start(P)), { st: M.start(P), n: 1 }]]), seen = new Set(layer.keys()), wins = 0;
   for (let d = 0; d < best; d++) {
     const next = new Map();
@@ -79,7 +79,7 @@ function countOptimal(P, opt, best) {
   return wins;
 }
 function randomPlay(P, opt, best, tries, R) {
-  const moves = M.moveList(opt); let wins = 0;
+  const moves = M.moveList(opt, P); let wins = 0;
   for (let t = 0; t < tries; t++) {
     let st = M.start(P);
     for (let i = 0; i < best * 3; i++) {

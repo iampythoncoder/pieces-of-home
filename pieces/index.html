@@ -9,6 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/mend.css">
+<link rel="stylesheet" href="css/flight.css">
+<link rel="stylesheet" href="css/boards.css">
+<link rel="stylesheet" href="css/talk.css">
+<link rel="stylesheet" href="css/films.css">
 </head>
 <body>
 <canvas id="scene" aria-label="3D view"></canvas>
@@ -44,7 +49,7 @@
           <div id="pilot-card"></div>
           <div class="row">
             <button class="btn" id="m-ark">The Ark</button>
-            <button class="btn" id="m-notes">Field notes</button>
+            <button class="btn" id="m-hangar">Hangar</button><button class="btn" id="m-notes">Field notes</button>
             <button class="btn" id="m-how">How to play</button>
             <button class="btn" id="m-opt">Options</button>
             <button class="btn" id="m-title">Title</button>
@@ -59,7 +64,7 @@
     <div class="ark-panel">
       <header class="ark-head">
         <div><p class="kicker">The Ark · council deck</p><h2 id="ark-level">Level 1</h2></div>
-        <div class="row"><button class="btn" id="ark-look">Look outside</button><button class="btn" id="ark-map">Globe map</button><button class="btn" id="ark-title">Title</button></div>
+        <div class="row"><button class="btn" id="ark-look">Look outside</button><button class="btn" id="ark-map">Globe map</button><button class="btn" id="ark-hangar">Hangar</button><button class="btn" id="ark-title">Title</button></div>
       </header>
       <div class="ark-body">
         <div class="ark-side"><div id="ark-ship" class="ark-box"></div><div id="ark-crew" class="ark-box"></div></div>
@@ -78,7 +83,7 @@
       <p id="obj-aim"></p>
       <p id="obj-text"></p>
       <div id="obj-stats"></div>
-      <ul id="obj-steps" class="hidden" aria-label="Flight school"></ul>
+      <div id="obj-keys" aria-label="Controls"></div>
       <div id="obj-stars"></div>
     </div>
     <div id="clues" class="hidden" aria-live="polite"></div>
@@ -103,7 +108,8 @@
     <div id="labels"></div>
     <div id="prompt" class="hidden"></div>
     <div id="hud-buttons">
-      <button id="btn-map" title="Zoom out (Tab)" aria-label="Zoom out">MAP</button>
+      <button id="btn-skip" class="hidden" title="Skip this puzzle">SKIP</button>
+      <button id="btn-map" title="Zoom out (Tab)" aria-label="Zoom out">ZOOM</button>
       <button id="btn-sound" title="Sound (M)" aria-label="Toggle sound">♪</button>
       <button id="btn-pause" title="Pause (Esc)" aria-label="Pause">II</button>
     </div>
@@ -113,6 +119,8 @@
       <div class="dpad slide"><button data-d="0" aria-label="Up">▲</button><button data-d="3" aria-label="Left">◀</button><button data-d="1" aria-label="Right">▶</button><button data-d="2" aria-label="Down">▼</button></div>
     </div>
   </div>
+
+  <section id="hangar" class="hidden" aria-label="The hangar"></section>
 
   <div id="letterbox" class="hidden"><span id="cine-skip">Click or Space: next line · Esc: skip</span></div>
   <div id="skip-ret" class="hidden">Any key or click: skip</div>
@@ -127,6 +135,7 @@
       <div class="next hidden">Space / click to continue ▸</div>
     </div>
   </div>
+  <div id="fade" aria-hidden="true"></div>
   <div id="chapter-card" class="hidden"></div>
   <div id="toasts" aria-live="polite"></div>
   <div id="modal-layer" class="hidden"></div>
@@ -140,6 +149,10 @@
 <script src="js/boards.js"></script>
 <script src="js/mend.js"></script>
 <script src="js/flight.js"></script>
+<script src="js/puz-mend.js"></script>
+<script src="js/puz-flight.js"></script>
+<script src="js/puz-boards.js"></script>
+<script src="js/puz-talk.js"></script>
 <script src="js/puzzles.js"></script>
 <script src="js/content.js"></script>
 <script src="js/campaign.js"></script>
@@ -152,6 +165,11 @@
 <script src="js/scene.js"></script>
 <script src="js/mendview.js"></script>
 <script src="js/people3d.js"></script>
+<script src="js/play-mend.js"></script>
+<script src="js/play-flight.js"></script>
+<script src="js/play-boards.js"></script>
+<script src="js/play-talk.js"></script>
+<script src="js/films.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

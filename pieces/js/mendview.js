@@ -19,6 +19,18 @@
   const SLAB_BOT = 0.6, DEPTH = 4.2, BEV = 0.35, TOP = SLAB_BOT + DEPTH + 2 * BEV;
   const TUG_Y = 3.4, TUG_SCALE = 2.0;
   const CYAN = 0x5ef0ff, AMBER = 0xffb347, PLOUGH = 0xc8e36b;
+  const VENT = 0xff8a3c, TIDE = 0x4fb4ff, WARM = 0x35e0c0, QUAKE = 0xff6a4a, GHOST = 0xb49aff;
+  /* Each place's colours: the fence, the sea under the grid, and what floats around the board. */
+  const THEMES = {
+    training: { line: 0x5ef0ff, sea: 0x0b3a5a, isle: 'palm' },
+    iceland: { line: 0x7fe6ff, sea: 0x0d3d58, isle: 'ice' },
+    srilanka: { line: 0x5ff0d0, sea: 0x0b4a50, isle: 'palm' },
+    madagascar: { line: 0x9af0a0, sea: 0x0c4a44, isle: 'baobab' },
+    britain: { line: 0x8fc8ff, sea: 0x12344f, isle: 'light' },
+    cuba: { line: 0x4ff0e0, sea: 0x075260, isle: 'palm' },
+    japan: { line: 0xffa0b8, sea: 0x1c2a58, isle: 'blossom' },
+    hidden: { line: 0xc0a8ff, sea: 0x241f55, isle: 'gum' },
+  };
   let crewModel = null;   // the co-op's tug, built once and reused
 
   /* ---------- shared resources, made once ---------- */
@@ -55,15 +67,150 @@
       ringGeo: new T.RingGeometry(0.86, 1, 64),
       chevGeo: (() => { const s = new T.Shape(); s.moveTo(0, 0.55); s.lineTo(0.5, -0.1); s.lineTo(0.22, -0.1); s.lineTo(0, 0.2); s.lineTo(-0.22, -0.1); s.lineTo(-0.5, -0.1); s.lineTo(0, 0.55); const g = new T.ShapeGeometry(s); g.rotateX(-Math.PI / 2); return g; })(),
       glowGeo: new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      stoneMat: new T.MeshStandardMaterial({ color: 0xa8743a, roughness: 0.95, flatShading: true }),
+      basaltMat: new T.MeshStandardMaterial({ color: 0x1c181c, emissive: 0x2a0c02, roughness: 0.95, flatShading: true }),
+      ghostSide: new T.MeshBasicMaterial({ color: GHOST, transparent: true, opacity: 0.07, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }),
+      chipGeo: new T.TetrahedronGeometry(1, 0), chipMat: new T.MeshStandardMaterial({ color: 0x8a745a, roughness: 1, flatShading: true }),
+      isle: isleMats(),
       footTex: (() => { const c = K.mk(64, 64), g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,0.16)'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); if (g.roundRect) g.roundRect(5, 5, 54, 54, 9); else g.rect(5, 5, 54, 54); g.fill(); g.stroke(); return new T.CanvasTexture(c); })(),
     };
     return shared;
   }
 
+  /* ---------- little floating islands beside the board, one kind per place ---------- */
+  function isleMats() {
+    const m = (color, o) => new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, flatShading: true }, o || {}));
+    return { rock: m(0x6b5a4a), grass: m(0x356b2c), sand: m(0xb58a48), trunk: m(0x6a4a2c), leaf: m(0x2a7a34, { side: T.DoubleSide }), snow: m(0xa8c4d4), ice: m(0x5fb4dc, { roughness: 0.25, emissive: 0x123848 }),
+      white: m(0xf4f0e8), red: m(0xd8483c), lamp: new T.MeshBasicMaterial({ color: 0xffe9a0, toneMapped: false }), pink: m(0xe87aa0, { emissive: 0x401824 }), gum: m(0x4a7a4a), pale: m(0xb0a084), dark: m(0x30404a) };
+  }
+  function buildIsle(kind, n) {
+    const Mt = shared.isle, g = new T.Group(), r = i => { const v = Math.sin((n * 7.1 + i) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+    const add = (geo, mat, x, y, z, rx, ry, rz) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; };
+    add(new T.ConeGeometry(4.4, 5.5, 8), Mt.rock, 0, -2.9, 0, Math.PI, r(1) * 3, 0);
+    add(new T.CylinderGeometry(4.6, 4.4, 0.7, 10), kind === 'ice' ? Mt.snow : kind === 'palm' ? Mt.sand : Mt.grass, 0, 0, 0, 0, r(2), 0);
+    const tree = (x, z, h) => {
+      if (kind === 'palm') {
+        add(new T.CylinderGeometry(0.22, 0.38, h, 6), Mt.trunk, x + 0.3, h / 2, z, 0, 0, -0.12);
+        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + r(3), l = add(new T.ConeGeometry(0.55, 3, 3), Mt.leaf, x + 0.65 + Math.cos(a) * 1.3, h - 0.15, z + Math.sin(a) * 1.3); l.scale.z = 0.25; l.rotation.order = 'YXZ'; l.rotation.set(0, -a, -Math.PI / 2 - 0.35); }
+      } else if (kind === 'baobab') {
+        add(new T.CylinderGeometry(0.6, 1.0, h, 9), Mt.trunk, x, h / 2, z);
+        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; add(new T.CylinderGeometry(0.09, 0.2, 1.5, 5), Mt.trunk, x + Math.cos(a) * 0.65, h + 0.45, z + Math.sin(a) * 0.65, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8); const b = add(new T.IcosahedronGeometry(0.62, 0), Mt.leaf, x + Math.cos(a) * 1.2, h + 1.0, z + Math.sin(a) * 1.2); b.scale.y = 0.5; }
+      } else if (kind === 'blossom') {
+        add(new T.CylinderGeometry(0.2, 0.35, h * 0.6, 6), Mt.dark, x, h * 0.3, z, 0.1, 0, 0.15);
+        for (let i = 0; i < 5; i++) add(new T.IcosahedronGeometry(1 + r(i) * 0.5, 0), Mt.pink, x + (r(i + 9) - 0.5) * 2, h * 0.6 + 0.6 + r(i + 5), z + (r(i + 3) - 0.5) * 2);
+      } else {
+        add(new T.CylinderGeometry(0.16, 0.28, h, 6), Mt.pale, x, h / 2, z, 0, 0, 0.08);
+        for (let i = 0; i < 4; i++) { const b = add(new T.IcosahedronGeometry(0.9 + r(i) * 0.4, 0), Mt.gum, x + (r(i + 9) - 0.5) * 2, h + (r(i + 5) - 0.3) * 1.2, z + (r(i + 3) - 0.5) * 2); b.scale.y = 0.65; }
+      }
+    };
+    if (kind === 'ice') {
+      for (let i = 0; i < 5; i++) { const h = 2.4 + r(i) * 3.6, a = i * 1.35; add(new T.CylinderGeometry(0.12, 0.85, h, 5), Mt.ice, Math.cos(a) * 1.9 * (i ? 1 : 0), h / 2, Math.sin(a) * 1.9 * (i ? 1 : 0), (r(i + 4) - 0.5) * 0.4, a, (r(i + 6) - 0.5) * 0.4); }
+    } else if (kind === 'light' && n % 2 === 0) {
+      for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(1.0 - i * 0.12, 1.12 - i * 0.12, 1.5, 12), i % 2 ? Mt.red : Mt.white, 0, 1.1 + i * 1.5, 0);
+      add(new T.CylinderGeometry(0.5, 0.5, 0.9, 8), Mt.lamp, 0, 7.2, 0); add(new T.ConeGeometry(0.85, 0.9, 8), Mt.red, 0, 8.1, 0);
+      const beam = new T.Mesh(new T.ConeGeometry(1.7, 13, 12, 1, true).translate(0, -6.5, 0).rotateZ(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.13, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
+      beam.position.y = 7.2; g.add(beam); g.userData.beam = beam;
+    } else if (kind === 'light') {
+      for (let i = 0; i < 4; i++) { const b = add(new T.IcosahedronGeometry(0.7 + r(i) * 0.7, 0), Mt.leaf, (r(i + 3) - 0.5) * 5, 0.7, (r(i + 7) - 0.5) * 5); b.scale.y = 0.7; }
+    } else if (kind === 'blossom' && n % 2 === 0) {   // a snow-capped volcano
+      add(new T.ConeGeometry(3.7, 5, 12), Mt.dark, 0, 2.7, 0); add(new T.ConeGeometry(1.35, 1.85, 12), Mt.snow, 0, 4.36, 0);
+    } else { tree(-0.8, 0.3, 4.4 + r(4) * 1.4); if (kind !== 'baobab') tree(1.7, -1.1, 3 + r(5)); }
+    return g;
+  }
+
+  /* ---------- a painted row: current, tide or quake ----------
+   * vP.x runs along the row in cells, vP.y across it 0..1. Chevrons travel the way things will move. */
+  const ROW_VS = 'varying vec2 vP; uniform float uW; void main(){ vP = vec2(uv.x*uW, 1.0-uv.y); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
+  const ROW_FS = `
+    uniform float uMode, uTime, uDir, uLevel, uSurge, uW, uShow; uniform vec3 uCol; varying vec2 vP;
+    float h1(float x){ return fract(sin(x*127.1)*43758.5453); }
+    void main(){
+      float mid = abs(vP.y - 0.5), x = uDir > 0.0 ? vP.x : uW - vP.x;
+      float edge = smoothstep(0.5, 0.40, mid);
+      float speed = uMode < 0.5 ? 0.9 : 0.25 + uLevel * 0.9;
+      float c = fract((x + (0.5 - mid) * -0.75 - uTime * speed) * 0.5);
+      float chev = smoothstep(0.0, 0.05, c) * smoothstep(0.20, 0.13, c) * smoothstep(0.42, 0.30, mid);
+      float a = 0.0; vec3 col = uCol;
+      if (uMode < 0.5) {            // current: long warm streaks
+        float s = 0.0; for (int i = 0; i < 4; i++) { float fi = float(i), y0 = 0.16 + fi*0.225; float q = fract((x - uTime*(1.3+h1(fi)))*0.23 + h1(fi+4.0)); s += exp(-pow((vP.y-y0-0.03*sin(x*2.0+fi))*26.0,2.0)) * smoothstep(0.0,0.7,q)*smoothstep(1.0,0.86,q); }
+        a = 0.24 + s * 0.55 + chev * 0.6;
+      } else if (uMode < 1.5) {     // tide: a sheet of water with foam along its edges
+        float w = sin(x*3.0 + uTime*1.6)*0.02 + sin(x*7.0 - uTime*2.1)*0.012;
+        float foam = exp(-pow((mid - 0.455 + w)*42.0, 2.0));
+        a = 0.17 + uLevel*0.16 + foam*(0.35 + uLevel*0.4) + chev*(0.28 + uLevel*0.55);
+        col = mix(uCol, vec3(0.9,0.97,1.0), foam*0.7);
+      } else {                      // quake: cracks that glow as the pressure builds
+        float n = sin(vP.x*2.3)*0.12 + sin(vP.x*5.9+1.3)*0.07 + (h1(floor(vP.x*3.0))-0.5)*0.10;
+        float cr = exp(-abs(vP.y-0.5-n)*22.0) + 0.6*exp(-abs(vP.y-0.5+n*1.7+0.1*sin(vP.x*3.7))*30.0);
+        float beat = 0.6 + 0.4*sin(uTime*(3.0 + uLevel*8.0));
+        a = 0.08 + uLevel*0.12*beat + cr*(0.35 + uLevel*0.8*beat) + chev*(0.22 + uLevel*0.5);
+        col = mix(uCol, vec3(1.0,0.85,0.5), clamp(cr*0.6,0.0,1.0));
+      }
+      float su = uSurge < 0.0 ? 0.0 : exp(-pow((x - uSurge*(uW+2.0) + 1.0)*1.3, 2.0));
+      gl_FragColor = vec4(col*(1.0 + su*2.0), clamp((a + su*0.9)*edge*uShow, 0.0, 0.95));
+    }`;
+  function rowMesh(y, mode, color) {
+    const C = V.C, m = new T.Mesh(new T.PlaneGeometry(V.w * C, C * 0.98).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+      uniforms: { uMode: { value: mode }, uTime: { value: 0 }, uDir: { value: 1 }, uLevel: { value: 0 }, uSurge: { value: -1 }, uW: { value: V.w }, uShow: { value: 1 }, uCol: { value: new T.Color(color) } },
+      vertexShader: ROW_VS, fragmentShader: ROW_FS, transparent: true, depthWrite: false, toneMapped: false }));
+    m.position.set(V.cx, 0.16, V.oz + y * C); m.renderOrder = 0; V.root.add(m);
+    return m;
+  }
+
+  /* ---------- life: rivers, city lights and green ----------
+   * Broken pieces look faded and dry. When two weld, colour spreads out from the seam. */
+  function lifeCanvas(map, P) {
+    const N = 16, w = P.regionW * N, h = P.regionH * N, sm = K.mk(w, h), sg = sm.getContext('2d', { willReadFrequently: true });
+    sg.drawImage(map, 0, 0, w, h);
+    const d = sg.getImageData(0, 0, w, h).data, land = new Uint8Array(w * h), dist = new Int16Array(w * h).fill(-1), q = [];
+    for (let i = 0; i < w * h; i++) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; land[i] = g > b * 1.1 || r > b * 0.94 ? 1 : 0; if (!land[i]) { dist[i] = 0; q.push(i); } }
+    const nb = i => { const x = i % w, y = (i / w) | 0, o = []; if (x) o.push(i - 1); if (x < w - 1) o.push(i + 1); if (y) o.push(i - w); if (y < h - 1) o.push(i + w); return o; };
+    for (let k = 0; k < q.length; k++) for (const j of nb(q[k])) if (dist[j] < 0) { dist[j] = dist[q[k]] + 1; q.push(j); }
+    const Z = 6, c = K.mk(w * Z, h * Z), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, w * Z, h * Z);
+    const rnd = i => { const v = Math.sin(i * 78.233 + w * 3.7) * 43758.5453; return v - Math.floor(v); };
+    // The land itself (blue channel), softened.
+    g.globalCompositeOperation = 'lighter'; g.filter = `blur(${Z * 0.7}px)`; g.fillStyle = '#00f'; for (let i = 0; i < w * h; i++) if (land[i]) g.fillRect((i % w) * Z, ((i / w) | 0) * Z, Z, Z); g.filter = 'none';
+    // Rivers (green): from high ground down to the coast.
+    const hi = []; for (let i = 0; i < w * h; i++) if (dist[i] >= 3) hi.push(i);
+    g.strokeStyle = '#0f0'; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let n = 0, made = 0; n < 60 && made < P.pieces.length * 2 + 2 && hi.length; n++) {
+      let i = hi[Math.floor(rnd(n + 1) * hi.length)]; const pts = [[i % w, (i / w) | 0]];
+      for (let k = 0; k < 40 && dist[i] > 0; k++) { const lo = nb(i).filter(j => dist[j] >= 0 && dist[j] <= dist[i]); if (!lo.length) break; const dn = lo.filter(j => dist[j] < dist[i]); i = (dn.length && rnd(n * 9 + k) < 0.75 ? dn : lo)[Math.floor(rnd(n * 31 + k) * (dn.length && rnd(n * 9 + k) < 0.75 ? dn : lo).length)]; pts.push([i % w, (i / w) | 0]); }
+      if (dist[i] > 0 || pts.length < 4) continue; made++;
+      pts.forEach((p, k) => { if (!k) return; g.lineWidth = 1 + 2.2 * k / pts.length; g.beginPath(); g.moveTo((pts[k - 1][0] + 0.5) * Z, (pts[k - 1][1] + 0.5) * Z); g.lineTo((p[0] + 0.5) * Z, (p[1] + 0.5) * Z); g.stroke(); });
+    }
+    // City lights (red): little clusters, mostly near the coast.
+    for (let n = 0, made = 0; n < 900 && made < w * h / 26; n++) {
+      const i = Math.floor(rnd(n * 3 + 7) * w * h); if (!land[i] || (dist[i] > 3 && rnd(n + 400) < 0.7)) continue; made++;
+      const x = (i % w + rnd(n + 11)) * Z, y = (((i / w) | 0) + rnd(n + 12)) * Z, r = 2 + rnd(n + 13) * 5, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,0,0,1)'); gr.addColorStop(0.35, 'rgba(255,0,0,0.5)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    return c;
+  }
+  function capMaterial(mapTex, lifeTex, P) {
+    const m = new T.MeshStandardMaterial({ map: mapTex, color: mapTex ? 0xffffff : 0x6a8f5a, roughness: 0.78, metalness: 0.02, emissive: 0x000000 });
+    if (!mapTex || !lifeTex) return m;
+    const U = m.userData.life = { uLife: { value: lifeTex }, uReg: { value: new T.Vector2(P.regionW, P.regionH) }, uSeam: { value: new T.Vector2() }, uFront: { value: -1 }, uLights: { value: 1 } };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      sh.fragmentShader = 'uniform sampler2D uLife; uniform vec2 uReg, uSeam; uniform float uFront, uLights;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 lf = texture2D(uLife, vUv).rgb; float lfD = length(vec2(vUv.x, 1.0 - vUv.y) * uReg - uSeam), lfK = smoothstep(uFront, uFront - 0.45, lfD);
+          { vec3 c0 = diffuseColor.rgb; float gr = dot(c0, vec3(0.3, 0.55, 0.15));
+            vec3 dry = mix(vec3(gr) * mix(vec3(0.72, 0.86, 1.05), vec3(1.25, 1.0, 0.72), lf.b), c0, 0.42) * 0.85;
+            vec3 live = c0 * mix(vec3(0.95, 1.15, 1.3), vec3(0.9, 1.32, 0.78), lf.b); live = mix(live, vec3(0.10, 0.42, 0.85), lf.g * 0.85);
+            diffuseColor.rgb = mix(dry, live, lfK); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          totalEmissiveRadiance += vec3(1.0, 0.66, 0.26) * lf.r * lfK * uLights + vec3(0.7, 1.0, 0.6) * exp(-pow((lfD - uFront + 0.2) * 7.0, 2.0)) * 0.8 * step(0.0, uFront);`);
+    };
+    m.customProgramCacheKey = () => 'mend-life';
+    return m;
+  }
+
   /* ---------- the Loom grid (one shader) ---------- */
   const GRID_VS = 'varying vec2 vQ; uniform vec2 uOrigin; uniform float uCell; void main(){ vec4 wp = modelMatrix*vec4(position,1.0); vQ = (wp.xz - uOrigin)/uCell + 0.5; gl_Position = projectionMatrix*viewMatrix*wp; }';
   const GRID_FS = `
-    uniform vec2 uSize; uniform float uTime, uReveal, uOpen, uGlow; uniform vec3 uCol; uniform vec4 uRip[4];
+    uniform vec2 uSize; uniform float uTime, uReveal, uOpen, uGlow; uniform vec3 uCol, uSea; uniform vec4 uRip[4];
     varying vec2 vQ;
     void main(){
       vec2 q = vQ;
@@ -83,14 +230,18 @@
       float rip = 0.0;
       for (int i = 0; i < 4; i++) { vec4 r = uRip[i]; float age = uTime - r.z; if (age > 0.0 && age < 1.4) { float dist = length(q - r.xy); rip += exp(-pow((dist - age * 7.0) * 1.8, 2.0)) * (1.0 - age / 1.4) * r.w * (inside + fence); } }
       float glow = (line * 0.12 + dots * 0.22 + fence * 1.1 + halo + scan + rip * 0.6) * mask * uGlow + front * 1.2;
-      float fill = inside * 0.82 * mask;
+      float fill = inside * 0.93 * mask;
       vec3 base = vec3(0.008, 0.02, 0.045) + vec3(0.0, 0.03, 0.06) * smoothstep(length(uSize) * 0.6, 0.0, rad);
+      // The sea under the grid: slow swell and faint depth lines, like a chart.
+      float n = sin(q.x*1.5 + uTime*0.30 + sin(q.y*1.3 + uTime*0.21)*1.4) + sin(q.y*1.8 - uTime*0.26 + sin(q.x*1.1 - uTime*0.17)*1.6);
+      float dl = smoothstep(0.10, 0.02, abs(fract(n*0.8) - 0.5));
+      base += uSea * (0.62 + 0.20*n + 0.30*dl);
       gl_FragColor = vec4(base * fill + uCol * glow, clamp(fill + glow, 0.0, 1.0));
     }`;
   /* ---------- glowing edges and weld seams ---------- */
   const RIM_VS = 'attribute float aAlong; attribute float aSide; varying float vAlong; varying float vSide; void main(){ vAlong = aAlong; vSide = aSide; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
   const RIM_FS = `
-    uniform float uMode, uProg, uHeat, uTime, uAlpha, uWill; varying float vAlong; varying float vSide;
+    uniform float uMode, uProg, uHeat, uTime, uAlpha, uWill, uNear; varying float vAlong; varying float vSide;
     void main(){
       float edge = 1.0 - abs(vSide); edge *= edge;
       if (uMode < 0.5) {
@@ -98,13 +249,14 @@
         // glint running along it.
         float pulse = 0.78 + 0.22 * sin(uTime * 2.0 + vAlong * 7.0);
         float run = exp(-pow(fract(vAlong - uTime * 0.7) - 0.5, 2.0) * 30.0);
-        vec3 col = mix(vec3(1.0, 0.42, 0.12) * pulse, vec3(0.78, 0.97, 1.0) * (0.8 + 0.7 * run), uWill);
-        gl_FragColor = vec4(col * (0.7 + edge), edge * uAlpha * (0.55 + uWill * 1.1));
+        vec3 col = mix(vec3(1.0, 0.42, 0.12) * pulse, vec3(0.30, 1.0, 0.72) * (0.75 + 0.45 * run), uNear);
+        col = mix(col, vec3(0.85, 1.0, 0.95) * (0.8 + 0.7 * run), uWill);
+        gl_FragColor = vec4(col * (0.7 + edge), edge * uAlpha * (0.55 + uNear * 0.6 + uWill * 1.1));
       } else {
         float done = step(vAlong, uProg);
         float tip = exp(-pow((vAlong - uProg) * 12.0, 2.0)) * step(uProg, 0.999);
-        vec3 col = mix(vec3(0.45, 0.85, 1.0), vec3(1.0, 0.93, 0.75), uHeat);
-        float a = (done * (0.22 + 0.78 * uHeat) + tip * 1.6) * edge * uAlpha;
+        vec3 col = mix(vec3(0.42, 0.80, 0.45), vec3(1.0, 0.93, 0.75), uHeat);
+        float a = (done * (0.42 + 0.58 * uHeat) + tip * 1.6) * edge * uAlpha;
         gl_FragColor = vec4(col * (1.0 + uHeat * 2.0 + tip * 3.0), a);
       }
     }`;
@@ -247,7 +399,7 @@
     return g;
   }
   function rimMaterial() {
-    return new T.ShaderMaterial({ uniforms: { uMode: { value: 0 }, uProg: { value: 1 }, uHeat: { value: 0 }, uTime: { value: 0 }, uAlpha: { value: 0.75 }, uWill: { value: 0 } }, vertexShader: RIM_VS, fragmentShader: RIM_FS, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide });
+    return new T.ShaderMaterial({ uniforms: { uMode: { value: 0 }, uProg: { value: 1 }, uHeat: { value: 0 }, uTime: { value: 0 }, uAlpha: { value: 0.75 }, uWill: { value: 0 }, uNear: { value: 0 } }, vertexShader: RIM_VS, fragmentShader: RIM_FS, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide });
   }
 
   /* ---------- open a board ---------- */
@@ -257,13 +409,15 @@
     opt = opt || {};
     const b = S.boardSet(def.at.x, def.at.z, P.w, P.h, { bare: true }), C = b.C;
     const root = new T.Group(); K.boardGroup.add(root);
+    const th = THEMES[def.map] || THEMES.training;
+    document.body.classList.add('mending');
     V = { def, P, C, w: P.w, h: P.h, ox: b.ox, oz: b.oz, cx: b.cx, cz: b.cz, root, reduce: !!opt.reduce, t: 0,
       pieces: [], rocks: [], rings: [], flashes: [], markers: [], segs: [], seg: null, after: null, rip: 0, arrive: null, home: null, hintDir: -1,
-      tug: { x: 0, y: 0, h: -Math.PI / 2, thrust: 0, retro: 0, bump: 0, lift: 0 }, gid: [], welded: {}, camShake: 0 };
+      tug: { x: 0, y: 0, h: -Math.PI / 2, thrust: 0, retro: 0, bump: 0, lift: 0 }, gid: [], welded: {}, camShake: 0, th, kind: 'push', stones: [], vents: [], isles: [], lanes: [], chips: [], fly: [], hold: 0, live: {}, shock: 0 };
     // The Loom grid.
     const gw = (P.w + 3) * C, gh = (P.h + 3) * C;
     V.gridMat = new T.ShaderMaterial({
-      uniforms: { uOrigin: { value: new T.Vector2(b.ox, b.oz) }, uCell: { value: C }, uSize: { value: new T.Vector2(P.w, P.h) }, uTime: { value: 0 }, uReveal: { value: 1 }, uOpen: { value: P.open ? 1 : 0 }, uGlow: { value: 1 }, uCol: { value: new T.Color(CYAN) }, uRip: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, -9, 0)) } },
+      uniforms: { uOrigin: { value: new T.Vector2(b.ox, b.oz) }, uCell: { value: C }, uSize: { value: new T.Vector2(P.w, P.h) }, uTime: { value: 0 }, uReveal: { value: 1 }, uOpen: { value: P.open ? 1 : 0 }, uGlow: { value: 1 }, uCol: { value: new T.Color(th.line) }, uSea: { value: new T.Color(th.sea) }, uRip: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, -9, 0)) } },
       vertexShader: GRID_VS, fragmentShader: GRID_FS, transparent: true, depthWrite: false, toneMapped: false,
     });
     const grid = new T.Mesh(new T.PlaneGeometry(gw, gh).rotateX(-Math.PI / 2), V.gridMat); grid.position.set(b.cx, 0, b.cz); grid.renderOrder = -1; root.add(grid);
@@ -276,9 +430,9 @@
       if (P.w % 2) posts.push([ex1, ez0], [ex1, ez1]);
       for (const [x, z] of posts) {
         const py = new T.Mesh(shared.pylonGeo, shared.pylonMat); py.position.set(x, 2.25, z); V.fence.add(py);
-        const tip = K.glowSprite(CYAN, 5); tip.position.set(x, 4.9, z); V.fence.add(tip);
+        const tip = K.glowSprite(th.line, 5); tip.position.set(x, 4.9, z); V.fence.add(tip);
       }
-      const curtain = new T.MeshBasicMaterial({ map: shared.fenceTex, color: CYAN, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false });
+      const curtain = new T.MeshBasicMaterial({ map: shared.fenceTex, color: th.line, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false });
       V.curtain = curtain;
       [[ex0, ez0, ex1, ez0], [ex1, ez0, ex1, ez1], [ex1, ez1, ex0, ez1], [ex0, ez1, ex0, ez0]].forEach(([x0, z0, x1, z1]) => {
         const len = Math.hypot(x1 - x0, z1 - z0), m = new T.Mesh(new T.PlaneGeometry(len, 5), curtain);
@@ -292,13 +446,15 @@
       m.scale.setScalar(C * 0.43); m.position.set(p.x, 3.2, p.z); root.add(m);
       V.rocks.push({ m, x, y, spin: (Math.random() - 0.5) * 0.6, jolt: 0, jd: 0, s: C * 0.43, delay: Math.random() * 0.4 });
     }
+    dressBoard(th);
     // The pieces.
     const map = SG.EarthMap && SG.EarthMap.paintRegion(def.map, P.regionW, P.regionH, 128);
     const mapTex = map ? new T.CanvasTexture(map) : null; if (mapTex) { mapTex.encoding = T.sRGBEncoding; mapTex.anisotropy = 8; }
-    V.mapTex = mapTex; V.mapCanvas = map;
+    const lifeTex = map ? new T.CanvasTexture(lifeCanvas(map, P)) : null;
+    V.mapTex = mapTex; V.mapCanvas = map; V.lifeTex = lifeTex;
     P.pieces.forEach((pc, k) => {
       const { geo, runs } = pieceGeometry(P, k, C);
-      const cap = new T.MeshStandardMaterial({ map: mapTex, color: mapTex ? 0xffffff : 0x6a8f5a, roughness: 0.78, metalness: 0.02, emissive: 0x000000 });
+      const cap = capMaterial(mapTex, lifeTex, P), ghost = !!((P.ghost >> k) & 1);
       const g = new T.Group(), mesh = new T.Mesh(geo, [cap, shared.sideMat]); g.add(mesh);
       // The Loom's hold: a soft glow under each cell.
       for (const [rx, ry] of pc.cells) { const gl = new T.Mesh(shared.glowGeo, new T.MeshBasicMaterial({ map: K.tex.glow, color: CYAN, transparent: true, opacity: 0.32, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); gl.scale.setScalar(C * 1.5); gl.position.set(rx * C, 0.1, ry * C); g.add(gl); }
@@ -308,8 +464,15 @@
         rims[r.nb].push(r.pts);
       });
       for (const nb in rims) { const m = new T.Mesh(ribbon(rims[nb], C, 1.5), rimMaterial()); m.renderOrder = 2; g.add(m); rims[nb] = m; }
+      // A ghost (Tasmania): a faint outline you can fly through until it's scanned.
+      let ghostCap = null, outline = null;
+      if (ghost) {
+        ghostCap = new T.MeshBasicMaterial({ map: mapTex, color: 0x9a86ff, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false });
+        const pts = []; for (const e of boundary(P, k)) for (const [x, y] of edgePoints(e.ax, e.ay, e.bx, e.by)) pts.push(new T.Vector3((x - 0.5) * C, TOP + 0.15, (y - 0.5) * C)); pts.push(pts[0].clone());
+        outline = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: GHOST, dashSize: 1.3, gapSize: 0.8, transparent: true, opacity: 0.9, toneMapped: false })); outline.computeLineDistances(); g.add(outline);
+      }
       root.add(g);
-      V.pieces.push({ id: pc.id, k, g, cap, rims, x: 0, y: 0, lift: 0, recoil: 0, rd: 0, glow: 0, glowCol: new T.Color(0xffffff), red: 0, arr: null });
+      V.pieces.push({ mesh, ghostCap, outline, solid: !ghost, front: -1, frontT: 9, sq: 0, sqd: 0, mv: 0, id: pc.id, k, g, cap, rims, x: 0, y: 0, lift: 0, recoil: 0, rd: 0, glow: 0, glowCol: new T.Color(0xffffff), red: 0, arr: null });
     });
     V.parts = makeParticles(); root.add(V.parts.obj);
     // Landing markers, one per direction, and the hint arrow.
@@ -319,6 +482,13 @@
     }
     V.hintArrow = new T.Mesh(shared.chevGeo, new T.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }));
     V.hintArrow.scale.setScalar(C * 0.6); V.hintArrow.visible = false; root.add(V.hintArrow);
+    // The tug's mode, always visible: cyan arrows pointing out for PUSH, amber ones pointing in for PULL.
+    V.modeRing = new T.Mesh(shared.ringGeo, new T.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
+    V.modeRing.rotation.x = -Math.PI / 2; root.add(V.modeRing);
+    V.modeArrows = [0, 1, 2, 3].map(() => { const m = new T.Mesh(shared.chevGeo, V.modeRing.material); m.scale.setScalar(C * 0.17); root.add(m); return m; });
+    // Chips of rock that fly off hard knocks (one draw call).
+    V.chipMesh = new T.InstancedMesh(shared.chipGeo, shared.chipMat, 60); V.chipMesh.frustumCulled = false; root.add(V.chipMesh);
+    for (let i = 0; i < 60; i++) V.chips.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, r: 0, life: 0 });
     // Move preview: a dotted path and a ghost to the real stop, footprints for pieces that
     // would be knocked or pulled. Cyan = push, amber = pull.
     const pv = V.pvObj = { dots: [], foot: [], marks: [] };
@@ -345,12 +515,58 @@
     MV.sync(st, true);
     return V;
   };
+  /* What makes each place its own: floating islands, a name plate, and whatever its rule needs. */
+  function dressBoard(th) {
+    const { P, C, root, def } = V;
+    [[-1.45, -1.55], [P.w + 0.35, -1.65], [P.w + 0.7, P.h * 0.62], [-1.75, P.h * 0.75]].forEach(([x, y], i) => {
+      const g = buildIsle(th.isle, i), p = cell(x, y); g.position.set(p.x, -3, p.z); g.scale.setScalar(C * (i < 2 ? 0.1 : 0.085)); g.rotation.y = i * 1.3; root.add(g);
+      V.isles.push({ g, y: i < 2 ? -1 : -4, s: g.scale.x, i });
+    });
+    const R = SG.EarthMap && SG.EarthMap.regions[def.map];
+    if (R) {
+      const c = K.mk(1024, 128), g = c.getContext('2d'), col = '#' + new T.Color(th.line).getHexString(), deg = (v, a, b) => `${Math.abs(Math.round(v))}°${v >= 0 ? a : b}`;
+      g.fillStyle = col; g.font = '700 74px Chakra Petch, Rajdhani, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(R.name.toUpperCase(), 8, 66); const tw = g.measureText(R.name.toUpperCase()).width;
+      g.globalAlpha = 0.7; g.font = '500 40px ui-monospace, monospace'; g.fillText(`${deg(R.lat, 'N', 'S')}  ${deg(R.lon, 'E', 'W')}`, 8 + tw + 36, 70);
+      const tex = new T.CanvasTexture(c); tex.anisotropy = 8; V.plateTex = tex;
+      const pw = C * 5.2, m = new T.Mesh(new T.PlaneGeometry(pw, pw / 8).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      m.position.set(V.ox - C / 2 + pw / 2, 0.1, V.oz + (P.h - 0.5) * C + C * 0.42); root.add(m); V.plate = m;
+    }
+    // Vents: a ring of dark rock round a glowing crack, with steam blowing the way it pushes.
+    for (let i = 0; i < P.w * P.h; i++) if (P.pad[i] >= 0) {
+      const x = i % P.w, y = Math.floor(i / P.w), d = P.pad[i], p = cell(x, y), g = new T.Group(); g.position.set(p.x, 0, p.z);
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, m = new T.Mesh(new T.IcosahedronGeometry(C * (0.05 + (k % 3) * 0.014), 0), shared.basaltMat); m.position.set(Math.cos(a) * C * 0.4, 0.15, Math.sin(a) * C * 0.4); m.scale.y = 0.45; g.add(m); }
+      const glow = new T.Mesh(shared.glowGeo, new T.MeshBasicMaterial({ map: K.tex.glow, color: VENT, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); glow.scale.setScalar(C * 1.25); glow.position.y = 0.2; g.add(glow);
+      const hole = new T.Mesh(new T.CircleGeometry(C * 0.36, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x5a1802, toneMapped: false })); hole.position.y = 0.18; g.add(hole);
+      const lip = new T.Mesh(shared.ringGeo, new T.MeshBasicMaterial({ color: 0xff7a28, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false })); lip.rotation.x = -Math.PI / 2; lip.position.y = 0.3; lip.scale.setScalar(C * 0.37); g.add(lip);
+      const arrows = [0, 1].map(k => { const m = new T.Mesh(shared.chevGeo, new T.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: T.DoubleSide })); m.scale.setScalar(C * 0.42); m.rotation.y = -d * Math.PI / 2; m.renderOrder = 1; g.add(m); return m; });
+      root.add(g); V.vents.push({ g, glow, arrows, x, y, d, hot: 0 });
+    }
+    // Loose stones glow underneath, like everything else that can move.
+    P.stones.forEach((c, i) => {
+      const g = new T.Group(), m = new T.Mesh(K.rockGeometry(90 + i * 5, 1), shared.stoneMat); m.scale.set(C * 0.33, C * 0.22, C * 0.33); m.position.y = 2.3; g.add(m);
+      const gl = new T.Mesh(shared.glowGeo, new T.MeshBasicMaterial({ map: K.tex.glow, color: 0xffd08a, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); gl.scale.setScalar(C * 1.35); gl.position.y = 0.12; g.add(gl);
+      root.add(g); V.stones.push({ g, m, x: 0, y: 0, tx: 0, ty: 0, roll: 0, rd: 1, recoil: 0 });
+    });
+    (def.lanes || []).forEach(l => { const m = rowMesh(l.row, 0, WARM); m.material.uniforms.uDir.value = l.dir === 1 ? 1 : -1; V.lanes.push(m); });
+    if (P.shift) {
+      const tide = P.shift.kind === 'tide', col = tide ? TIDE : QUAKE;
+      const m = rowMesh(0, tide ? 1 : 2, col); m.visible = false;
+      const arrow = new T.Mesh(shared.chevGeo, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: T.DoubleSide })); arrow.scale.setScalar(C * 0.42); root.add(arrow);
+      const pips = [0, 1, 2, 3].map(() => { const q = new T.Mesh(shared.glowGeo, new T.MeshBasicMaterial({ map: K.tex.glow, color: col, transparent: true, opacity: 1, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })); q.scale.setScalar(C * 0.42); root.add(q); return q; });
+      V.shiftRow = { m, arrow, pips, next: null, level: 0, surge: -1, row: -1 };
+    }
+  }
   MV.close = function () {
+    document.body.classList.remove('mending');
+    for (const q of ['mend-idea', 'mend-bonus']) { const e = document.getElementById(q); if (e) e.remove(); }
     if (!V) return;
     if (V.crew) V.root.remove(V.crew.g);   // the crew tug is reused: keep its geometry
     if (V.root.parent) V.root.parent.remove(V.root);
-    V.root.traverse(o => { if (o.geometry && o.geometry !== shared.pylonGeo && o.geometry !== shared.ringGeo && o.geometry !== shared.chevGeo && o.geometry !== shared.glowGeo) o.geometry.dispose(); });
-    if (V.mapTex) V.mapTex.dispose();
+    V.root.traverse(o => { if (o.geometry && o.geometry !== shared.pylonGeo && o.geometry !== shared.ringGeo && o.geometry !== shared.chevGeo && o.geometry !== shared.glowGeo && o.geometry !== shared.chipGeo && !o.isSprite) o.geometry.dispose(); });
+    const keep = new Set([shared.sideMat, shared.pylonMat, shared.stoneMat, shared.basaltMat, shared.ghostSide, shared.chipMat, K.fragMat('rock')].concat(Object.values(shared.isle)));
+    V.root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (!keep.has(m)) m.dispose(); });
+    for (const pc of V.pieces) { pc.cap.dispose(); if (pc.ghostCap) pc.ghostCap.dispose(); }
+    for (const t of [V.mapTex, V.lifeTex, V.plateTex]) if (t) t.dispose();
     if (K && K.boardLight) K.boardLight.intensity = 0;
     V = null;
   };
@@ -363,16 +579,25 @@
     const P = V.P, G = SG.Mend.groups(P, st);
     V.st = st; V.gid = G.gid;
     V.pieces.forEach(pc => { pc.tx = st.tx[pc.k]; pc.ty = st.ty[pc.k]; if (snap) { pc.x = pc.tx; pc.y = pc.ty; } });
+    V.stones.forEach((q, i) => { const c = st.sn[i]; q.tx = c % P.w; q.ty = Math.floor(c / P.w); if (snap) { q.x = q.tx; q.y = q.ty; } });
+    V.pieces.forEach(pc => {
+      const sol = SG.Mend.solid(P, st, pc.k);
+      if (pc.ghostCap) { pc.solid = sol; pc.mesh.material = sol ? [pc.cap, shared.sideMat] : [pc.ghostCap, shared.ghostSide]; pc.outline.visible = !sol; }
+      const alive = G.list[G.gid[pc.k]].length > 1;
+      if (!alive) { pc.front = -1; pc.alive = false; } else if (!pc.alive && !V.after0) { pc.alive = true; pc.front = 9; }
+    });
+    if (V.shiftRow) V.shiftRow.next = SG.Mend.next(P, st);
     V.tug.cx = st.tug % P.w; V.tug.cy = Math.floor(st.tug / P.w);
     if (snap) { V.tug.x = V.tug.cx; V.tug.y = V.tug.cy; }
     // Which pairs are welded now.
     const now = {};
-    for (const [i, j] of P.pairs) if (st.tx[i] === st.tx[j] && st.ty[i] === st.ty[j]) now[i + ':' + j] = true;
+    for (const [i, j] of P.pairs) if (SG.Mend.joined(P, st, i, j)) now[i + ':' + j] = true;
     V.welded = now;
     for (const [i, j] of P.pairs) {
       const w = !!now[i + ':' + j], a = V.pieces[i].rims[j], b = V.pieces[j].rims[i];
-      if (a) { a.visible = true; a.material.uniforms.uMode.value = w ? 1 : 0; if (w && snap) { a.material.uniforms.uProg.value = 1; a.material.uniforms.uHeat.value = 0; } }
-      if (b) b.visible = !w;
+      const real = V.pieces[i].solid && V.pieces[j].solid;
+      if (a) { a.visible = V.pieces[i].solid; if (!real) a.material.uniforms.uNear.value = 0; a.material.uniforms.uMode.value = w ? 1 : 0; if (w && snap) { a.material.uniforms.uProg.value = 1; a.material.uniforms.uHeat.value = 0; } }
+      if (b) b.visible = !w && V.pieces[j].solid;
     }
   };
 
@@ -382,19 +607,23 @@
     V.segs = res.anim.map(a => Object.assign({}, a));
     V.after = { res, cb }; V.seg = null;
     MV.markers(null); MV.hint(-1); MV.preview(null);
-    nextSeg();
+    V.wound = false; nextSeg();
   };
   function segPath(a) { return [a.from].concat(a.way || [], [a.to]); }
   function nextSeg() {
     const a = V.segs.shift();
     if (!a) { V.seg = null; finishMove(); return; }
     const spd = a.body === 'tug' ? 24 : 19;
-    a.dur = a.body === 'beam' ? 0.18 : a.body === 'brace' ? (V.reduce ? 0.15 : 0.75) : a.steps > 0 ? 0.05 + a.steps / spd : 0.05;
+    a.wind = 0;
+    a.dur = a.body === 'shift' ? (V.reduce ? 0.3 : 0.62) : a.body === 'scan' ? (V.reduce ? 0.25 : 0.7) : a.drift ? 0.16 + a.steps / 7 : a.body === 'beam' ? 0.18 : a.body === 'brace' ? (V.reduce ? 0.15 : 0.75) : a.steps > 0 ? 0.05 + a.steps / spd : 0.05;
     if (a.body === 'brace' && V.crew) { V.crew.on = true; SG.Audio.play('tow'); }
     a.t = 0; a.path = segPath(a);
     V.seg = a;
     if (a.body === 'tug' || a.body === 'beam') V.tug.h = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][a.dir];
-    if (a.body === 'tug' && a.steps > 0) SG.Audio.play('burn');
+    if (a.body === 'tug' && a.steps > 0 && !a.drift) { SG.Audio.play('burn'); if (!V.wound && !V.reduce) { a.wind = 0.085; V.wound = true; } }
+    if (a.drift) SG.Audio.play('whoosh');
+    if (a.body === 'shift') startShift(a);
+    if (a.body === 'scan') startScan(a);
     if (a.body === 'beam') SG.Audio.play('tow');
   }
   function pathAt(path, f) {
@@ -404,15 +633,73 @@
     for (let i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { const k = L[i] ? d / L[i] : 1; return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k]; } d -= L[i]; }
     return path[path.length - 1];
   }
+  function startShift(a) {
+    const R = V.shiftRow; if (!R) return;
+    R.surge = 0; R.hitRow = a.row; R.m.material.uniforms.uDir.value = a.dir === 1 ? 1 : -1;
+    if (a.kind === 'tide') SG.Audio.play('whoosh');
+    else { SG.Audio.play('bump'); SG.Audio.play('rock'); S.shake(1.6); V.shock = 1; for (let x = 0; x < V.w; x++) { const w = cell(x, a.row); puff(w.x, 0.6, w.z, 4, 0xc8a080, 8, 2.8, 0.8, 0.6); } }
+  }
+  function startScan(a) {
+    SG.Audio.play('lead');
+    const p = cell(a.from[0], a.from[1]), mat = new T.MeshBasicMaterial({ color: GHOST, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide });
+    const bars = [[V.w * V.C, V.C * 0.94, V.cx, p.z], [V.C * 0.94, V.h * V.C, p.x, V.cz]].map(([w, h, x, z]) => { const m = new T.Mesh(shared.glowGeo, mat); m.scale.set(w, 1, h); m.position.set(x, TOP + 0.5, z); m.userData = { w, h, x, z, px: p.x, pz: p.z }; V.root.add(m); return m; });
+    V.scan = { bars, mat, t: 0, dur: a.dur }; ring(p.x, 1, p.z, 1, V.C * 3, GHOST, 0.7);
+  }
   function stepSeg(dt) {
     const a = V.seg; if (!a) return;
+    if (V.hold > 0) { V.hold -= dt; return; }   // a held beat on hard knocks
+    if (a.wind > 0) {   // lean back before the burn
+      a.wind -= dt; const k = Math.sin(clamp01(a.wind / 0.085) * Math.PI) * 0.13;
+      V.tug.x = a.from[0] - DX[segDir(a)] * k; V.tug.y = a.from[1] - DY[segDir(a)] * k; V.tug.thrust = 1; return;
+    }
     a.t += dt;
     const f = clamp01(a.t / a.dur), e = f < 0.12 ? (f * f) / 0.24 : (f - 0.06) / 0.94;   // a quick burn, then coasting
-    const p = pathAt(a.path, clamp01(e));
-    if (a.body === 'tug') { V.tug.x = p[0]; V.tug.y = p[1]; V.tug.thrust = a.steps > 0 ? (f < 0.35 ? 1 : 0.35) : 0; if (a.steps > 0 && Math.random() < 0.6) trailFrom('tug', a); }
-    else if (a.body === 'group') { for (const id of a.pieces) { const pc = byId(id); pc.x = p[0]; pc.y = p[1]; } if (a.steps > 0 && Math.random() < 0.8) trailFrom('group', a); }
+    const p = pathAt(a.path, clamp01(a.drift || a.body === 'shift' ? inOut(f) : e));
+    if (a.way && a.way.length && V.vents.length) ventCheck(a, p);
+    if (a.drift) driftFx(a, p);
+    if (a.body === 'shift') {
+      const k = V.reduce ? f : a.kind === 'tide' ? inOut(f) : clamp01(f * 1.5) + Math.sin(f * 40) * 0.05 * (1 - f);
+      for (const m of a.movers) place(m, m.from[0] + (m.to[0] - m.from[0]) * k, m.from[1] + (m.to[1] - m.from[1]) * k);
+      if (V.shiftRow) V.shiftRow.surge = f;
+      if (a.kind === 'tide' && Math.random() < 0.9) { const x = (a.dir === 1 ? f : 1 - f) * V.w - 0.5, w = cell(x, a.row + (Math.random() - 0.5) * 0.9); emit(w.x, 1, w.z, DX[a.dir] * 9, 4 + Math.random() * 5, 0, 0.6, 1.9, 0xcdefff, 2); }
+    }
+    else if (a.body === 'stone') { place(a, p[0], p[1]); V.stones[a.stone].roll = a.steps ? 1 : 0; V.stones[a.stone].rd = a.dir; if (a.steps && Math.random() < 0.6) { const w = cell(p[0], p[1]); emit(w.x, 1, w.z, 0, 1, 0, 0.5, 1.3, 0xe8c890, 2); } }
+    else if (a.body === 'tug' && a.drift) { V.tug.x = p[0]; V.tug.y = p[1]; V.tug.thrust = 0; }
+    else if (a.body === 'tug') { V.tug.x = p[0]; V.tug.y = p[1]; V.tug.thrust = a.steps > 0 ? (f < 0.35 ? 1 : 0.35) : 0; if (a.steps > 0 && Math.random() < 0.6) trailFrom('tug', a); }
+    else if (a.body === 'group') { for (const id of a.pieces) { const pc = byId(id); pc.x = p[0]; pc.y = p[1]; pc.mv = a.steps > 0 ? 1 : 0; pc.sqd = segDir(a); } if (a.steps > 0 && !a.drift && Math.random() < 0.8) trailFrom('group', a); }
     else if (a.body === 'beam') beamFx(a, f);
     if (f >= 1) { impact(a); nextSeg(); }
+  }
+  /* The first direction a segment sets off in (a vent may turn it later). */
+  function segDir(a) { const q = a.path ? a.path[1] : a.to, dx = Math.sign(q[0] - a.from[0]), dy = Math.sign(q[1] - a.from[1]); return dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 2 : dy < 0 ? 0 : a.dir; }
+  function place(m, x, y) { if (m.body === 'tug') { V.tug.x = x; V.tug.y = y; } else if (m.body === 'stone') { const q = V.stones[m.stone]; q.x = x; q.y = y; } else for (const id of m.pieces) { const pc = byId(id); pc.x = x; pc.y = y; } }
+  /* Something crossing a vent: the geyser goes off under it. */
+  function ventCheck(a, p) {
+    const w = a.way[a.vent || 0]; if (!w || Math.abs(p[0] - w[0]) + Math.abs(p[1] - w[1]) > 0.6) return;
+    a.vent = (a.vent || 0) + 1;
+    const cs = a.body === 'group' ? groupCells({ pieces: a.pieces, to: w }).cells : [w];
+    for (const v of V.vents) if (cs.some(c => c[0] === v.x && c[1] === v.y)) {
+      v.hot = 1; const c = cell(v.x, v.y); SG.Audio.play('boost'); S.shake(0.7); if (a.body === 'tug') V.tug.h = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][v.d];
+      ring(c.x, 0.5, c.z, 1, V.C * 1.7, VENT, 0.6); for (let i = 0; i < 34; i++) emit(c.x + (Math.random() - 0.5) * 4, 1, c.z + (Math.random() - 0.5) * 4, DX[v.d] * (14 + Math.random() * 26), 6 + Math.random() * 16, DY[v.d] * (14 + Math.random() * 26), 0.9, 2.8, Math.random() < 0.3 ? 0xffb070 : 0xdff4ff, 2.2, 2.5);
+      ripple(v.x, v.y, 1.2);
+    }
+  }
+  function driftFx(a, p) { if (Math.random() < 0.7) { const w = cell(p[0] + (Math.random() - 0.5), p[1] + (Math.random() - 0.5)); emit(w.x, 0.8, w.z, -DX[a.dir] * 4, 1.5, -DY[a.dir] * 4, 0.7, 1.8, 0x8ff5e0, 1.5); } }
+  /* Rock chips: a few on every hard knock. */
+  function chips(x, y, z, n, dx, dz) {
+    if (V.reduce) return;
+    for (const c of V.chips) { if (!n) break; if (c.on) continue; n--; const a = Math.random() * 6.283, s = 4 + Math.random() * 9; Object.assign(c, { on: true, x, y, z, vx: Math.cos(a) * s - dx * 6, vy: 4 + Math.random() * 10, vz: Math.sin(a) * s - dz * 6, s: 0.25 + Math.random() * 0.5, r: Math.random() * 6, life: 1 + Math.random() * 0.6 }); }
+  }
+  let chipM = null;
+  function stepChips(dt) {
+    if (!chipM) chipM = { m: new T.Matrix4(), q: new T.Quaternion(), e: new T.Euler(), v: new T.Vector3(), s: new T.Vector3() };
+    let any = false;
+    V.chips.forEach((c, i) => {
+      if (c.on) { any = true; c.life -= dt; if (c.life <= 0) c.on = false; const f = Math.exp(-dt * 1.5); c.vx *= f; c.vz *= f; c.vy = c.vy * f - dt * 6; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.r += dt * 7; }
+      chipM.e.set(c.r, c.r * 0.7, i); chipM.q.setFromEuler(chipM.e); chipM.v.set(c.x, c.y, c.z); chipM.s.setScalar(c.on ? c.s * Math.min(1, c.life * 2) : 0.0001);
+      V.chipMesh.setMatrixAt(i, chipM.m.compose(chipM.v, chipM.q, chipM.s));
+    });
+    V.chipMesh.visible = any; V.chipMesh.instanceMatrix.needsUpdate = true;
   }
   const byId = id => V.pieces.find(p => p.id === id);
   function groupCells(a) {
@@ -445,24 +732,39 @@
       puff(w.x + DX[a.dir] * V.C * 0.4, TUG_Y, w.z + DY[a.dir] * V.C * 0.4, 8, 0xffd08a, 8, 1.8, 0.5, 0);
       SG.Audio.play('clunk', 1); return;
     }
+    if (a.body === 'scan') {
+      for (const id of a.pieces) {
+        const pc = byId(id); pc.solid = true; pc.mesh.material = [pc.cap, shared.sideMat]; pc.outline.visible = false; pc.glow = 1.4; pc.glowCol.setHex(0xcbb8ff); pc.sq = 0.8;
+        for (const [rx, ry] of V.P.pieces[pc.k].cells) { const w = cell(pc.x + rx, pc.y + ry); flash(w.x, TOP + 1, w.z, V.C * 2.4, 0xd8c8ff, 0.6); sparks(w.x, TOP, w.z, 18, 0xd8c8ff, 9); ring(w.x, 0.6, w.z, 1, V.C * 1.6, GHOST, 0.7); }
+      }
+      SG.Audio.play('saved'); return;
+    }
+    if (a.body === 'shift') { if (V.shiftRow) V.shiftRow.surge = -1; for (const m of a.movers) if (m.body === 'group') for (const id of m.pieces) { const pc = byId(id); pc.sq = 0.5; pc.sqd = a.dir; } return; }
+    if (a.drift) { if (a.body === 'group') for (const id of a.pieces) { byId(id).sq = 0.45; byId(id).sqd = a.dir; } SG.Audio.play('clunk'); return; }
+    if (a.body === 'stone') {
+      const w = cell(a.to[0] + DX[a.dir] * 0.5, a.to[1] + DY[a.dir] * 0.5); V.stones[a.stone].recoil = 1; V.stones[a.stone].rd = a.dir;
+      if (a.hit === 'edge') { sparks(w.x, 2, w.z, 8, V.th.line, 8, [-DX[a.dir], -DY[a.dir]]); ripple(a.to[0], a.to[1], 0.7); SG.Audio.play('fence'); } else puff(w.x, 2, w.z, 8, 0xe8c890, 7, 2.4, 0.7, 0.3);
+      SG.Audio.play('rock'); S.shake(0.5); return;
+    }
     if (a.hit === null) { if (a.body === 'tug') { V.tug.retro = 1; V.tug.thrust = 0; } return; }
     const d = a.dir, C = V.C;
     let pts;
     if (a.body === 'tug') pts = [[a.to[0], a.to[1]]];
-    else if (a.body === 'group') { const { set, cells } = groupCells(a); pts = cells.filter(([x, y]) => !set.has((x + DX[d]) + ',' + (y + DY[d]))); }
+    else if (a.body === 'group') { if (a.steps > 0 && !V.reduce) V.hold = 0.035; const { set, cells } = groupCells(a); pts = cells.filter(([x, y]) => !set.has((x + DX[d]) + ',' + (y + DY[d]))); }
     else return;
     const big = a.body === 'group';
     pts.forEach(([x, y]) => {
       const w = cell(x + DX[d] * 0.5, y + DY[d] * 0.5);
+      if (big && a.steps > 0) chips(w.x, 2.5, w.z, 5, DX[d], DY[d]);
       if (a.hit === 'edge') { sparks(w.x, big ? TOP - 1 : TUG_Y, w.z, big ? 10 : 6, CYAN, 9, [-DX[d], -DY[d]]); ripple(x + DX[d] * 0.5, y + DY[d] * 0.5, big ? 1 : 0.6); }
       else puff(w.x, big ? (SLAB_BOT + TOP) / 2 : TUG_Y, w.z, big ? 10 : 6, a.hit === 'rock' ? 0x8a8070 : 0xb8a890, 7, big ? 3.2 : 2.2, 0.8, 0.25);
     });
     if (a.body === 'tug') { V.tug.retro = 1; V.tug.thrust = 0; V.tug.bump = a.hit === 'piece' ? 1 : 0.5; if (a.hit === 'piece') V.tug.clampT = 0.22; }
     if (a.hit === 'rock') { const x = pts[0][0] + DX[d], y = pts[0][1] + DY[d], r = V.rocks.find(q => q.x === x && q.y === y); if (r) { r.jolt = 1; r.jd = d; } }
     if (a.hit === 'brace') heldFx(big ? 1 : 0.5);   // it hit the braced fragment, which doesn't budge
-    if (a.body === 'group') for (const id of a.pieces) { const pc = byId(id); pc.recoil = 0.16; pc.rd = d; }
+    if (a.body === 'group') for (const id of a.pieces) { const pc = byId(id); pc.recoil = 0.16; pc.rd = d; pc.sq = a.steps > 0 ? 1 : 0.5; pc.sqd = d; pc.mv = 0; }
     // The body this one hit gets a jolt too.
-    if (a.hit === 'piece' && V.segs[0] && V.segs[0].body === 'group') for (const id of V.segs[0].pieces) { const pc = byId(id); pc.recoil = 0.12; pc.rd = d; }
+    if (a.hit === 'piece' && V.segs[0] && V.segs[0].body === 'group') for (const id of V.segs[0].pieces) { const pc = byId(id); pc.recoil = 0.12; pc.rd = d; pc.sq = 0.8; pc.sqd = d; }
     const A = SG.Audio;
     if (a.hit === 'edge') { A.play(big ? 'knock' : 'clunk'); A.play('fence'); }
     else if (a.hit === 'rock') A.play(big ? 'knock' : 'clunk');
@@ -527,7 +829,7 @@
   function finishMove() {
     const { res, cb } = V.after || {}; V.after = null;
     if (!res) return;
-    MV.sync(res.st);
+    V.after0 = true; MV.sync(res.st); V.after0 = false;
     let n = 0;
     for (const [a, b] of res.welds) {
       const i = V.P.letters.indexOf(a), j = V.P.letters.indexOf(b), lo = Math.min(i, j), hi = Math.max(i, j);
@@ -538,9 +840,12 @@
       let sx = 0, sz = 0;
       for (let q = 0; q < pos.count; q += 2) { sx += pos.getX(q); sz += pos.getZ(q); if (q % 6 === 0) sparks(o.x + pos.getX(q), TOP + 0.5, o.z + pos.getZ(q), 2, Math.random() < 0.5 ? 0xffd08a : 0xffffff, 7); }
       const cxw = o.x + sx / (pos.count / 2), czw = o.z + sz / (pos.count / 2);
-      ring(cxw, TOP + 0.3, czw, 2, V.C * 2.4, 0xbff6ff, 0.7);
+      ring(cxw, TOP + 0.3, czw, 2, V.C * 1.9, 0xbff6ff, 0.6, 0.55); ring(cxw, 0.4, czw, 2, V.C * 3, 0x9dffb0, 0.9, 0.35);
+      // Life spreads from the seam over every piece of the welded group that was still dry.
+      const seam = [(cxw - V.ox) / V.C - pc.tx + 0.5, (czw - V.oz) / V.C - pc.ty + 0.5];
+      V.pieces.forEach(q => { if (V.gid[q.k] === V.gid[lo] && !q.alive) { q.alive = true; q.front = 0; q.frontT = -0.25 - n * 0.12; if (q.cap.userData.life) q.cap.userData.life.uSeam.value.set(seam[0], seam[1]); } });
       flash(cxw, TOP + 1, czw, V.C * 2.2, 0xffe2b0, 0.5);
-      for (const k of [lo, hi]) { V.pieces[k].glow = 1; V.pieces[k].glowCol.setHex(0xfff1d0); }
+      for (const k of [lo, hi]) { V.pieces[k].glow = 0.6; V.pieces[k].glowCol.setHex(0xfff1d0); }
       n++;
     }
     if (n) { SG.Audio.play('weld', countWelds()); S.shake(0.6); }
@@ -566,7 +871,7 @@
    * slowly through the directions once you've been still for a moment. */
   MV.preview = function (list, kind) {
     if (!V) return;
-    V.pv = list ? { list, kind: kind || 'push', cur: -1, t: 0, idle: 0 } : null;
+    V.pv = list ? { list, kind: kind || 'push', cur: -1, t: 0, idle: 0 } : null; if (list) V.kind = kind || 'push';
     setWill(null);
   };
   /* The direction the pointer is aiming at (-1 = none). */
@@ -598,8 +903,9 @@
         const g = e.anim.find(a => a.body === 'group' && a.steps > 0); if (!g) continue;
         const cs = footCells(g.pieces, g.to[0], g.to[1]); let best = cs[0], bv = -1e9;
         for (const c of cs) { const v = c[0] * DX[g.dir] + c[1] * DY[g.dir]; if (v > bv) { bv = v; best = c; } }
-        const m = O.marks[e.d], p = cell(best[0], best[1]); m.visible = true; m.position.set(p.x, 0.4, p.z); m.rotation.y = -g.dir * Math.PI / 2;
-        m.material.opacity = (V.hintDir === e.d ? 0.8 : 0.34) + Math.sin(V.t * 4 + e.d) * 0.07; m.material.color.setHex(V.hintDir === e.d ? 0xffd166 : AMBER);
+        const m = O.marks[e.d], p = cell(best[0], best[1]); m.visible = V.hintDir !== e.d; m.position.set(p.x, 0.4, p.z);   // the hint arrow would cross it
+        m.rotation.y = -g.dir * Math.PI / 2;
+        m.material.opacity = 0.34 + Math.sin(V.t * 4 + e.d) * 0.07; m.material.color.setHex(AMBER);
       }
       // Which direction to play out.
       const fd = V.aimDir >= 0 ? V.aimDir : V.hintDir;
@@ -615,11 +921,11 @@
         if (pv.cur !== e.d) { pv.cur = e.d; pv.t = 0; }
         pv.t += dt;
         // The timeline: each part of the move in turn, then a hold at the end.
-        const segs = e.anim.filter(a => a.steps > 0 || a.body === 'beam');
-        let total = 0; const starts = segs.map(a => { const st = total; total += V.reduce ? 0 : a.body === 'beam' ? 0.22 : Math.max(0.18, a.steps * 0.07); return st; });
+        const segs = e.anim.filter(a => a.steps > 0 || a.body === 'beam'), at = {};   // at: where each body has got to
+        let total = 0; const starts = segs.map(a => { const st = total; total += V.reduce ? 0 : a.body === 'beam' ? 0.22 : a.body === 'shift' ? 0.4 : Math.max(0.18, a.steps * 0.07); return st; });
         const period = total + 1.0, tau = V.reduce ? total : pv.t % period, fade = V.reduce ? 1 : Math.min(1, pv.t * 5);
         segs.forEach((a, i) => {
-          const dur = V.reduce ? 0 : a.body === 'beam' ? 0.22 : Math.max(0.18, a.steps * 0.07), f = dur ? clamp01((tau - starts[i]) / dur) : 1;
+          const dur = V.reduce ? 0 : a.body === 'beam' ? 0.22 : a.body === 'shift' ? 0.4 : Math.max(0.18, a.steps * 0.07), f = dur ? clamp01((tau - starts[i]) / dur) : 1;
           const path = segPath(a);
           if (a.body === 'tug' || a.body === 'beam') {
             // Dots every half cell along the path.
@@ -633,9 +939,14 @@
             if (a.body === 'tug' && f > 0 && f < 1 && !V.reduce) { const q = pathAt(path, f), w = cell(q[0], q[1]); O.head.visible = true; O.head.position.set(w.x, TUG_Y * 0.6, w.z); O.head.material.opacity = 0.75 * fade; }
           } else if (a.body === 'group') {
             const q = f <= 0 ? null : pathAt(path, f);
-            if (q) for (const [x, y] of footCells(a.pieces, q[0], q[1])) { if (fi >= O.foot.length) break; const m = O.foot[fi++], w = cell(x, y); m.visible = true; m.position.set(w.x, TOP + 0.25, w.z); }
+            if (q) for (const id of a.pieces) at[id] = [id, q[0], q[1]];
+          } else if (a.body === 'stone' && f > 0) { const q = pathAt(path, f); at['s' + a.stone] = [null, q[0], q[1]]; }
+          else if (a.body === 'shift' && f > 0) for (const m of a.movers) {
+            const x = m.from[0] + (m.to[0] - m.from[0]) * f, y = m.from[1] + (m.to[1] - m.from[1]) * f;
+            if (m.body === 'stone') at['s' + m.stone] = [null, x, y]; else for (const id of m.pieces) at[id] = [id, x, y];
           }
         });
+        for (const k in at) { const [id, x0, y0] = at[k]; for (const [x, y] of id ? footCells([id], x0, y0) : [[x0, y0]]) { if (fi >= O.foot.length) break; const m = O.foot[fi++], w = cell(x, y); m.visible = true; m.position.set(w.x, TOP + 0.25, w.z); } }
         O.footMat.opacity = (0.42 + 0.12 * Math.sin(V.t * 5)) * fade;
         // The edges this move would weld: faint while it plays, full once the ghost arrives.
         setWill(e.welds, (tau >= total ? 1 : 0.35) * fade);
@@ -691,7 +1002,7 @@
     // Collect every piece into one pivot at the region's centre.
     const p0 = V.pieces[0], c = cell(p0.tx + (P.regionW - 1) / 2, p0.ty + (P.regionH - 1) / 2);
     const pivot = new T.Group(); pivot.position.set(c.x, 0, c.z); V.root.add(pivot);
-    V.pieces.forEach(pc => { pc.g.position.set(cell(pc.tx, pc.ty).x, 0, cell(pc.tx, pc.ty).z); pivot.attach(pc.g); pc.glow = 0; });
+    V.pieces.forEach(pc => { pc.g.scale.set(1, 1, 1); pc.sq = pc.mv = 0; pc.g.position.set(cell(pc.tx, pc.ty).x, 0, cell(pc.tx, pc.ty).z); pivot.attach(pc.g); pc.glow = 0; });
     // The Loom beam.
     const beamMat = new T.ShaderMaterial({
       uniforms: { uT: { value: 0 }, uA: { value: 0 } },
@@ -701,17 +1012,33 @@
     });
     const r = Math.max(P.regionW, P.regionH) * C * 0.62;
     const beam = new T.Mesh(new T.CylinderGeometry(r, r * 1.1, 260, 40, 1, true), beamMat); beam.geometry.translate(0, 130, 0); beam.position.set(c.x, 0, c.z); V.root.add(beam);
-    V.home = { t: 0, dur: V.reduce ? 1.5 : 2.35, pivot, beam, beamMat, c, target, cb, from: null };
+    V.home = { t: V.reduce ? -0.5 : -1.7, party: 0, boom: 0, dur: V.reduce ? 1.5 : 2.35, pivot, beam, beamMat, c, target, cb, from: null };
     // Every seam flares, and the broken-edge glow goes out.
     V.pieces.forEach(pc => { for (const nb in pc.rims) { const m = pc.rims[nb]; if (m.visible) { m.material.uniforms.uMode.value = 1; m.material.uniforms.uProg.value = 1; m.material.uniforms.uHeat.value = 1; } } });
-    MV.markers(null); MV.hint(-1);
-    SG.Audio.play('lift');
+    V.pieces.forEach(pc => { pc.alive = true; pc.front = Math.max(pc.front, 9); });
+    MV.markers(null); MV.hint(-1); MV.preview(null);
+    SG.Audio.play('finishGood');
+    ring(c.x, 0.5, c.z, 2, C * 6, V.th.line, 1.4); ring(c.x, TOP + 1, c.z, 1, C * 3.4, 0xffffff, 0.8); ripple(p0.tx + (P.regionW - 1) / 2, p0.ty + (P.regionH - 1) / 2, 2);
   };
   MV.inHomecoming = () => !!(V && V.home);
   MV.skipHome = function () { if (V && V.home) V.home.t = V.home.dur; };
   function stepHome(dt) {
     const Hm = V.home; Hm.t += dt;
     const t = Hm.t, R = V.reduce, C = V.C;
+    if (t < 0) {   // the finished island: every light on, sparks overhead, the tug flies a lap of honour
+      Hm.party += dt; Hm.boom -= dt;
+      const glow = Math.sin(clamp01(Hm.party / 0.5) * Math.PI / 2);
+      V.pieces.forEach(pc => { const l = pc.cap.userData.life; if (l) l.uLights.value = 1 + glow * 1.4; pc.cap.emissive.setRGB(0.05 * glow, 0.09 * glow, 0.08 * glow); });
+      const k = clamp01(Hm.party / 0.45), hop = R ? 0 : Math.sin(k * Math.PI) * 2.2; Hm.pivot.position.y = hop; Hm.pivot.scale.set(1 + 0.05 * Math.sin(k * Math.PI * 2), 1, 1 + 0.05 * Math.sin(k * Math.PI * 2));
+      if (!R && Hm.boom <= 0) {
+        Hm.boom = 0.2; const a = Math.random() * 6.283, r = C * (1 + Math.random() * 1.8), x = Hm.c.x + Math.cos(a) * r, z = Hm.c.z + Math.sin(a) * r, y = 13 + Math.random() * 9, col = [0xffd166, 0x9dffb0, 0x8fe3ff, 0xffa8c8][Math.floor(Math.random() * 4)];
+        for (let i = 0; i < 42; i++) { const u = Math.random() * 6.283, v = Math.acos(Math.random() * 2 - 1), sp = 15 + Math.random() * 5; emit(x, y, z, Math.sin(v) * Math.cos(u) * sp, Math.cos(v) * sp, Math.sin(v) * Math.sin(u) * sp, 0.95, 1.5, i % 5 ? col : 0xffffff, 2.6); }
+        flash(x, y, z, C * 1.4, col, 0.3); SG.Audio.play('land', Math.random());
+      }
+      Hm.lap = Hm.party * 3.6;
+      return;
+    }
+    if (!Hm.lifted) { Hm.lifted = true; SG.Audio.play('lift'); }
     const lift = R ? clamp01(t / 0.6) : clamp01((t - 0.25) / 1.0), fly = R ? clamp01((t - 0.7) / 0.7) : clamp01((t - 1.4) / 0.85);
     Hm.beamMat.uniforms.uT.value = t; Hm.beamMat.uniforms.uA.value = clamp01(t / 0.4) * (1 - fly);
     const pv = Hm.pivot;
@@ -736,7 +1063,7 @@
   function boardFrame() {
     const { W, H } = K.size(), aspect = W / Math.max(1, H), C = V.C;
     const fov = 46, tn = Math.tan(fov * Math.PI / 360);
-    const bw = (V.w + 1.6) * C, bh = (V.h + 1.6) * C;
+    const bw = (V.w + 1.7) * C, bh = (V.h + 1.9) * C;
     // Screen space taken by panels above and controls below (tall screens): fit the board in
     // what's left, and centre it there by sliding the whole camera rig along its up vector.
     const ins = V.ins || { top: 0, bottom: 0 }, free = Math.max(0.35, (H - ins.top - ins.bottom) / Math.max(1, H));
@@ -757,8 +1084,8 @@
     }
     if (V.home) {
       const Hm = V.home, k = inOut(clamp01(Hm.t / 1.6)), pv = Hm.pivot.position;
-      const back = 1 + k * 0.35;
-      S.camLook({ px: f.px + (f.px - V.cx) * (back - 1), py: f.py * back, pz: f.pz + (f.pz - V.cz) * (back - 1), lx: V.cx + (pv.x - V.cx) * 0.6, ly: pv.y * 0.7, lz: V.cz + (pv.z - V.cz) * 0.6, fov: f.fov, ease: 2.2, reduce }, dt);
+      const close = V.reduce ? 0 : 0.2 * inOut(clamp01(Hm.party / 0.8)) * (1 - k), back = 1 + k * 0.35 - close;
+      S.camLook({ px: f.px + (f.px - V.cx) * (back - 1), py: f.py * back, pz: f.pz + (f.pz - V.cz) * (back - 1), lx: f.lx + (pv.x - f.lx) * (0.6 * k + close * 1.6), ly: f.ly + pv.y * 0.7 * k, lz: V.cz + (pv.z - V.cz) * (0.6 * k + close * 2.4), fov: f.fov, ease: 2.2, reduce }, dt);
       return;
     }
     const sway = reduce ? 0 : 1;
@@ -781,7 +1108,8 @@
     const C = V.C, clk = V.t;
     if (!V.seg && !V.home) {   // glide to the rules state (after undo or reset)
       const k = Math.min(1, dt * 12);
-      V.pieces.forEach(pc => { pc.x += (pc.tx - pc.x) * k; pc.y += (pc.ty - pc.y) * k; });
+      V.pieces.forEach(pc => { pc.x += (pc.tx - pc.x) * k; pc.y += (pc.ty - pc.y) * k; pc.mv = 0; });
+      V.stones.forEach(q => { q.x += (q.tx - q.x) * k; q.y += (q.ty - q.y) * k; q.roll = 0; });
       if (!V.arrive) { V.tug.x += (V.tug.cx - V.tug.x) * k; V.tug.y += (V.tug.cy - V.tug.y) * k; }
     }
     // Pieces: settle, bob together with their group, recoil after a hit.
@@ -790,6 +1118,11 @@
       if (V.home) return;
       pc.recoil *= Math.exp(-dt * 6);
       const rec = pc.recoil * Math.sin(clk * 40) * C * 0.25;
+      // Squash on a knock, a little stretch while sliding: about the middle of the whole welded group.
+      pc.sq *= Math.exp(-dt * 7); if (pc.sq < 0.002) pc.sq = 0;
+      const wob = V.reduce ? 0 : pc.sq * 0.15 * Math.cos((1 - pc.sq) * 9) - pc.mv * 0.035, hz = pc.sqd % 2 === 1, s1 = 1 - wob, s2 = 1 + wob * 0.55, mid = groupMid(i);
+      pc.g.scale.set(hz ? s1 : s2, 1 + wob * 0.8, hz ? s2 : s1);
+      const ox = (1 - pc.g.scale.x) * mid[0] * C, oz = (1 - pc.g.scale.z) * mid[1] * C;
       const w = cell(pc.x + DX[pc.rd] * rec / C, pc.y + DY[pc.rd] * rec / C);
       let y = Math.sin(clk * 1.4 + lead * 1.7) * 0.22;
       const q = pc.arr;
@@ -798,13 +1131,27 @@
         pc.g.position.set(w.x + q.dx * (1 - e), y + q.dy * (1 - e), w.z + q.dz * (1 - e));
         pc.g.quaternion.setFromAxisAngle(q.ax, q.spin * (1 - e));
         pc.g.visible = k > 0;
-      } else { pc.g.position.set(w.x, y, w.z); pc.g.quaternion.set(0, 0, 0, 1); pc.g.visible = true; }
+      } else { pc.g.position.set(w.x + ox, y, w.z + oz); pc.g.quaternion.set(0, 0, 0, 1); pc.g.visible = true; }
       // Glow: white for a weld, red for a misfit.
       pc.glow = Math.max(0, pc.glow - dt * 1.6); pc.red = Math.max(0, pc.red - dt * 1.4);
       const r = pc.red > 0 ? (Math.sin(clk * 30) > 0 ? pc.red : pc.red * 0.3) : 0;
       const hb = V.crew && V.crew.on && V.gid[i] === V.gid[V.crew.k] ? 0.06 + 0.03 * Math.sin(clk * 3) : 0;
       pc.cap.emissive.setRGB(pc.glowCol.r * pc.glow * 0.6 + r * 0.9 + hb * 0.5, pc.glowCol.g * pc.glow * 0.6 + r * 0.05 + hb, pc.glowCol.b * pc.glow * 0.6 + r * 0.02 + hb * 0.2);
     });
+    // Life: colour spreading from each seam.
+    V.pieces.forEach(pc => {
+      const l = pc.cap.userData.life;
+      if (pc.alive && pc.front < 9) { pc.frontT += dt; pc.front = V.reduce ? 9 : pc.frontT < 0 ? -1 : pc.frontT * 3.1; if (pc.frontT > 0 && pc.frontT < 1 && Math.random() < 0.35) { const cs = V.P.pieces[pc.k].cells, c0 = cs[Math.floor(Math.random() * cs.length)], q = cell(pc.x + c0[0] + Math.random() - 0.5, pc.y + c0[1] + Math.random() - 0.5); emit(q.x, TOP + 0.5, q.z, 0, 4, 0, 0.8, 1.1, 0xa8ffb0, 1); } }
+      if (l) l.uFront.value = pc.front;
+      if (pc.outline && pc.outline.visible) { pc.outline.material.opacity = 0.65 + 0.3 * Math.sin(clk * 2.4); pc.ghostCap.opacity = 0.16 + 0.06 * Math.sin(clk * 1.7); }
+    });
+    // Coastlines that line up glow green, brighter the closer they are.
+    for (const [i, j] of V.P.pairs) {
+      const a = V.pieces[i], b = V.pieces[j], dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y), lined = a.solid && b.solid && !V.arrive && !V.home && Math.min(dx, dy) < 0.12;
+      const near = lined ? 1 - Math.min(0.75, (Math.max(dx, dy) - 1) * 0.16) : 0;
+      for (const m of [a.rims[j], b.rims[i]]) if (m) { const u = m.material.uniforms.uNear; u.value += (near - u.value) * Math.min(1, dt * 9); }
+    }
+    stepDressing(dt, clk);
     // Seams and broken edges.
     V.pieces.forEach(pc => {
       for (const nb in pc.rims) {
@@ -836,11 +1183,20 @@
       if (k <= 0) ty3 = -999;
       if (k > 0.75 && k < 1) tg.retro = 1;
     }
-    if (V.home) { ty3 = TUG_Y + Math.sin(clk * 2) * 0.5; thrust = 0.15; }
+    if (V.home) {
+      ty3 = TUG_Y + Math.sin(clk * 2) * 0.5; thrust = 0.15;
+      if (V.home.lap && !V.reduce) { const r = Math.max(V.P.regionW, V.P.regionH) / 2 + 1, L = V.home, a = L.lap - Math.PI / 2, m = clamp01(L.party / 0.4) * (1 - clamp01(L.t / 0.5)), hx = (L.c.x - V.ox) / V.C, hy = (L.c.z - V.oz) / V.C; tx += (hx + Math.cos(a) * r - tx) * m; ty += (hy + Math.sin(a) * r - ty) * m; ty3 = TUG_Y + 6 * m; if (m > 0.3) th = a + Math.PI / 2; thrust = 0.3 + m * 0.7; }
+    }
     tg.retro = Math.max(0, tg.retro - dt * 3); tg.bump = Math.max(0, tg.bump - dt * 3); tg.clampT = Math.max(0, (tg.clampT || 0) - dt);
     if (!V.seg) tg.thrust = Math.max(0, tg.thrust - dt * 4);
     const w = cell(tx, ty);
     S.ship({ x: w.x, z: w.z, h: th, thrust, retro: tg.retro, bump: tg.bump, clamp: tg.clampT > 0 ? 1 : 0, pull: !!(V.seg && V.seg.body === 'beam'), y: ty3, scale: TUG_SCALE, trail: false, marker: 0, visible: ty3 > -100 }, dt);
+    // The mode ring.
+    {
+      const pull = V.kind === 'pull', brake = V.kind === 'brake', on = !V.arrive && !V.home && !V.seg, col = pull || brake ? AMBER : CYAN;
+      V.modeRing.visible = on; V.modeRing.position.set(w.x, 0.4, w.z); V.modeRing.scale.setScalar(C * 0.5); V.modeRing.material.color.setHex(col); V.modeRing.material.opacity = 0.75;
+      V.modeArrows.forEach((m, d) => { const k = V.reduce ? 0.5 : (clk * 0.9) % 1, r = (pull ? 0.76 - k * 0.14 : 0.6 + k * 0.14) * C; m.visible = on; m.position.set(w.x + DX[d] * r, 0.45, w.z + DY[d] * r); m.rotation.y = -(pull ? (d + 2) % 4 : d) * Math.PI / 2; });
+    }
     // Landing markers and the hint arrow.
     V.markers.forEach((m, d) => {
       const show = m.on && !V.seg && !V.arrive && !V.home;
@@ -867,6 +1223,59 @@
     updateParticles(dt);
     camera(dt);
   };
+  /* The middle of the welded group piece i belongs to, in cells from the group's origin. */
+  function groupMid(i) {
+    let x = 0, y = 0, n = 0; const g = V.gid[i];
+    V.P.pieces.forEach((p, k) => { if (V.gid[k] === g) for (const c of p.cells) { x += c[0]; y += c[1]; n++; } });
+    return [x / n, y / n];
+  }
+  /* Islands, vents, stones, the painted rows, chips and the scan. */
+  function stepDressing(dt, clk) {
+    const C = V.C, calm = V.reduce, show = V.arrive ? clamp01((V.arrive.t - 0.7) / 0.8) : 1;
+    V.isles.forEach(o => { o.g.position.y = o.y + Math.sin(clk * 0.7 + o.i * 2) * 0.5 - (1 - show) * 30; if (o.g.userData.beam) o.g.userData.beam.rotation.y = clk * (calm ? 0.3 : 0.9); });
+    if (V.plate) V.plate.material.opacity = 0.75 * show;
+    V.vents.forEach(v => {
+      v.hot = Math.max(0, v.hot - dt * 1.3); v.g.scale.setScalar(Math.max(0.001, show));
+      v.glow.material.opacity = 0.6 + 0.2 * Math.sin(clk * 3) + v.hot; v.glow.scale.setScalar(C * (1.25 + v.hot * 0.8));
+      v.arrows.forEach((m, k) => { const f = calm ? 0.5 + k * 0.3 : (clk * 0.7 + k * 0.5) % 1; m.position.set(DX[v.d] * C * (f * 0.7 - 0.25), 0.5, DY[v.d] * C * (f * 0.7 - 0.25)); m.material.opacity = Math.sin(f * Math.PI) * 0.95; });
+      if (show >= 1 && Math.random() < (calm ? 0.2 : 0.75)) { const c = cell(v.x, v.y); emit(c.x + (Math.random() - 0.5) * 3, 0.8, c.z + (Math.random() - 0.5) * 3, DX[v.d] * 17, 5 + Math.random() * 5, DY[v.d] * 17, 1.2, 2.6, 0xc8e4f4, 1.5, 4); }
+    });
+    V.stones.forEach((q, i) => {
+      q.recoil *= Math.exp(-dt * 7); const j = q.recoil * Math.sin(clk * 45) * 0.6, p = cell(q.x, q.y);
+      q.g.position.set(p.x + DX[q.rd] * j, Math.sin(clk * 1.5 + i) * 0.2, p.z + DY[q.rd] * j); q.g.scale.setScalar(Math.max(0.001, show));
+      if (q.roll && !calm) { q.m.rotation.z -= DX[q.rd] * dt * 11; q.m.rotation.x += DY[q.rd] * dt * 11; }
+    });
+    V.lanes.forEach(m => { m.material.uniforms.uTime.value = calm ? 0 : clk; m.material.uniforms.uShow.value = show * (V.home ? 0.3 : 1); });
+    V.shock = Math.max(0, V.shock - dt * 1.5);
+    const R = V.shiftRow;
+    if (R) {
+      const n = R.next, u = R.m.material.uniforms, live = !!n && !V.home, busy = V.seg && V.seg.body === 'shift';
+      if (n && !busy && R.surge < 0) { R.row = n.row; u.uDir.value = n.dir === 1 ? 1 : -1; }
+      if (busy) R.row = R.hitRow;
+      R.m.visible = (live || busy) && R.row >= 0;
+      if (R.row >= 0) R.m.position.z = V.oz + R.row * C;
+      const want = !n ? 0 : n.left === 1 ? 1 : 0.25; R.level += (want - R.level) * Math.min(1, dt * 5);
+      u.uLevel.value = R.level; u.uTime.value = calm ? 1 : clk; u.uSurge.value = R.surge; u.uShow.value = show;
+      const right = n && n.dir === 1, ax = right ? V.w + 0.02 : -1.02, px = right ? -1.02 : V.w + 0.02, on = live && show >= 1 && !busy;
+      R.arrow.visible = on; R.pips.forEach(p => { p.visible = false; });
+      if (on) {
+        const p = cell(ax, n.row), b = (n.left === 1 && !calm ? Math.sin(clk * 8) * 0.12 : 0) * C;
+        R.arrow.position.set(p.x + (right ? 1 : -1) * b, 1, p.z); R.arrow.rotation.y = -n.dir * Math.PI / 2; R.arrow.scale.setScalar(C * (n.left === 1 ? 0.5 : 0.36)); R.arrow.material.opacity = n.left === 1 ? 1 : 0.55;
+        // Lamps count up to the shift: the last one lit means "on your next move".
+        for (let i = 0; i < n.every; i++) { const q = R.pips[i], c = cell(px, n.row), lit = i < n.every - n.left + 1; q.visible = true; q.position.set(c.x, 1, c.z + (i - (n.every - 1) / 2) * C * 0.36); q.material.opacity = lit ? 1 : 0.22; q.scale.setScalar(C * (lit ? 0.55 : 0.4)); }
+        // Rumbling: whatever sits in the row trembles when it's about to go.
+        if (n.left === 1 && !calm && !V.seg) V.pieces.forEach(pc => { if (V.P.pieces[pc.k].cells.some(c => Math.round(pc.y) + c[1] === n.row)) { if (n.kind === 'quake') { pc.g.position.x += Math.sin(clk * 50 + pc.k) * 0.13; if (Math.random() < 0.1) { const c = cell(pc.x + V.P.pieces[pc.k].cells[0][0], n.row); emit(c.x + (Math.random() - 0.5) * C, 0.6, c.z + (Math.random() - 0.5) * C, 0, 5, 0, 0.6, 1.3, 0xffb080, 2); } } else pc.g.position.y += Math.sin(clk * 3 + pc.k) * 0.35; } });
+      }
+    }
+    stepChips(dt);
+    if (V.scan) {
+      const q = V.scan; q.t += dt; const k = clamp01(q.t / (q.dur + 0.25)), e = out3(clamp01(k * 1.6));
+      q.bars.forEach((m, i) => { const d = m.userData; m.scale.set(i ? d.w : Math.max(0.01, d.w * e), 1, i ? Math.max(0.01, d.h * e) : d.h); m.position.x = i ? d.x : d.px + (d.x - d.px) * e; m.position.z = i ? d.pz + (d.z - d.pz) * e : d.z; });
+      q.mat.opacity = 0.42 * (1 - k * k); if (k >= 1) { q.bars.forEach(m => V.root.remove(m)); q.mat.dispose(); V.scan = null; }
+    }
+  }
+  /* Point at the scan (the hint's next move is SCAN): the ghosts it would find flash. */
+  MV.scanHint = function () { if (V) V.pieces.forEach(pc => { if (!pc.solid) flash(cell(pc.x + V.P.pieces[pc.k].cells[0][0], 0).x, TOP + 2, cell(0, pc.y + V.P.pieces[pc.k].cells[0][1]).z, V.C * 2.5, GHOST, 1.2); }); };
   /* Where the tug is now, in cells (for clicks). */
   MV.tugCell = () => (V ? [V.tug.cx, V.tug.cy] : null);
   /* A small picture of the finished region with the piece outlines, for the HUD. */

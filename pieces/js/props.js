@@ -20,6 +20,7 @@
     const PI = Math.PI, TAU = PI * 2;
     const C = kit.cell || 12, mk = kit.mk, rng = kit.rng, glowSprite = kit.glowSprite, rockGeometry = kit.rockGeometry;
     const N3 = (SG.EarthMap && SG.EarthMap.noise3) || (() => 0.5);
+    const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
     const clamp01 = x => (x < 0 ? 0 : x > 1 ? 1 : x);
     const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
     const lerp = (a, b, t) => a + (b - a) * t;
@@ -304,6 +305,8 @@
     coreMat.userData.glow.value = 2.1;
     const mantleMat = vertexFx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap: env, envMapIntensity: 0.4 }), { sc: 2.0, w: 0.1, col: 0xff5a10 });
     mantleMat.userData.glow.value = 2.0;
+    const hammerMat = vertexFx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0.1, envMap: env, envMapIntensity: 0.9 }), { sc: 1.7, w: 0.045, col: 0xff4a10 });
+    hammerMat.userData.glow.value = 0.9;
 
     /* ---------- pieces of Earth and other chunks ---------- */
     const chunkCache = new Map();
@@ -376,12 +379,67 @@
       chunkCache.set(key, geo);
       return geo;
     }
+    /* A broken-off piece of the real planet: a true patch of the map on top (raised where the
+     * mountains are), torn rock layers round the sides, and hot mantle still glowing underneath. */
+    const COASTS = [[12.5, 42.5, 13], [36, 27, 14], [-81, 26, 13], [102, 8, 15], [-4, 54, 12], [23, 38, 11], [128, 35, 13], [-72, 19, 11], [147, -39, 13], [-110, 26, 13], [48, 28, 13], [121, 13, 14], [10, 58, 13], [-6, 37, 12]];
+    const crustCache = new Map();
+    let crustSide = null;
+    function crust(seed) {
+      if (crustCache.has(seed)) return crustCache.get(seed);
+      const E = SG.EarthMap, R = rng(seed * 17 + 5), so = seed * 1.71, N = 320, pos = [], uv = [], idx = [];
+      const [lon, lat, sp] = COASTS[Math.floor(R() * COASTS.length) % COASTS.length], hx = sp / 2 / Math.cos(lat * PI / 180);
+      const map = E.paintBox(lon - hx, lat - sp / 2, lon + hx, lat + sp / 2, N, N, { extras: true });
+      const rel = map.relief.getContext('2d').getImageData(0, 0, N, N).data, sea = map.rough.getContext('2d').getImageData(0, 0, N, N).data;
+      const height = (u, v) => { const k = (clamp(Math.floor((1 - v) * N), 0, N - 1) * N + clamp(Math.floor(u * N), 0, N - 1)) * 4; return sea[k] > 150 ? 0.012 + rel[k] / 255 * 0.11 : 0; };
+      // The torn outline: a rough polygon with chipped edges.
+      const A = 144, nv = 8 + Math.floor(R() * 4), vs = []; for (let i = 0; i < nv; i++) vs.push([(i + (R() - 0.5) * 0.65) / nv * TAU, 0.86 + R() * 0.24]);
+      const edge = a => {
+        let i = 0; while (i < nv && vs[i][0] <= a) i++;
+        const p = vs[(i + nv - 1) % nv], q = vs[i % nv], px = Math.cos(p[0]) * p[1], pz = Math.sin(p[0]) * p[1], qx = Math.cos(q[0]) * q[1], qz = Math.sin(q[0]) * q[1];
+        const dx = Math.cos(a), dz = Math.sin(a), ex = qx - px, ez = qz - pz, t = (px * ez - pz * ex) / (dx * ez - dz * ex);
+        return t + (N3(dx * 4 + so, dz * 4, 1.5) - 0.5) * 0.10 + (N3(dx * 13 + so, dz * 13, 4.5) - 0.5) * 0.07;
+      };
+      const rim = []; for (let j = 0; j <= A; j++) rim.push(edge((j % A) / A * TAU));
+      const TR = 44, dome = d => 0.08 + 0.12 * Math.max(0, 1 - d * d * 0.8);   // by true distance, so the sea stays smooth
+      for (let i = 0; i <= TR; i++) for (let j = 0; j <= A; j++) {
+        const q = i / TR, a = j / A * TAU, x = Math.cos(a) * rim[j] * q, z = Math.sin(a) * rim[j] * q, u = 0.5 + x * 0.44, v = 0.5 - z * 0.44;
+        pos.push(x, dome(rim[j] * q) + height(u, v) * smooth(1, 0.9, q) - 0.02 * smooth(0.95, 1, q), z); uv.push(u, v);
+      }
+      const W = A + 1, tri = (o, rows) => { for (let i = 0; i < rows; i++) for (let j = 0; j < A; j++) { const a = o + i * W + j, b = a + 1, c = a + W, d = c + 1; idx.push(a, b, c, b, d, c); } };
+      tri(0, TR); const topCount = idx.length, base = pos.length / 3, SR = 34;
+      for (let i = 0; i <= SR; i++) for (let j = 0; j <= A; j++) {
+        const t = i / SR, a = j / A * TAU, dx = Math.cos(a), dz = Math.sin(a);
+        // Steep broken cliffs, then ledges stepping in to a ragged keel.
+        const step = Math.floor(t * 6 + N3(dx * 2 + so, dz * 2, 8.1) * 2) / 7, shrink = Math.pow(Math.max(0, 1 - Math.pow(t, 2.1)), 0.62);
+        const crag = (Math.abs(N3(dx * 5 + so, t * 3.5, dz * 5) - 0.5) * 0.30 + (N3(dx * 15, t * 11 + so, dz * 15) - 0.5) * 0.10 - 0.05 * step) * smooth(0, 0.08, t);
+        const r0 = Math.max(0, rim[j] * shrink * (1 - 0.06 * smooth(0, 0.06, t)) - crag * (0.4 + 0.6 * shrink));
+        const deep = 0.80 + 0.28 * N3(dx * 1.6 + so, dz * 1.6, 3.3);
+        pos.push(dx * r0, dome(rim[j]) - 0.02 - t * deep, dz * r0); uv.push(j / A * 3, 1 - t * 0.97);
+      }
+      tri(base, SR);
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const nm = geo.attributes.normal, seam = (o, rows) => { for (let i = 0; i <= rows; i++) { const a = o + i * W, b = a + A, x = nm.getX(a) + nm.getX(b), y = nm.getY(a) + nm.getY(b), z = nm.getZ(a) + nm.getZ(b), l = Math.hypot(x, y, z) || 1; nm.setXYZ(a, x / l, y / l, z / l); nm.setXYZ(b, x / l, y / l, z / l); } }; seam(0, TR); seam(base, SR);
+      geo.addGroup(0, topCount, 0); geo.addGroup(topCount, idx.length - topCount, 1);
+      const tx = (c, srgb) => { const t = new T.CanvasTexture(c); if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+      if (!crustSide) { const S2 = (c, srgb) => { const t = tx(c, srgb); t.wrapS = T.RepeatWrapping; return t; }, st = S2(kit.canv.strata, true); crustSide = new T.MeshStandardMaterial({ map: st, bumpMap: st, bumpScale: 0.05, emissiveMap: S2(kit.canv.strataGlow, true), emissive: 0xffffff, emissiveIntensity: 1.5, roughness: 0.95, envMap: env, envMapIntensity: 0.45 }); }
+      const top = new T.MeshStandardMaterial({ map: tx(map, true), roughnessMap: tx(map.rough), bumpMap: tx(map.relief), bumpScale: 0.03, roughness: 1, metalness: 0, envMap: env, envMapIntensity: 0.75 });
+      const out = { geo, mats: [top, crustSide] }; crustCache.set(seed, out); return out;
+    }
+    const puffGeo = new T.SphereGeometry(1, 20, 14);
+    const puffMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x8fa6c8, emissiveIntensity: 0.22, transparent: true, opacity: 0.93 });
     /* A chunk you tow or scan. Same interface as before: a Group with userData.mesh. */
     function chunk(kind, r, seed) {
       seed = seed || 3;
       const g = new T.Group();
       let m;
       if (kind === 'rock') { m = new T.Mesh(rockGeometry(seed, 2), rockMat); }
+      else if (kind === 'crust' && kit.canv && kit.canv.strata && SG.EarthMap && SG.EarthMap.paintBox) {
+        const c = crust(seed), R = rng(seed * 5 + 1); m = new T.Mesh(c.geo, c.mats); r *= 1.12;
+        // A few small clouds still hang over it.
+        const puffs = new Bucket();
+        for (let i = 0; i < 3; i++) { const a = i * 2.1 + R() * 1.2, d = 0.3 + R() * 0.32, s = 0.075 + R() * 0.035; for (let k = 0; k < 5; k++) puffs.add(puffGeo, M([Math.cos(a) * d + (k - 2) * s * 0.85, 0.36 + (k % 2) * s * 0.25, Math.sin(a) * d + (R() - 0.5) * s], [0, 0, 0], [s * (1.15 - Math.abs(k - 2) * 0.25), s * 0.55, s * 0.85])); }
+        m.add(puffs.mesh(puffMat));
+      }
       else m = new T.Mesh(chunkGeometry(kind, seed), kind === 'core' ? coreMat : kind === 'mantle' ? mantleMat : kind === 'iron' ? chunkMetal : chunkMat);
       m.scale.setScalar(r); g.add(m);
       if (kind === 'mantle' || kind === 'core') { const gl = sprite(0xff7a30, r * 3.4, 0, kind === 'core' ? 0.18 : 0.36); g.add(gl); }
@@ -846,7 +904,7 @@
       return g;
     }
 
-    return { env, mat, rockMat, rockFlat, chunk, deck, cursor, ent, pieceCells, beam, catcher, pad, gravBeacon, slingHub, launcher, panelTex, lamp, merge, Bucket, M, rbox, lathe, cyl, torusY };
+    return { env, mat, rockMat, rockFlat, hammerMat, chunk, deck, cursor, ent, pieceCells, beam, catcher, pad, gravBeacon, slingHub, launcher, panelTex, lamp, merge, Bucket, M, rbox, lathe, cyl, torusY };
   }
 
   SG.Props = { make };

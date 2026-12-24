@@ -33,29 +33,23 @@
   K.choices = {
     c1: {
       level: 1, shared: 'madagascar',
-      title: 'Debris storm: one recovery window',
+      title: 'Which island first?',
       who: 'oduya',
-      text: 'A debris storm is crossing low orbit. Sol has found one safe window: time for one recovery before the shared run to Madagascar. The other region’s route reopens once the storm thins around Madagascar. Nobody gets left behind; somebody has to wait.',
+      text: 'A storm is closing in, so you can only reach one island right now. The other one opens right after. Who gets help first?',
       options: {
         iceland: {
           label: 'Iceland first', region: 'Iceland', dept: 'eng',
-          cargo: 'Engineering’s calibration archive, on Iceland’s geothermal survey station',
-          tool: '+1 BRAKE in Madagascar. Kessa calibrates your thrusters for one exact one-cell stop.',
-          toolShort: '+1 brake burn',
-          ship: 'Dependable power: the habitat lights hold steady.',
-          waits: 'Sri Lanka waits. Tomas’s farm crew keeps the seedlings alive on emergency light.',
-          pitch: ['kessa', 'The reactor’s running on guesswork. The archive on Iceland has the calibration tables. Bring it home and I can promise steady lights, and a brake burn that stops you dead after one cell.'],
-          cost: ['tomas', 'Then my seed stock waits in a cold vault. We’ll manage. We always do. But don’t forget us out there.'],
+          gain: 'Steady power for the Ark',
+          tool: 'A brake for your tug: stop after one square.',
+          toolShort: 'Brake',
+          pitch: 'The lights keep failing. What I need to fix them is on Iceland.',
         },
         srilanka: {
           label: 'Sri Lanka first', region: 'Sri Lanka', dept: 'agri',
-          cargo: 'Agricultural seed and soil stock, from Sri Lanka’s hill terraces',
-          tool: 'BRACE in Madagascar. The co-op’s tug, the Plough, holds the north cape still, so anything knocked into it stops dead.',
-          toolShort: 'The Plough’s brace',
-          ship: 'Greenhouse started: the first beds go green.',
-          waits: 'Iceland waits. Kessa’s crew hand-tunes the reactor and the habitat runs at half light.',
-          pitch: ['tomas', 'People on this ship are eating paste. Sri Lanka’s seed stock goes straight into the greenhouse. And the Plough flies with you: she can hold a piece steady while you knock the others into it.'],
-          cost: ['kessa', 'Then I’m tuning a reactor by ear for another week. Fine. Half lights. Just don’t make it two weeks.'],
+          gain: 'Seeds for the Ark’s greenhouse',
+          tool: 'A helper tug that holds one piece still.',
+          toolShort: 'Brace',
+          pitch: 'Everyone is eating paste. The seeds for real food are on Sri Lanka.',
         },
       },
     },
@@ -99,9 +93,9 @@
       const o = optOf('c1', id);
       event(camp, 'returned:' + id, `${o.region} is home after the storm. ${K.depts[o.dept].name} stands down from improvising.`, c => { c.deferred.splice(c.deferred.indexOf(id), 1); c.trust[o.dept] = cap3(c.trust[o.dept] + 1); });
     }
-    if (id === 'madagascar' && camp.choices.c1) {
+    if (id === camp.choices.c1) {
       const w = otherOf('c1', camp.choices.c1);
-      event(camp, 'reopen:' + w, `The storm has thinned around Madagascar. The route to ${optOf('c1', w).region} is open again.`);
+      event(camp, 'reopen:' + w, `The storm has passed. The route to ${optOf('c1', w).region} is open.`);
     }
   };
 
@@ -130,7 +124,7 @@
     const camp = K.ensure(save), list = base.slice();
     if (level === 1 && camp.choices.c1) {
       const first = camp.choices.c1, other = otherOf('c1', first), rest = list.filter(id => id !== first && id !== other && id !== 'madagascar');
-      return [first, 'madagascar', other].concat(rest);
+      return [first, other, 'madagascar'].concat(rest);   // the shared board comes third, once both ideas are taught
     }
     return list;
   };
@@ -173,9 +167,8 @@
       return Object.assign({}, v);
     }
     if ((id === 'iceland' || id === 'srilanka') && c1) {
-      const o = optOf('c1', id), first = c1 === id;
-      if (first) return { intro: [K.depts[o.dept].lead, id === 'iceland' ? 'Storm window’s open. The archive is on the survey station in the middle of Iceland. Weld the island and it comes home with it.' : 'Storm window’s open. The seed vault is in the hills of Sri Lanka. Weld it whole and it comes home with the island.'] };
-      return { intro: [K.depts[o.dept].lead, id === 'iceland' ? 'The storm’s thinned. My crew has been tuning the reactor by hand for days. Bring Iceland home and we can stop guessing.' : 'The route is open again. My crew kept the seedlings alive on emergency light the whole time. Let’s bring Sri Lanka home.'] };
+      const who = K.depts[optOf('c1', id).dept].lead;   // the department head who asked for it briefs you
+      return def.introBy && def.introBy[who] ? { intro: [who, (c1 === id ? 'The storm’s left us a gap. ' : 'The storm’s passed. ') + def.introBy[who]] } : null;
     }
     return null;
   };
@@ -183,9 +176,9 @@
   K.reaction = function (save, id) {
     const camp = K.ensure(save), c1 = camp.choices.c1; if (!c1) return null;
     const lines = {
-      iceland: c1 === 'iceland' ? ['kessa', 'The archive’s intact. I’ve already started on your thrusters: one clean brake burn, ready for Madagascar.'] : ['kessa', 'Calibration tables, at last. Lights to full. You kept your word, and my crew noticed.'],
-      srilanka: c1 === 'srilanka' ? ['tomas', 'Seed stock’s in the beds already. And the Plough’s fuelled: she flies with you to Madagascar.'] : ['tomas', 'You came back for us. The children are planting the first tray right now.'],
-      madagascar: c1 === 'iceland' ? ['kessa', 'One brake burn, right where it counted. Now go get Tomas’s seeds before he starts rationing my coffee.'] : ['tomas', 'The Plough held the cape like a fence post. Now go get Kessa’s archive. She’s been tuning that reactor by ear.'],
+      iceland: c1 === 'iceland' ? ['kessa', 'The archive’s intact. I’m building a brake for your tug. It’ll be ready for Madagascar. Now go get Tomas’s seeds.'] : ['kessa', 'Calibration tables, at last. Lights to full. You kept your word, and my crew noticed.'],
+      srilanka: c1 === 'srilanka' ? ['tomas', 'Seed stock’s in the beds already. The Plough will fly with you to Madagascar. Now go get Kessa’s archive.'] : ['tomas', 'You came back for us. The children are planting the first tray right now.'],
+      madagascar: c1 === 'iceland' ? ['kessa', 'One brake burn, right where it counted. Told you it would work.'] : ['tomas', 'The Plough held that piece like a fence post. Her crew won’t stop talking about it.'],
     };
     return lines[id] || null;
   };
@@ -196,9 +189,9 @@
     const camp = K.ensure(save), c1 = camp.choices.c1, d = save.done || {};
     const L = (text, w) => ({ who: w || who, text });
     if (who === 'kessa') {
-      if (!c1) return [L('Kessa Ilunga, Chief Engineer. Short version: the reactor is fine, the instruments that tell me it’s fine are not.'), L('Iceland’s survey station holds the calibration archive. With it I can give the habitat steady power, and give you a brake burn that stops you after exactly one cell.'), L('Tomas will tell you people are hungry. He’s right. I’m telling you that if the lights fail, the greenhouse fails too.')];
+      if (!c1) return [L('Kessa Ilunga, Chief Engineer. Short version: the reactor is fine, the instruments that tell me it’s fine are not.'), L('Iceland’s survey station holds the calibration archive. With it I can keep the lights on, and give your tug a brake that stops you after exactly one square.'), L('Tomas will tell you people are hungry. He’s right. I’m telling you that if the lights fail, the greenhouse fails too.')];
       if (c1 === 'iceland' && !d.iceland) return [L('You picked us. Then don’t waste the window: the archive is in the middle of Iceland.'), L('And Wren? Tomas took it well. Better than I would have.')];
-      if (c1 === 'srilanka' && !d.iceland) return [L('Half lights. My crew is retuning the reactor by hand every shift.'), L('I’d have chosen the same, probably. Seeds don’t wait. Just come back for Iceland when the route opens.')];
+      if (c1 === 'srilanka' && !d.iceland) return [L('Half lights. My crew is retuning the reactor by hand every shift.'), L('I’d have chosen the same, probably. Seeds don’t wait. Just come for Iceland next.')];
       if (c1 === 'iceland') return [L('Steady power, all decks. First time since the impact.'), L(d.srilanka ? 'And Tomas got his seeds. Nobody had to lose for anybody else to win. Remember that out there.' : 'Now go get Tomas his seeds. I mean it.')];
       return [L('You came back for the archive. Lights are at full.'), L('My crew talked about you all shift. Good things, mostly.')];
     }
@@ -210,9 +203,9 @@
       return [L('You came back, like you said. The Plough’s crew is planting with everyone else.'), L('Waiting was hard. But it wasn’t for nothing: the lights you brought keep the beds warm.')];
     }
     if (who === 'sol') {
-      if (!c1) return [L('Sol Amari, navigation. I don’t take sides; I take readings.'), L('The storm front crosses low orbit in one window. Either island is flyable inside it. Madagascar sits behind the front, so we hit it next either way.'), L('Once the debris thins around Madagascar, the other route reopens. Whatever you choose, it’s a delay, not a loss.')];
-      if (!d.madagascar) return [L('Window’s holding. After your first recovery, Madagascar is the next clean approach.'), L(c1 === 'iceland' ? 'Kessa’s brake burn will matter there: open space, no walls to stop you where you need to be.' : 'The Plough’s brace will matter there: the cape is loose, and loose pieces fly off when you knock them.')];
-      return [L('Storm’s thinned. Both routes are clear now.'), L('I’ve started logging every recovery. Later, the Moon run will need beacons, and beacons need someone the Navigation crew trusts.', 'sol')];
+      if (!c1) return [L('Sol Amari, navigation. I don’t take sides; I take readings.'), L('The storm front crosses low orbit in one window. Either island is flyable inside it. The other one opens right after.'), L('Then it’s on to Madagascar, with whatever tool your first pick earns you. Whatever you choose, it’s a delay, not a loss.')];
+      if (!d.madagascar) return [L('Window’s holding. Two islands first, then Madagascar.'), L(c1 === 'iceland' ? 'Kessa’s brake burn will matter there: open space, no walls to stop you where you need to be.' : 'The Plough’s brace will matter there: the cape is loose, and loose pieces fly off when you knock them.')];
+      return [L('Storm’s gone. Every route is clear now.'), L('I’ve started logging every recovery. Later, the Moon run will need beacons, and beacons need someone the Navigation crew trusts.', 'sol')];
     }
     return [L('…')];
   };
@@ -222,7 +215,7 @@
     const camp = K.ensure(save), c1 = camp.choices.c1, d = save.done || {};
     if (who === 'kessa') return !c1 ? 'Wants Iceland: the calibration archive' : !d.iceland ? (c1 === 'iceland' ? 'Counting on you: the archive is on Iceland' : 'Improvising: tuning the reactor by hand') : 'Steady power on every deck';
     if (who === 'tomas') return !c1 ? 'Wants Sri Lanka: seed stock for the beds' : !d.srilanka ? (c1 === 'srilanka' ? 'The Plough is fuelled and flying with you' : 'Improvising: seedlings on emergency light') : 'Planting the first beds';
-    if (who === 'sol') return !c1 ? 'Neutral: one safe window, either island' : !d.madagascar ? 'Tracking the storm front past Madagascar' : 'Both routes clear';
+    if (who === 'sol') return !c1 ? 'Neutral: one safe window, either island' : !d.madagascar ? 'Tracking the storm front' : 'All routes clear';
     return '';
   };
   /* Ark status, for the display. */

@@ -1,4 +1,4 @@
-/* SLINGSHOT — procedural audio.
+/* PIECES OF HOME — procedural audio.
  * Every sound, the rocket engine and both music tracks are synthesized live
  * with the Web Audio API. No audio files, so no sound licences to track.
  * Browsers only allow audio after a click or key press, so init() runs from
@@ -103,6 +103,7 @@
     finalLap() { chord([69, 74, 78, 81, 86], 0.07, { type: 'square', lp: 2600, vol: 0.06, d: 0.45, echo: 0.3 }); },
     finish() { chord([62, 66, 69, 74], 0.1, { type: 'triangle', vol: 0.08, d: 0.8, echo: 0.4 }); },
     finishGood() { chord([62, 66, 69, 74, 78, 81, 86], 0.07, { type: 'triangle', vol: 0.08, d: 0.9, echo: 0.4 }); noise({ filter: 'highpass', freq: 5000, vol: 0.06, a: 0.2, d: 1.2 }); },
+    spark(p) { tone(midi(74 + (p || 0) * 5), { type: 'triangle', vol: 0.09, d: 0.5, echo: 0.45 }); noise({ filter: 'highpass', freq: 5500, vol: 0.05, d: 0.25 }); },
     win() { chord([62, 66, 69, 74], 0.12, { type: 'square', lp: 2400, vol: 0.06, d: 0.6 }); chord([74, 78, 81, 86, 90], 0.1, { type: 'triangle', vol: 0.07, d: 1.2, echo: 0.45, at: 0 }); },
     medal() { chord([69, 76, 81, 88], 0.09, { type: 'triangle', vol: 0.08, d: 0.8, echo: 0.4 }); },
     lose() { chord([69, 65, 62], 0.14, { type: 'triangle', vol: 0.07, d: 0.5 }); },
@@ -180,8 +181,35 @@
 
   /* ---------- calm music (menus, dialogue) ----------
    * A slow pad through four chords in D dorian, with soft echoing pings. */
-  const chords = [[50, 57, 60, 65, 64], [46, 53, 57, 62, 60], [48, 53, 57, 64, 67], [43, 50, 55, 58, 62]];
-  const pent = [62, 65, 67, 69, 72, 74, 77, 79, 81, 84];
+  /* Each level has its own chords, and each kind of scene its own layers (see A.setScene). */
+  const SONGS = {
+    1: { chords: [[50, 57, 60, 65, 64], [46, 53, 57, 62, 60], [48, 53, 57, 64, 67], [43, 50, 55, 58, 62]], pent: [62, 65, 67, 69, 72, 74, 77, 79, 81, 84] },
+    2: { chords: [[45, 52, 59, 64, 67], [41, 48, 57, 60, 64], [48, 55, 59, 64, 71], [43, 50, 59, 62, 66]], pent: [64, 67, 69, 71, 74, 76, 79, 81, 83, 88] },
+    3: { chords: [[40, 47, 55, 59, 64], [36, 48, 55, 60, 64], [43, 50, 55, 59, 62], [38, 50, 54, 57, 64]], pent: [64, 66, 67, 71, 74, 76, 79, 83, 86, 88] },
+  };
+  let song = SONGS[1], chords = song.chords, pent = song.pent, layer = 'menu', pulse = { timer: null, step: 0, next: 0 };
+  /* o.level: 1-3; o.layer: 'menu' (pad and pings), 'puzzle' (adds a soft arpeggio and bass), 'boss' (quicker, with a low drum), 'film' (slow, deep). */
+  A.setScene = function (o) {
+    if (o.level && SONGS[o.level] && SONGS[o.level] !== song) { song = SONGS[o.level]; chords = song.chords; pent = song.pent; if (A.ready && pad && calm.on) setChord(calm.chord); }
+    if (o.layer) layer = o.layer;
+  };
+  const ARP = [1, 3, 2, 4, 3, 1, 4, 2];
+  function pulseStep(k, time) {
+    const boss = layer === 'boss', film = layer === 'film', ch = chords[calm.chord % chords.length], s = k % 16;
+    if (layer === 'menu') return;
+    if (film) { if (s === 0) tone(midi(ch[0] - 12), { time, type: 'sine', vol: 0.12, a: 0.05, d: 1.8, bus: musicBus }); return; }
+    if (s % 2 === 0) tone(midi(ch[ARP[(s / 2) % 8]] + 12), { time, type: 'triangle', lp: 2600, vol: boss ? 0.034 : 0.024, a: 0.006, d: 0.28, bus: musicBus, echo: 0.45 });
+    if (s === 0 || s === 6 || (boss && s === 10)) tone(midi(ch[0] - (ch[0] > 44 ? 12 : 0)), { time, type: 'triangle', lp: 420, vol: boss ? 0.15 : 0.09, a: 0.01, d: 0.4, bus: musicBus });
+    if (boss) {
+      if (s % 8 === 0) tone(92, { time, to: 40, glide: 0.2, vol: 0.26, d: 0.3, bus: musicBus });
+      if (s % 4 === 2) noise({ time, filter: 'highpass', freq: 6500, q: 0.7, vol: 0.022, d: 0.04, bus: musicBus });
+    }
+  }
+  function pulseOn() {
+    if (pulse.timer) return; pulse.next = ac.currentTime + 0.2;
+    pulse.timer = setInterval(() => { const st = layer === 'boss' ? 0.135 : 0.18; if (pulse.next < ac.currentTime) pulse.next = ac.currentTime + 0.05; while (pulse.next < ac.currentTime + 0.15) { pulseStep(pulse.step++, pulse.next); pulse.next += st; } }, 30);
+  }
+
   function makePad() {
     const filter = ac.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 900; filter.Q.value = 0.6;
     const lfo = ac.createOscillator(); lfo.frequency.value = 0.05;
@@ -216,9 +244,11 @@
       calm.timer = setInterval(() => { calm.chord++; setChord(calm.chord); }, 8000);
       sparkle();
     }
+    pulseOn();
   };
   A.stopMusic = function () {
     if (!A.ready || !calm.on) return;
+    clearInterval(pulse.timer); pulse.timer = null;
     calm.on = false; clearInterval(calm.timer); clearTimeout(calm.sparkle);
     pad.out.gain.setTargetAtTime(0.0001, ac.currentTime, 0.4);
   };

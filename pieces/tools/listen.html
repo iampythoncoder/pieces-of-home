@@ -34,15 +34,24 @@
   <div id="list"></div>
 </main>
 <script src="../js/content.js"></script>
+<script src="../js/puz-mend.js"></script>
+<script src="../js/puz-flight.js"></script>
+<script src="../js/puz-boards.js"></script>
+<script src="../js/puz-talk.js"></script>
 <script src="../js/puzzles.js"></script>
+<script src="../js/campaign.js"></script>
+<script src="../js/films.js"></script>
 <script>
 (async function () {
-  const C = SG.Content, W = SG.World;
+  const C = SG.Content, W = SG.World, K = SG.Campaign;
+  // Some lines depend on the first campaign choice, so read them for both answers (as tools/lines.js does).
+  const saves = ['iceland', 'srilanka'].map(c1 => { const s = { done: {}, stats: { thrusters: 1, tractor: 1, scanner: 1, comms: 1 }, seen: {}, flags: {} }; K.ensure(s); K.commit(s, 'c1', c1); return s; });
   const key = (who, text) => { let h = 5381; const s = who + '|' + text; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return who + '-' + h.toString(36); };
   const lines = [], seen = new Set();
   const add = (who, text, where) => { const k = key(who, text); if (seen.has(k)) return; seen.add(k); lines.push({ who, text, where, key: k }); };
   for (const id in C.cutscenes) C.cutscenes[id].forEach(l => add(l.who, l.text, 'Cutscene: ' + id));
-  for (const id of W.order) { const p = W.puzzles[id]; if (p.intro) add(p.intro[0], p.intro[1], 'Puzzle intro: ' + p.name); }
+  for (const id of W.order) { const p = W.puzzles[id]; if (p.intro) add(p.intro[0], p.intro[1], 'Puzzle intro: ' + p.name); for (const s of saves) { const v = K.variant(s, id, p); if (v && v.intro) add(v.intro[0], v.intro[1], 'Puzzle intro: ' + p.name); } }
+  for (const id in SG.Films) for (const s of saves) { const f = SG.Films[id], l = typeof f.lines === 'function' ? f.lines(s) : f.lines; l.forEach(x => { if (x.text) add(x.who, x.text, 'Film: ' + id); }); }
   for (const id in C.dialogues) C.dialogues[id].forEach(l => { if (l.who && l.text) add(l.who, l.text, 'Conversation: ' + id); });
 
   const get = u => fetch(u, { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));

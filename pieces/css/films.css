@@ -1,0 +1,25 @@
+/* PIECES OF HOME — styles for films. Shared styles and colours are in style.css. */
+#film-fade { position: absolute; inset: 0; background: #000; opacity: 1; pointer-events: auto; cursor: pointer; }
+#film-skip { display: none; position: absolute; right: 12px; top: calc(11vh + 6px); min-width: 72px; min-height: 44px; padding: 0 16px; border: 1px solid rgba(143, 238, 255, 0.4); border-radius: 22px; background: rgba(4, 8, 16, 0.7); color: #d5e2ee; font: 600 14px var(--mono); pointer-events: auto; cursor: pointer; }
+@media (pointer: coarse), (max-width: 760px) { #film-skip { display: block; } #ui:has(#film-card) #cine-skip { visibility: hidden; } }
+#film-card { position: absolute; left: 34px; top: calc(11vh + 26px); max-width: calc(100vw - 68px); pointer-events: none; opacity: 0; transform: translateX(-14px); transition: opacity .45s, transform .6s; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8); }
+#film-card.on { opacity: 1; transform: none; }
+#film-card small { display: block; font: 600 13px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #8feeff; }
+#film-card b { display: block; font: 700 clamp(34px, 5vw, 60px)/1.08 var(--display); color: #fff; margin: 4px 0 6px; }
+#film-card span { display: block; font: 600 15px var(--mono); color: #d5e2ee; }
+#film-card.boss { left: 0; right: 0; top: calc(11vh + 5vh); max-width: none; text-align: center; transform: scale(1.12); }
+#film-card.boss.on { transform: none; }
+#film-card.boss small { color: #ffc35a; font-size: 15px; letter-spacing: 0.3em; }
+#film-card.boss b { font-size: clamp(48px, 9vw, 118px); letter-spacing: 0.02em; }
+@media (max-width: 760px) {
+  #film-card { left: 18px; top: calc(11vh + 52px); max-width: calc(100vw - 36px); }
+  #film-card small, #film-card span { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #film-card { transform: none; transition: opacity .6s; } }
+/* Phones: while a film plays, the speaker stands small in the corner, so the picture has the room. */
+@media (max-width: 760px) and (orientation: portrait) {
+  #ui:has(#film-card) #dialogue.cine { padding: 20px 20px 16px 128px; min-height: 0; }
+  #ui:has(#film-card) #dialogue.cine .portrait { left: 0; transform: none; top: auto; bottom: 4px; width: 124px; height: 172px; }
+  #ui:has(#film-card) #dialogue.cine .who span { display: block; margin: 2px 0 0; }
+  #ui:has(#film-card) #dialogue.cine .text { font-size: 19px; }
+}

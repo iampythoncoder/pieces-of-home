@@ -3,8 +3,8 @@
  *   node tools/verify.js japan      (one puzzle)
  * Grid puzzles are solved by search (fewest moves). Flying puzzles are flown
  * by a simple autopilot using the game's real rules (js/flight.js), or
- * searched over burn angles and release times. Conversations are walked to
- * check that a rank-1 pilot can always win and every link resolves. */
+ * searched over burn angles and release times. Conversations are solved with
+ * their own rules, then attacked with random clicks, which must not win. */
 'use strict';
 const P = require('../js/physics.js');
 const B = require('../js/boards.js');
@@ -83,12 +83,34 @@ for (const id of W.order) {
   try { Pz = M.parse(p); } catch (e) { ok(false, `${p.name}: board parses (${e.message})`); continue; }
   ok(!M.won(Pz, M.start(Pz)), `${p.name}: starts unsolved`);
   if (p.shared) { sharedChecks(p, Pz); continue; }
-  const opt = { pull: !!(p.needs && p.needs.tractor), brakes: 0 };
-  const a = M.solve(Pz, opt), an = M.analyze(Pz, opt);
-  const AR = '↑→↓←';
-  ok(!!a, `${p.name}: solvable${a ? ` in ${a.moves} moves (${a.path.map(m => AR[m[0]] + (m[1] === 'pull' ? 'pull' : '')).join(' ')})` : ''}`);
-  if (a) console.log(`      ${an.states} positions, ${Math.round(an.deadRatio * 100)}% dead ends, ${an.firstGood} of ${an.firstMoves} first moves still winnable`);
+  // Everyone has PULL from the start; it also reaches far more positions, so the count is capped.
+  const opt = { pull: true, brakes: 0 }, CAP = 20000;
+  const a = M.solve(Pz, opt), an = M.analyze(Pz, opt, CAP);
+  const AR = '↑→↓←', words = path => path.map(m => m[1] === 'scan' ? 'SCAN' : AR[m[0]] + (m[1] === 'pull' ? 'pull' : '')).join(' ');
+  ok(!!a, `${p.name}: solvable${a ? ` in ${a.moves} moves (${words(a.path)})` : ''}`);
+  if (a) ideaChecks(p, Pz, opt, a, words);
+  if (a) console.log(an.states >= CAP ? `      over ${CAP} positions` : `      ${an.states} positions, ${Math.round(an.deadRatio * 100)}% dead ends, ${an.firstGood} of ${an.firstMoves} first moves still winnable`);
+  for (const o of [{ pull: true, pullGroups: true }, { pull: true, pullGroups: true, brakes: 1 }]) { const b = M.solve(Pz, o); ok(!!b && b.moves <= (a ? a.moves : 0), `${p.name}: upgrades (${Object.keys(o).join(', ')}) never make it longer (${b ? b.moves : '?'})`); }
   ok(!!p.map && typeof p.map === 'string', `${p.name}: has a map region for its pieces`);
+}
+
+/* Each mending board has one idea of its own (vents, a loose stone, a tide, a current, quakes, a
+ * hidden piece). It must matter: with it taken away the board can't be solved in the same number of
+ * moves. Boards stay gentle (2 to 7 moves), don't fall to random flying, and their bonus goal can be done. */
+function ideaChecks(p, Pz, opt, a, words) {
+  ok(a.moves >= 2 && a.moves <= 7, `${p.name}: gentle length (${a.moves}, allowed 2 to 7)`);
+  const bare = Object.assign({}, p, { grid: p.grid.map(r => r.replace(/[\^>v<o]/g, '.')) }); delete bare.lanes; delete bare.shift;
+  const has = [Pz.pad.some(v => v >= 0) && 'vent', Pz.stones.length && 'loose stone', p.lanes && 'current', p.shift && p.shift.kind, /[a-z]/.test(p.grid.join('').replace(/[ov]/g, '')) && 'hidden piece'].filter(Boolean);
+  ok(has.length > 0 && Array.isArray(p.idea) && !!p.idea[1], `${p.name}: has an idea of its own (${has.join(', ')}), explained in its panel`);
+  if (has.includes('hidden piece')) ok(a.path.some(m => m[1] === 'scan'), `${p.name}: the hidden piece has to be scanned`);
+  else { const b = M.search(M.parse(bare), opt, null, 600000, a.moves); b.run(); ok(!b.result, `${p.name}: without the ${has.join(' and ')} there is no ${a.moves}-move route`); }
+  // Same start, same moves, same end: nothing on the board is left to chance.
+  const play = () => { let st = M.start(Pz); for (const [d, k] of a.path) st = M.move(Pz, st, d, k, opt).st; return M.key(st); };
+  ok(play() === play(), `${p.name}: the same moves always end the same way`);
+  let seed = 11, wins = 0; const N = 1000, L = M.moveList(opt, Pz), rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let t = 0; t < N; t++) { let st = M.start(Pz); for (let i = 0; i < a.moves * 2; i++) { const [d, k] = L[Math.floor(rnd() * L.length)], r = M.move(Pz, st, d, k, opt); if (r.ok) st = r.st; if (M.won(Pz, st)) { wins++; break; } } }
+  ok(wins / N <= 0.15, `${p.name}: random flying seldom wins (${(wins / N * 100).toFixed(1)}% in ${a.moves * 2} tries at a move)`);
+  if (p.goal) { const g = p.goal.kind === 'noundo' ? a : M.solveGoal(Pz, opt, p.goal.kind, 600000); ok(!!g && g.moves <= a.moves + 3, `${p.name}: bonus goal “${p.goal.text}” can be done in ${g ? `${g.moves} (${words(g.path)})` : '?'}`); }
 }
 
 /* The campaign's shared puzzle: stock thrusters can't solve it, and each crew tool opens its own
@@ -123,7 +145,7 @@ function sharedChecks(p, Pz) {
     const k = Pz.letters.indexOf(p.braceTarget), moved = loose.st.tx[k] !== before.tx[k] || loose.st.ty[k] !== before.ty[k];
     ok(M.won(Pz, held.st) && held.anim.some(x => x.hit === 'brace') && !M.won(Pz, loose.st) && moved, `${p.name}: at the final impact the braced cape holds and welds; released, the same push knocks it ${moved ? 'off' : '?'} and nothing welds`);
   }
-  if (ends.length === 2) ok(ends[0].welds !== ends[1].welds && ends[0].at !== ends[1].at, `${p.name}: the two routes weld in a different order and finish in a different place`);
+  if (ends.length === 2) ok(ends[0].at !== ends[1].at, `${p.name}: the two routes finish in different places`);
   // Every state a player can reach here is solvable (Thrusters 2 adds a brake to either choice).
   for (const opt of [{ brakes: 2 }, { brakes: 1, brace: [p.braceTarget] }]) { const a = M.solve(Pz, opt); ok(!!a, `${p.name}: solvable with ${JSON.stringify(opt)} in ${a ? a.moves : '?'}`); }
 }
@@ -139,30 +161,61 @@ if (W.puzzles.training) {
   ok(allOk && M.won(Pz, st), `${p.name}: the ${p.coach.length} coached moves weld it, and only the last one finishes`);
   const a = M.solve(Pz, opt);
   ok(!!a && a.moves === p.coach.length, `${p.name}: no shorter route skips a lesson (best ${a ? a.moves : '?'})`);
+  ok(!M.solve(Pz, {}), `${p.name}: can't be finished without PULL`);
+  ok(p.coach.every(c => c.watch && c.after && c.text && c.nudge) && p.coach.some(c => c.kind === 'push') && p.coach.some(c => c.kind === 'pull' && c.on && c.needPull), `${p.name}: every step is explained, and both push and pull are shown`);
 }
 
 console.log('\nGRID PUZZLES');
+/* How often blind play wins: 3000 tries of twice the best move count, same dice every run. */
+const luck = (start, moves, won, n) => { let seed = 7, w = 0; const d = k => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * k); }; for (let i = 0; i < 3000; i++) { let st = start(); for (let k = 0; k < n; k++) { st = moves(st, d); if (won(st)) { w++; break; } } } return w / 30; };
 for (const id of W.order) {
   const p = W.puzzles[id]; if (!want(id)) continue;
   if (p.type === 'slide') {
     const Pz = B.slideParse(p);
-    const a = B.slideSolve(Pz, !!p.magnet || !!(p.needs && p.needs.tractor));
+    const a = B.slideSolve(Pz, true);   // everyone has PULL
     ok(!!a, `${p.name}: solvable${a ? ` in ${a.moves} moves (${a.path.join(', ')})` : ''}`);
-    if (!p.magnet) { const b = B.slideSolve(Pz, true); if (b) console.log(`      with Tractor 2 pull: ${b.moves} moves`); }
-    else { const b = B.slideSolve(Pz, false); console.log(`      without pull: ${b ? b.moves + ' moves' : 'impossible (the tractor is needed)'}`); }
-    if (p.needs && p.needs.tractor) { const b = B.slideSolve(Pz, false); ok(!b, `${p.name}: really needs the Tractor 2 pull`); }
+    { const b = B.slideSolve(Pz, false); console.log(`      without pull: ${b ? b.moves + ' moves' : 'impossible'}`); if (p.magnet) ok(!b, `${p.name}: really needs PULL`); }
+    if (p.needs && p.needs.tractor) { const b = B.slideSolve(Pz, false); ok(!b, `${p.name}: really needs PULL`); }
+    if (a) {
+      ok(a.moves >= 4 && a.moves <= 7, `${p.name}: gentle, 4 to 7 moves`);
+      // Replay the best plan with this board's own rule taken away: it must not work any more.
+      const plain = Object.assign({}, p, { ridge: undefined, train: false, grid: p.grid.map(q => q.replace(/[123NZ]/g, 'x').replace(/n/g, 'o').replace(/s/g, 'o')) }), Q = B.slideParse(plain);
+      let q = B.slideStart(Q), real = B.slideStart(Pz);
+      for (const m of a.list) { q = B.slideMove(Q, q, m.d, m.pull).st; real = B.slideMove(Pz, real, m.d, m.pull).st; }
+      ok(B.slideWon(Pz, real) && !B.slideWon(Q, q), `${p.name}: the best plan works, and only because of the board's own rule`);
+      let front = [B.slideStart(Pz)], dead = 0; const seen = new Set();
+      for (let n = 0; n < 3; n++) { const nx = []; for (const t of front) for (let d = 0; d < 4; d++) for (const pull of [false, true]) { const m = B.slideMove(Pz, t, d, pull), key = m.ok && B.slideKey(Pz, m.st); if (!m.ok || seen.has(key)) continue; seen.add(key); if (!B.slideSolve(Pz, true, 400000, m.st, a.moves * 2 + 4)) dead++; nx.push(m.st); } front = nx; }
+      ok(!dead, `${p.name}: no dead ends in the first 3 moves (${seen.size} positions)`);
+      const l = luck(() => B.slideStart(Pz), (t, d) => B.slideWon(Pz, t) ? t : B.slideMove(Pz, t, d(4), d(2) === 1).st, t => B.slideWon(Pz, t), a.moves * 2);
+      ok(l < 5, `${p.name}: random moves win ${f1(l)}% of the time`);
+    }
   } else if (p.type === 'relay') {
     const Pz = B.relayParse(p);
     ok(!B.relayWon(Pz, B.relayStart(Pz)), `${p.name}: starts unsolved`);
     const a = B.relaySolve(Pz, 16);
     ok(!!a && a.clicks === p.par, `${p.name}: solvable in ${a ? a.clicks : '?'} clicks (par in data: ${p.par})`);
+    if (p.power && a) {
+      const far = B.relayParse(Object.assign({}, p, { power: 99 })), b = B.relaySolve(far, 16);
+      ok(b && b.clicks < a.clicks, `${p.name}: the fading signal matters (${b ? b.clicks : '?'} clicks if it never faded)`);
+      const l = luck(() => B.relayStart(Pz), (t, d) => { const i = Pz.turn[d(Pz.turn.length)], u = t.slice(); u[i]++; return u; }, t => B.relayWon(Pz, t), a.clicks * 2);
+      ok(l < 5, `${p.name}: random turns win ${f1(l)}% of the time`);
+    }
   } else if (p.type === 'mirror') {
     const Pz = B.mirrorParse(p);
     ok(!B.mirrorWon(Pz, B.mirrorStart(Pz)), `${p.name}: starts unsolved`);
     const a = B.mirrorSolve(Pz);
-    let count = 0; const n = Pz.mirrors.length, s0 = B.mirrorStart(Pz);
-    for (let m = 0; m < (1 << n); m++) if (B.mirrorWon(Pz, s0.map((v, k) => ((m >> k) & 1) ? 1 - v : v))) count++;
-    ok(!!a, `${p.name}: solvable in ${a ? a.clicks : '?'} flips (${count} of ${1 << n} mirror settings work)`);
+    ok(!!a && a.clicks >= 4 && a.clicks <= 5, `${p.name}: solvable in ${a ? a.clicks : '?'} flips`);
+    if (a) {
+      let t = B.mirrorStart(Pz); for (const k of a.list) t = B.mirrorFlip(Pz, t, k).st;
+      ok(B.mirrorWon(Pz, t), `${p.name}: the best plan works when played flip by flip`);
+      const off = p.melt ? Object.assign({}, p, { melt: false }) : Object.assign({}, p, { grid: p.grid.map(q => q.replace('P', '.')) });
+      ok(!B.mirrorSolve(B.mirrorParse(off)), `${p.name}: impossible without ${p.melt ? 'melting' : 'the prism'}`);
+      const all = new Map([[JSON.stringify(B.mirrorStart(Pz)), B.mirrorStart(Pz)]]); for (const q of all.values()) Pz.mirrors.forEach((_, k) => { const r = B.mirrorFlip(Pz, q, k).st, key = JSON.stringify(r); if (!all.has(key)) all.set(key, r); });
+      const dead = [...all.values()].filter(q => !B.mirrorSolve(Pz, q)).length;
+      ok(!dead, `${p.name}: no dead ends (${dead} of ${all.size} positions)`);
+      const l = luck(() => B.mirrorStart(Pz), (q, d) => B.mirrorFlip(Pz, q, d(Pz.mirrors.length)).st, q => B.mirrorWon(Pz, q), a.clicks * 2);
+      ok(l < 20, `${p.name}: random flips win ${f1(l)}% of the time`);
+    }
   } else if (p.type === 'fit') {
     const Pz = B.fitParse(p);
     const sols = B.fitSolve(Pz, 5);
@@ -173,171 +226,210 @@ for (const id of W.order) {
 }
 
 console.log('\nFLYING PUZZLES');
+/* Every flight below is won by an autopilot pressing only the player's keys (thrust, brake,
+ * turn, E), at the lowest ship ranks, then again fully upgraded. */
+const ace = { thrusters: 3, tractor: 3, scanner: 3, comms: 1 };
 if (want('aroundback')) {
-  const p = W.puzzles.aroundback;
-  // Turn to a heading, burn for a while, then coast. Search the options.
-  const wins = [];
-  let total = 0;
-  for (let a = -60; a <= 60; a += 1) for (let b = 0.4; b <= 1.21; b += 0.1) {
-    total++;
-    const T = F.make(p, W, rookie), h = a * Math.PI / 180;
-    let tier = 0;
-    // A sensible player: aim, burn, then (turning is free) keep the nose on the piece,
-    // so the slingshot boost fires toward it.
-    run(T, T => {
-      for (const e of T.ev) if (e.type === 'slingshot') tier = Math.max(tier, e.tier);
-      const f = T.frags[0], s = T.ship;
-      if (T.burn && s.fuel <= p.fuel - b) return { inp: { steer: P.clamp(P.wrapA(Math.atan2(f.z - s.z, f.x - s.x) - s.h) * 4, -1, 1), thrust: 0, retro: 0 } };
-      const err = P.wrapA(h - s.h); const burning = Math.abs(err) < 0.04 && s.fuel > p.fuel - b; T.burn = T.burn || burning;
-      return { inp: { steer: T.burn ? 0 : P.clamp(err * 4, -1, 1), thrust: (burning || (T.burn && s.fuel > p.fuel - b)) ? 1 : 0, retro: 0 } };
-    }, 30);
-    if (T.won) wins.push({ a, b: f1(b), t: f1(T.t), tier });
+  const p = W.puzzles.aroundback, moon = W.bodies.find(b => b.id === 'moon'), buoy = p.buoys[0];
+  // Hold thrust. Aim into each skim ring, wait for the wanted charge, then steer for the gate.
+  const fly = (stats, c0, late, skim) => {
+    const T = F.make(p, W, stats); let lit = 0;
+    return run(T, T => {
+      const s = T.ship, g = p.gates[T.leg] || T.frags[0], b = [moon, buoy][T.leg], toGate = P.wrapA(Math.atan2(g.z - s.z, g.x - s.x) - s.h);
+      let steer = 0;
+      if (T.leg >= 2 || !skim || T.slings > T.cp.slings) steer = toGate * 3;
+      else if (s.charge > 0) { lit = s.charge >= (T.leg ? 0.28 : c0) ? lit + DT : 0; if (lit > late && Math.abs(toGate) < 1.4) steer = toGate * 3; }
+      else { const d = hyp(b.x - s.x, b.z - s.z), off = b.R + b.band * 0.45; if (d > off) steer = P.wrapA(Math.atan2(b.z - s.z, b.x - s.x) + (T.leg ? 1 : -1) * Math.asin(off / d) - s.h) * 3; }
+      return { inp: { thrust: 1, retro: 0, steer: P.clamp(steer, -1, 1) } };
+    }, 60);
+  };
+  for (const [name, st] of [['rank 1', rookie], ['rank 3', ace]]) {
+    const all = []; for (const c of [0.28, 0.45, 0.6, 1]) for (const late of [0, 0.15, 0.3]) all.push(fly(st, c, late, true));
+    const won = all.filter(T => T.won), t = won.map(T => T.t).sort((a, b) => a - b);
+    ok(won.length >= 10, `Around the Back, ${name}: ${won.length} of 12 slingshot plans catch the piece, ${f1(t[0])}–${f1(t[t.length - 1])}s, ${all.filter(T => T.won && !T.retries).length} with no retry`);
+    ok(won.every(T => T.slings >= 2), `Around the Back, ${name}: every win uses both slingshots`);
+    ok(all.some(T => T.won && T.gold), `Around the Back, ${name}: the gold goal (purple round the Moon) can be reached`);
+    const slow = fly(st, 0, 0, false); ok(!slow.won && slow.retries > 0, `Around the Back, ${name}: flying straight at the gates never works (${slow.retries} tries)`);
+    // The engine's limit is below every gate, whatever the rank.
+    const T = F.make(Object.assign({}, p, { bodies: [], buoys: [], gates: null, goal: {} }), W, st); let top = 0; run(T, T => { top = Math.max(top, T.ship.speed); return { inp: { thrust: 1, retro: 0, steer: 0 } }; }, 12);
+    ok(top < p.gates[0].need - 10 && top < p.run.v, `Around the Back, ${name}: the engine tops out at ${f1(top / 10)} km/s; the gates need ${p.gates.map(g => f1(g.need / 10)).join(' and ')}`);
   }
-  ok(wins.length >= total * 0.04, `Around the Back: ${wins.length} of ${total} burn plans reach the piece in time; best ${wins.length ? wins.sort((x, y) => x.t - y.t)[0].t + 's at ' + wins[0].a + '°' : '-'}`);
-  if (wins.length) console.log('      working headings: ' + [...new Set(wins.map(w => w.a))].join(', ') + '°');
-  ok(wins.every(w => w.tier >= 1), `Around the Back: every winning route uses a slingshot (${wins.filter(w => !w.tier).length} without)`);
 }
 if (want('bendit')) {
-  const p = W.puzzles.bendit, n = p.pads.length, good = [];
-  const combos = [[]]; for (let i = 0; i < n; i++) { combos.push([i]); for (let j = i + 1; j < n; j++) combos.push([i, j]); }
-  for (const c of combos) if (F.beaconRun(p, W, c, 1 / 60, false).ok) good.push(c.map(i => i + 1).join('+') || 'none');
-  ok(good.length >= 1 && good.length <= 3 && good.indexOf('none') < 0, `Bend It: ${good.length} of ${combos.length} beacon choices work (${good.join(', ')})`);
+  const p = W.puzzles.bendit;
+  p.stages.forEach((_, i) => {
+    const d = F.beaconStage(p, i), n = d.pads.length, good = [], combos = [[]];
+    for (let a = 0; a < n; a++) { combos.push([a]); if (d.maxBeacons > 1) for (let b = a + 1; b < n; b++) combos.push([a, b]); }
+    for (const c of combos) if (F.beaconRun(d, W, c, 1 / 60, false).ok) good.push(c);
+    ok(good.length >= 1 && good.length <= 2 && good.every(c => c.length === d.maxBeacons), `Bend It, stage ${i + 1}: ${good.length} of ${combos.length} beacon choices work (pads ${good.map(c => c.map(x => x + 1).join('+')).join(', ')}), using all ${d.maxBeacons}`);
+    ok(good.every(c => F.beaconRun(d, W, c, 1 / 30, false).ok), `Bend It, stage ${i + 1}: the preview line and the real launch agree`);
+  });
 }
 if (want('letgo')) {
-  const p = W.puzzles.letgo, wins = [];
-  for (let tr = 0.5; tr < 20; tr += 0.05) {
-    const T = F.make(p, W, rookie);
-    let done = false;
-    run(T, T => { if (!done && T.t >= tr) { done = true; return { act: true }; } return {}; }, 40);
-    if (T.won) wins.push(tr);
-  }
-  const groups = []; wins.forEach(t => { const g = groups[groups.length - 1]; if (g && t - g[1] < 0.11) g[1] = t; else groups.push([t, t]); });
-  ok(wins.length > 0, `Let Go Now: ${groups.length} release window(s) per ${f1(2 * Math.PI / p.sling.w)}s turn: ${groups.map(g => f1(g[0]) + '–' + f1(g[1] + 0.05) + 's').join(', ')} (${f1(groups.length ? groups[0][1] - groups[0][0] + 0.05 : 0)}s wide)`);
+  const p = W.puzzles.letgo;
+  p.stages.forEach((st, i) => {
+    const T = F.make(p, W, rookie); T.st = st; const wins = [], span = st.catcher.move ? 36 : 2 * Math.PI / Math.abs(st.w), r = p.sling.R + 9;
+    for (let t = 0; t < span; t += 1 / 60) {
+      const a = st.w * t + 1, f = { x: p.sling.cx + Math.cos(a) * r, z: p.sling.cz + Math.sin(a) * r, vx: -Math.sin(a) * r * st.w, vz: Math.cos(a) * r * st.w };
+      if (F.slingRun(T, f, t).ok) { const g = wins[wins.length - 1]; if (g && t - g[1] < 0.03) g[1] = t; else wins.push([t, t]); }
+    }
+    const w = wins.map(g => g[1] - g[0]);
+    ok(wins.length && Math.max(...w) >= 0.45 && Math.min(...w) >= 0.4, `Let Go Now, "${st.title}": let go within ${w.map(x => x.toFixed(2)).join(' / ')}s, one turn every ${f1(2 * Math.PI / Math.abs(st.w))}s`);
+  });
+  // Press E a human moment after the line turns gold; also try letting go at once, to check a miss costs only that throw.
+  const play = (react, early) => { let gold = 0, k = 0; const T = F.make(p, W, rookie); return run(T, T => { if (!T.tow) { gold = 0; return {}; } if (early && !T.tries) return { act: true }; if (k++ % 2) return {}; gold = F.slingRun(T, T.tow.frag, T.t).ok ? gold + 2 * DT : 0; return { act: gold > react }; }, 120); };
+  const T = play(0.25, false); ok(T.won && T.tries === 3, `Let Go Now: reacting 0.25 s after the line turns gold lands all three in ${T.tries} throws (${f1(T.t)}s)`);
+  const M = play(0.2, true); ok(M.won && M.tries === 4 && M.retries === 1, `Let Go Now: a wild first throw only costs that throw (${M.tries} throws in all)`);
 }
 if (want('rhythm')) {
-  const p = W.puzzles.rhythm;
-  for (const L of p.lanes) {
-    const window = (L.gap - 2 * (8 + P.SHIP_R)) / Math.abs(L.v), cross = (2 * (8 + P.SHIP_R) + 4) / 18;
-    ok(window > cross * 1.8, `Rock Rhythm lane at z=${L.z}: a ${f1(window)}s opening vs ${f1(cross)}s to cross at 18 u/s`);
+  const p = W.puzzles.rhythm, x0 = p.at.x, st = p.pads.map(q => q.z), home = p.goal.catcher.z;
+  const stops = [st[0], st[1], p.frags[0].z + 9, st[1], st[0], home], from = [p.start.z, st[0], st[1], p.frags[0].z + 9, st[1], st[0]];
+  // How long do the lamps stay green for each crossing?
+  for (const [name, stats] of [['rank 1', rookie], ['rank 3', ace]]) {
+    const T = F.make(p, W, stats), green = from.map((z, leg) => {
+      T.ship.z = z; T.leg = leg; T.tow = leg >= 3 ? { frag: T.frags[0] } : null; let r = 0, m = 0; const L = F.beatLen(T);
+      for (let t = 0; t < 12; t += 0.05) { T.beat = t / L; r = F.goNow(T) ? r + 0.05 : 0; m = Math.max(m, r); } return m;
+    });
+    ok(Math.min(...green) >= 1.1, `Rock Rhythm, ${name}: the lamps stay green ${green.map(f1).join(' / ')}s on the six crossings`);
   }
-  // Autopilot: wait at each calm strip for a clear lane, then cross.
-  const zs = [p.frags[0].z].concat(p.lanes.map(L => L.z)).sort((a, b) => a - b);
-  const stops = []; for (let i = 0; i < zs.length - 1; i++) stops.push((zs[i] + zs[i + 1]) / 2);
-  const T = F.make(p, W, rookie);
-  let leg = 'out', idx = stops.length - 1;
-  const lane = [];
-  const clearAhead = (T, zFrom, zTo, x) => {
-    // Is the lane between here and the next stop clear while we cross it (at ~10 u/s average)?
-    const L = p.lanes.find(L => (L.z - zFrom) * (L.z - zTo) < 0); if (!L) return true;
-    const li = p.lanes.indexOf(L), dz = Math.abs(L.z - zFrom), t0 = T.t;
-    const a = Math.max(0, (dz - 12) / 14 - 0.3), b = (dz + 12) / 14 + 0.6;
-    for (let t = a; t <= b; t += 0.1) {
-      T.t = t0 + t; F.laneRocks(T, lane);
-      for (const k of lane) if (k.lane === li && Math.abs(k.x - x) < k.r + 8) { T.t = t0; return false; }
-    }
-    T.t = t0; return true;
+  // React a quarter second after green, then fly straight to the next stop. `crash`: first charge ahead without looking.
+  const fly = (stats, crash) => {
+    let go = false, leg = -1, seen = 0; const T = F.make(p, W, stats);
+    return run(T, T => {
+      const s = T.ship, f = T.frags[0];
+      if (T.leg !== leg) { leg = T.leg; go = false; seen = 0; }
+      if (crash && !T.retries) return { inp: { thrust: 0, retro: 0, steer: 0, ...arrive(T, x0, p.lanes[0].z, { vmax: 14 }) } };
+      if (!T.tow && T.leg >= 2 && hyp(f.x - s.x, f.z - s.z) < f.r + 12 && s.speed < 9) return { act: true };
+      if (!go) { seen = Math.abs(P.wrapA((T.leg >= 3 ? 1 : -1) * Math.PI / 2 - s.h)) < 0.1 && F.goNow(T) ? seen + DT : 0; if (seen > 0.25) go = true; else return { inp: Math.abs(s.x - x0) > 6 || s.speed > 3 ? arrive(T, x0, from[T.leg], { vmax: 6 }) : { thrust: 0, retro: 0, steer: P.clamp(P.wrapA((T.leg >= 3 ? 1 : -1) * Math.PI / 2 - s.h) * 3, -1, 1) } }; }
+      // Full thrust until the rows are behind, then brake for the next stop.
+      const dir = T.leg >= 3 ? 1 : -1, rows = p.lanes.some(q => (q.z - s.z) * dir > -13 && (stops[T.leg] - q.z) * dir > 0);
+      if (rows) return { inp: { thrust: 1, retro: 0, steer: P.clamp((P.wrapA(dir * Math.PI / 2 - s.h) + (s.x - x0) * 0.02 * dir) * 3, -1, 1) } };
+      return { inp: s.speed > 12 ? { thrust: 0, retro: 1, steer: 0 } : arrive(T, x0, stops[T.leg], { vmax: 12, k: 0.5 }) };
+    }, 240);
   };
-  run(T, T => {
-    const s = T.ship, x = -1500;
-    if (leg === 'out') {
-      const f = T.frags[0];
-      if (idx < 0) {
-        if (hyp(f.x - s.x, f.z - s.z) < f.r + 8 && hyp(f.vx - s.vx, f.vz - s.vz) < 6) { leg = 'back'; idx = 0; return { act: true }; }
-        return { inp: arrive(T, f.x, f.z, { stopAt: f.r + 4, vmax: 14 }) };
-      }
-      const target = stops[idx];
-      if (Math.abs(s.z - target) < 4 && s.speed < 2.5) { const nz = idx > 0 ? stops[idx - 1] : p.frags[0].z + 12; if (clearAhead(T, s.z, nz, x)) idx--; return { inp: arrive(T, x, target) }; }
-      return { inp: arrive(T, x, target, { vmax: 16 }) };
-    }
-    // back, towing
-    if (idx >= stops.length) return { inp: arrive(T, p.goal.catcher.x, p.goal.catcher.z, { vmax: 12, k: 0.4 }) };
-    const target = stops[idx];
-    if (Math.abs(s.z - target) < 5 && s.speed < 2.5) { const nz = idx < stops.length - 1 ? stops[idx + 1] : p.goal.catcher.z; if (clearAhead(T, s.z, nz, x)) idx++; return { inp: arrive(T, x, target, { k: 0.4 }) }; }
-    return { inp: arrive(T, x, target, { vmax: 12, k: 0.4 }) };
-  }, 300);
-  ok(T.won, `Rock Rhythm: autopilot crosses out and back in ${f1(T.t)}s with ${T.hull}/3 hull${T.failed ? ' FAILED: ' + T.failed : ''}`);
+  for (const [name, stats] of [['rank 1', rookie], ['rank 3', ace]]) { const T = fly(stats); ok(T.won && !T.retries && T.hits === 0, `Rock Rhythm, ${name}: crossing on green brings the piece home in ${f1(T.t)}s with ${T.hits} hit(s)`); }
+  const T = fly(rookie, true); ok(T.won && T.retries === 1, `Rock Rhythm: after crashing out it restarts at a checkpoint and can still be won (${T.retries} retry, ${f1(T.t)}s)`);
 }
 if (want('heavy')) {
-  const p = W.puzzles.heavy, c = p.goal.catcher;
-  // One clean bump: put the tug just behind the shard moving straight at it,
-  // then let the game's own collision and gravity code play it out.
-  const sols = [];
-  for (const vc of [14, 18, 22, 26]) for (let k = 0; k < 360; k++) {
-    const th = k * Math.PI / 180, T = F.make(p, W, rookie), f = T.frags[0];
-    T.ship.x = f.x - Math.cos(th) * 11; T.ship.z = f.z - Math.sin(th) * 11; T.ship.h = th;
-    T.ship.vx = Math.cos(th) * vc; T.ship.vz = Math.sin(th) * vc;
-    run(T, () => ({ inp: { thrust: 0, retro: 0, steer: 0 } }), p.time);
-    if (T.won) sols.push({ deg: k, vc, t: T.t });
-  }
-  const best = sols.sort((a, b) => a.t - b.t)[0];
-  ok(sols.length > 0, `Heavy Lift: one clean bump can send the shard in (${sols.length} of 1440 bumps work${best ? `; e.g. ${best.vc} u/s at ${best.deg}°, arriving after ${f1(best.t)}s` : ''})`);
-  const spread = [...new Set(sols.map(s => s.deg))];
-  console.log('      working bump directions: ' + (spread.length ? spread[0] + '°–' + spread[spread.length - 1] + '°' : '-') + ' (humans can also correct with more bumps)');
-  const T3 = run(F.make(p, W, { thrusters: 1, tractor: 3, scanner: 1, comms: 1 }), T => {
-    const f = T.frags[0], s = T.ship;
-    if (!T.tow) { if (hyp(f.x - s.x, f.z - s.z) < f.r + 8 && hyp(f.vx - s.vx, f.vz - s.vz) < 5) return { act: true }; return { inp: arrive(T, f.x, f.z, { stopAt: f.r + 4 }) }; }
-    return { inp: arrive(T, c.x, c.z, { vmax: 18, k: 0.4 }) };
-  }, p.time + 1);
-  ok(T3.won, `Heavy Lift: with Tractor 3 you can clamp and tow it instead (${f1(T3.t)}s)`);
+  const p = W.puzzles.heavy, answers = [];
+  p.stages.forEach((st, i) => {
+    const T = F.make(p, W, rookie); T.st = st; T.bodies = P.prepBodies(st.buoys || []); T.phys = { bodies: T.bodies, grid: null };
+    let best = null; const wide = [0.4, 0.7, 1].map(pow => {
+      let run = 0, b = 0, at = 0; for (let k = 0; k < 720; k++) { const o = F.cueRun(T, k * Math.PI / 360 - Math.PI, pow), good = o.ok && (i === 0 || o.banks >= 1); if (good) { run++; if (run > b) { b = run; at = (k - run / 2 + 0.5) / 2 - 180; } } else run = 0; }
+      if (pow === 0.7) best = at; return b / 2;
+    });
+    answers.push(best);
+    ok(Math.min(...wide) >= 7, `Heavy Lift, "${st.title}": aim window ${wide.map(x => x + '°').join(' / ')} at low / middle / full power (about ${f1(best)}°)`);
+    let direct = 0; if (i) for (let k = 0; k < 360; k++) { const o = F.cueRun(T, k * Math.PI / 180, 0.7); if (o.ok && !o.banks) direct++; }
+    if (i) ok(direct === 0, `Heavy Lift, "${st.title}": no shot goes in without a bank`);
+  });
+  const play = first => { const T = F.make(p, W, rookie); return run(T, T => {
+    const q = T.cue; if (q.mode !== 'aim' || T.pause > 0) return {};
+    const e = P.wrapA((answers[T.stage] + (first && !T.tries ? 40 : 0)) * Math.PI / 180 - q.a);
+    if (!q.on && Math.abs(e) > 0.01) return { inp: { steer: P.clamp(e * 6, -1, 1), thrust: 0, retro: 0 } };
+    return { inp: { steer: 0, retro: 0, thrust: q.armed && q.pow < 0.7 ? 1 : 0 } };
+  }, 120); };
+  const A1 = play(false), A2 = play(true);
+  ok(A1.won && A1.tries === 3, `Heavy Lift: three shots, three hits with the keys (${f1(A1.t)}s)`);
+  ok(A2.won && A2.tries === 4, `Heavy Lift: a missed shot only costs that shot (${A2.tries} shots)`);
+  const T3 = run(F.make(p, W, ace), T => {
+    if (T.pause > 0) return {}; if (T.cue.mode === 'aim') return { act: true };
+    // Go round the boulder on the open side, then to the catcher.
+    const s = T.ship, c = T.st.catcher, k = (T.st.boulders || [])[0]; let g = c;
+    if (k && s.x < k.x + 10) g = { x: k.x + 14, z: k.z - k.r - 22 };
+    return { inp: arrive(T, g.x, g.z, { vmax: 16, k: 0.35 }) };
+  }, 240);
+  ok(T3.won, `Heavy Lift: with Tractor 3 you can clamp the shard and tow it instead (${f1(T3.t)}s)`);
 }
 if (want('flare')) {
-  const p = W.puzzles.flare, sh = p.shelters, dir = p.flares.dir;
-  const spots = sh.map(s => ({ x: s.x + dir[0] * (s.r + 16), z: s.z + dir[1] * (s.r + 16) }));
-  spots.forEach((q, i) => ok(F.inShadow({ def: p }, q.x, q.z), `Solar Flare: a shadow behind rock ${i + 1}`));
-  const T = F.make(p, W, rookie);
-  let k = -1;
-  run(T, T => {
-    const s = T.ship, f = T.frags[0];
-    if (!T.tow) { if (hyp(f.x - s.x, f.z - s.z) < f.r + 8 && hyp(f.vx - s.vx, f.vz - s.vz) < 5) { k = 0; return { act: true }; } return { inp: arrive(T, f.x, f.z, { stopAt: f.r + 4, vmax: 10 }) }; }
-    const st = F.flareState(T);
-    const tgt = k < spots.length ? spots[k] : p.goal.catcher;
-    const here = hyp(tgt.x - s.x, tgt.z - s.z) < 6 && s.speed < 2;
-    if (here && k < spots.length) {
-      const nxt = k + 1 < spots.length ? spots[k + 1] : p.goal.catcher, need = hyp(nxt.x - s.x, nxt.z - s.z) / 12 + 1.5;
-      if (st.phase === 'calm' && st.left > need) k++;
-    }
-    return { inp: arrive(T, tgt.x, tgt.z, { vmax: 18, k: 0.4 }) };
-  }, 200);
-  ok(T.won, `Solar Flare: shelter-hopping autopilot delivers in ${f1(T.t)}s with ${T.hull}/3 hull${T.failed ? ' FAILED: ' + T.failed : ''}`);
+  const p = W.puzzles.flare, sh = p.shelters;
+  const fly = (stats, reckless) => {
+    const T = F.make(p, W, stats); let k = 0, calm = 0;
+    return run(T, T => {
+      const s = T.ship, f = T.frags[0], st = F.flareState(T);
+      if (!T.tow) { if (hyp(f.x - s.x, f.z - s.z) < f.r + 11 && s.speed < 9) return { act: true }; return { inp: arrive(T, f.x, f.z, { stopAt: f.r + 6, vmax: 20 }) }; }
+      if (reckless && !T.retries) return { inp: arrive(T, -3250, 3700, { vmax: 14, k: 0.4 }) };
+      const n = T.shel.length, spot = i => i < n ? { x: T.shel[i].x, z: 3622 } : p.goal.catcher;
+      k = Math.max(0, T.leg - 2);
+      // Hide by the current rock; leave for the next one when the wave has gone and there's time.
+      const here = T.leg >= 2, next = spot(here ? k + 1 : 0), need = hyp(next.x - s.x, next.z - s.z) / 20 + 1.5;
+      const going = st.phase === 'calm' && st.left > need + (T.going ? -99 : 0) || T.going && st.phase === 'warn' && st.left > 1.5 && hyp(next.x - s.x, next.z - s.z) < 60;
+      if (T.legWas !== T.leg) { T.legWas = T.leg; T.going = false; } else T.going = !!going;
+      const g = going || !here ? next : spot(k);
+      return { inp: arrive(T, g.x, g.z, { vmax: 24, k: 0.42 }) };
+    }, 240);
+  };
+  for (const [name, st] of [['rank 1', rookie], ['rank 3', ace]]) { const T = fly(st); ok(T.won && !T.retries, `Solar Flare, ${name}: shadow-hopping autopilot delivers in ${f1(T.t)}s with ${T.hits} hit(s)`); }
+  const T = fly(rookie, true); ok(T.won && T.retries === 1, `Solar Flare: staying in the open sends you back to a checkpoint, and it's still winnable (${T.retries} retry, ${f1(T.t)}s)`);
+  // Each hop is short enough for one quiet spell, even at rank 1.
+  const hop = Math.max(...sh.slice(1).map((s, i) => s.x + (s.move || 0) - sh[i].x + (sh[i].move || 0))), quiet = p.flares.calm + p.flares.warn;
+  ok(hop / 20 + 2.5 < quiet, `Solar Flare: the longest hop (${hop} units) takes about ${f1(hop / 20 + 2.5)}s; the quiet spell lasts ${quiet}s`);
+}
+{
+  const p = W.puzzles.flyschool;
+  if (want('flyschool')) {
+    const T = run(F.make(p, W, rookie), fetchAndDeliver(['a']), 120);
+    ok(T.won && !T.retries, `Flying Lesson: clamp and deliver works at rank 1 (${f1(T.t)}s)`);
+    const L = run(F.make(p, W, rookie), T => T.retries ? fetchAndDeliver(['a'])(T) : { inp: { thrust: 1, retro: 0, steer: 0 } }, 60);
+    ok(L.won && L.retries === 1, 'Flying Lesson: flying off the edge just puts you back');
+  }
 }
 
 if (C && C.dialogues) {
   console.log('\nCONVERSATIONS');
+  const R = require('../js/puz-talk.js').rules;
+  let seed = 7; const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return Math.floor(seed / 0x7fffffff * n) % n; };
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   for (const id of W.order) {
     const p = W.puzzles[id]; if (p.type !== 'talk' || !want(id)) continue;
-    const sc = C.dialogues[p.scene];
-    ok(!!sc, `${p.name}: scene "${p.scene}" exists`);
-    if (!sc) continue;
-    const ids = new Set(sc.filter(l => l.id).map(l => l.id));
-    let bad = [];
-    sc.forEach(l => { if (l.go && !ids.has(l.go)) bad.push(l.go); (l.choices || []).forEach(c => { if (c.go && !ids.has(c.go)) bad.push(c.go); }); });
-    ok(!bad.length, `${p.name}: every link resolves${bad.length ? ' (missing ' + bad.join(', ') + ')' : ''}`);
-    // Can a rank-1 pilot with no evidence flags reach a win? Breadth-first over (line, flags).
-    const start = { i: 0, flags: {} }, seen = new Set();
-    let q = [start], won = false, steps = 0;
-    const idx = id => sc.findIndex(l => l.id === id);
-    while (q.length && !won && steps < 20000) {
-      const nq = [];
-      for (const st of q) {
-        steps++;
-        const l = sc[st.i]; if (!l) continue;
-        const key = st.i + JSON.stringify(st.flags); if (seen.has(key)) continue; seen.add(key);
-        const flags = Object.assign({}, st.flags, l.set || {});
-        if (l.win) { won = true; break; }
-        if (l.choices) {
-          for (const c of l.choices) {
-            if (c.req && Object.keys(c.req).some(k => (rookie[k] || 1) < c.req[k])) continue;
-            if (c.needs && [].concat(c.needs).some(f => !flags[f])) continue;
-            if (c.once && flags['_once_' + st.i + '_' + c.t]) continue;
-            const f2 = Object.assign({}, flags, c.set || {}); if (c.once) f2['_once_' + st.i + '_' + c.t] = 1;
-            if (c.win) { won = true; break; }
-            nq.push({ i: c.go ? idx(c.go) : st.i + 1, flags: f2 });
-          }
-        } else if (!l.end) nq.push({ i: l.go ? idx(l.go) : st.i + 1, flags });
+    const sc = C.dialogues[p.scene], r = R[p.scene];
+    ok(!!sc && !!r, `${p.name}: scene "${p.scene}" and its rules exist`);
+    if (!sc || !r) continue;
+    const ids = new Set(sc.filter(l => l.id).map(l => l.id)), need = new Set(['intro', 'open', 'win', 'out']);
+    sc.forEach(l => (l.choices || []).forEach(c => need.add(c.go)));
+    const open = (sc.find(l => l.id === 'open') || {}).choices || [];
+    ok(open.some(c => !c.req && !c.stay), `${p.name}: a rank-1 pilot can open the talk`);
+    // Every start a skill can give: each must be winnable with no wrong answer, and every reply must have a line.
+    const starts = { council: [{}], miners: [{}, { free: true, warm: 1 }], salvage: [{}, { law: true, warm: 1 }], beacon: [{}, { hole: true }] }[p.scene];
+    if (p.scene === 'salvage') r.asks.forEach(q => need.add(q.id));
+    let clean = true, luck = 0, perfect = 0; const N = 2000;
+    for (const o of starts) {
+      const st = r.init(o); let n = 0;
+      while (!r.done(st) && n++ < 40) {
+        const m = r.moves(st).find(x => r.play(JSON.parse(JSON.stringify(st)), x).ok === true);
+        if (!m) break; need.add(r.play(st, m).line);
       }
-      q = nq;
+      if (!r.done(st)) clean = false;
     }
-    ok(won, `${p.name}: a rank-1 pilot can win it`);
+    ok(clean, `${p.name}: solvable with no wrong answers (${plural(starts.length, 'way')} in)`);
+    // Blind clicking: random answers until the talk ends, from the easiest start. Wrong answers use up patience, so nobody gets stuck: it ends and restarts.
+    for (let k = 0; k < N; k++) {
+      const o = starts[starts.length - 1], st = r.init(o), lives = R.patience + (o.warm || 0); let bad = 0, n = 0;
+      while (!r.done(st) && bad < lives && n++ < 500) { const ms = r.moves(st), v = r.play(st, ms[rnd(ms.length)]); need.add(v.line); if (v.ok === false) bad++; }
+      if (r.done(st)) { luck++; if (!bad) perfect++; }
+    }
+    ok(luck / N < 0.05 && perfect / N < 0.005, `${p.name}: blind clicking wins ${f1(luck / N * 100)}% of the time (perfect: ${f1(perfect / N * 100)}%)`);
+    const lost = [...need].filter(x => !ids.has(x));
+    ok(!lost.length, `${p.name}: every reply has a line${lost.length ? ' (missing ' + lost.join(', ') + ')' : ''}`);
+    if (p.scene === 'council') {
+      const good = who => Object.keys(r.regions).filter(q => !Object.keys(r.needs).some(w => w !== who && r.breaks(q, w)));
+      ok(good().length === 1 && good()[0] === r.answer, `${p.name}: only ${r.regions[r.answer].name} suits all four`);
+      ok(Object.keys(r.needs).every(w => good(w).length === 2), `${p.name}: leave out any one need and two places are left`);
+    } else if (p.scene === 'miners') {
+      const cr = r.order.map(k => r.craters[k]);
+      ok(cr.filter(c => !r.everLit(c)).length === 1 && cr.every(c => !r.lit(c, 0.4)), `${p.name}: one crater floor never sees the Sun, and all five start dark`);
+      ok(cr.every(c => r.everLit(c) === (r.temp(c, 7) > r.iceMax)), `${p.name}: noon shows which floors get too warm for ice`);
+      ok(r.oneWay > r.dial.lo && r.oneWay < r.dial.hi && r.oneWay * 2 > r.dial.hi, `${p.name}: signal takes ${r.oneWay.toFixed(2)} s; the echo time is not accepted`);
+    } else if (p.scene === 'salvage') {
+      const S = r.samples, d = k => r.density(S[k]);
+      ok(Object.keys(S).every(k => k === 'dull' || !(d(k) > 7.6 && S[k].mag === 3)), `${p.name}: only one rock is as dense as iron and strongly magnetic`);
+      ok(Object.keys(S).some(k => S[k].g > S.dull.g) && d('cubes') > 7 && !S.cubes.mag && S.black.mag >= 2 && d('black') < 4, `${p.name}: the heaviest rock, the lead ore and the magnetic basalt are each caught by a test`);
+    } else if (p.scene === 'beacon') {
+      const pairs = Object.keys(r.agree).concat(Object.keys(r.clash), Object.keys(r.fair).map(x => x.split(':')[1]));
+      ok(pairs.every(k => k === r.key(...k.split('+')) && k.split('+').every(c => r.cards[c])), `${p.name}: every link uses real cards`);
+      const t = r.cards.pump.text.match(/\d\d:\d\d/g).map(x => +x.slice(0, 2) * 60 + +x.slice(3));
+      ok(t.every((x, i) => !i || x - t[i - 1] < 10) && t[0] < 160 && t[t.length - 1] > 160, `${p.name}: Tamsin never had the 10 minutes to reach the hatch at 02:40 and return`);
+    }
   }
 }
 
@@ -351,13 +443,13 @@ if (!only) {
     ok(K.pending(sv, 1) === 'c1' && K.lockedWhy(sv, 'iceland') && K.lockedWhy(sv, 'madagascar'), `${pick}: Level 1 waits for the Ark decision`);
     ok(K.commit(sv, 'c1', pick) && !K.commit(sv, 'c1', other) && sv.camp.choices.c1 === pick, `${pick}: commit sticks; a second commit is refused`);
     const ord = K.order(sv, 1, W.levels[0].puzzles);
-    ok(ord[0] === pick && ord[1] === 'madagascar' && ord[2] === other && ord.length === 7, `${pick}: order ${ord.slice(0, 3).join(' → ')} → …`);
+    ok(ord[0] === pick && ord[1] === other && ord[2] === 'madagascar' && ord.length === 7, `${pick}: order ${ord.slice(0, 3).join(' → ')} → …`);
     ok(sv.camp.trust[dept] === 2 && sv.camp.trust[odept] === 1 && K.isDeferred(sv, other), `${pick}: ${dept} trust up, ${other} deferred`);
     const t = K.mendTools(sv, 'madagascar', W.puzzles.madagascar);
     ok(pick === 'iceland' ? t.brakes === 1 && !t.brace.length : t.brakes === 0 && t.brace[0] === 'A', `${pick}: Madagascar tools ${JSON.stringify(t)}`);
-    for (const id of [pick, 'madagascar', other]) { sv.done[id] = { stars: 3 }; K.recovered(sv, id); }
+    for (const id of [pick, other, 'madagascar']) { sv.done[id] = { stars: 3 }; K.recovered(sv, id); }
     const snap = JSON.stringify(sv.camp);
-    for (const id of [pick, 'madagascar', other]) K.recovered(sv, id);   // replays
+    for (const id of [pick, other, 'madagascar']) K.recovered(sv, id);   // replays
     ok(JSON.stringify(sv.camp) === snap, `${pick}: replaying puzzles changes nothing`);
     ok(sv.camp.trust.eng === 2 && sv.camp.trust.agri === 2 && sv.camp.ship.power === 2 && sv.camp.ship.greenhouse === 1 && !sv.camp.deferred.length, `${pick}: once both are home, nobody is behind (trust ${JSON.stringify(sv.camp.trust)})`);
     ok(K.talk(sv, 'kessa').length && K.talk(sv, 'tomas').length && K.talk(sv, 'sol').length && K.reaction(sv, other), `${pick}: crew lines and callbacks exist for every state`);

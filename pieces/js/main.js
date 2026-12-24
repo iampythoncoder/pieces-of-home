@@ -10,7 +10,7 @@
   const $ = q => document.querySelector(q);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = P.clamp, hyp = Math.hypot;
-  const fmt = t => { if (!isFinite(t)) return '--:--'; t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+  const fmt = t => { if (!isFinite(t)) return '--:--'; t = Math.max(0, t); const r = Math.round(t * 10) / 10, m = Math.floor(r / 60), s = r - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const PZ = Wd.puzzles;
   const pieceIndex = id => Wd.order.indexOf(id);
@@ -93,7 +93,7 @@
     layer.classList.remove('hidden');
     modalClose = opt.onClose || null;
     layer.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { A.play('ui'); closeModal(); });
-    const f = layer.querySelector('[autofocus], .btn.go, button:not(.x)'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 30);
+    const f = layer.querySelector('[autofocus]') || layer.querySelector('.btn.go') || layer.querySelector('button:not(.x)'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 30);
     return layer.querySelector('.modal');
   }
   function closeModal(silent) {
@@ -117,7 +117,7 @@
       L.status = 'Painting the oceans'; await wait(30);
       await S.makeCanvases(k => { L.progress = 0.45 + 0.25 * k; }); L.progress = 0.7;
       L.status = 'Cracking Earth into 28 pieces'; await wait(30);
-      S.init($('#scene'), Wd); applySettings(); refreshEarth(false); S.arkStatus(K.status(save), true); H3.init(); V.loadRecordings();
+      S.init($('#scene'), Wd); applySettings(); titleEarth(); S.arkStatus(K.status(save), true); H3.init(); V.loadRecordings();
       S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 0.7, pitch: 0.32, snap: true }, 0.016); S.frame(0.016); S.warmup(); L.progress = 0.92;
       L.status = 'Charging the Loom'; await wait(30); L.progress = 1; L.status = 'Ready';
       const minT = G.skip ? 900 : 4600, el = performance.now() - t0;
@@ -157,7 +157,10 @@
     items.push(['about', 'Behind the game', 'How it’s built, and credits']);
     $('#title-menu').innerHTML = items.map(([id, l, sub, pri]) => `<button data-act="${id}" class="${pri ? 'primary' : ''}">${esc(l)} <small>${esc(sub)}</small></button>`).join('');
     const f = $('#title-menu button'); if (f) f.focus({ preventScroll: true });
+    titleEarth();
   }
+  /* Before a new game Earth is still whole (the intro breaks it); after that, your progress. */
+  function titleEarth() { if (!S.ready()) return; if (save.started) refreshEarth(false); else S.earthPieces(earthAll(1), false); }
   function titleAction(act) {
     A.play('ui');
     if (act === 'continue') toArk();
@@ -175,12 +178,19 @@
   function hideTitle() { $('#title-screen').classList.add('hidden'); $('#ending').classList.add('hidden'); closeModal(true); }
   function toTitle() {
     endPuzzle(); hideAll();
-    G.scene = 'title'; G.paused = false; G.showEarth = false;
+    G.scene = 'title'; G.paused = false; G.showEarth = false; A.setScene({ level: 1, layer: 'menu' }); S.skyMood(1);
     $('#title-screen').classList.remove('hidden', 'pre'); buildTitleMenu();
     A.stopRace(); A.engine(false); A.startMusic('title');
   }
+  /* Every change of screen comes up from black, so scenes never just snap. */
+  function dip() { const el = $('#fade'); if (!el) return; el.style.transition = 'none'; el.style.opacity = 1; void el.offsetWidth; el.style.transition = 'opacity .6s ease-out'; el.style.opacity = 0; }
   function hideAll() {
-    ['#hud', '#map', '#ark', '#dialogue', '#ending', '#chapter-card', '#title-screen'].forEach(q => $(q).classList.add('hidden'));
+    dip(); clearTimeout(G.cardA); clearTimeout(G.cardB);
+    if (G.cut) {   // leaving in the middle of a cutscene: it must not carry on over the next screen
+      const c = G.cut; G.cut = null; V.stop(); S.asteroid(null); $('#letterbox').classList.add('hidden'); $('#dialogue').classList.remove('cine');
+      if (c.film) { if (c.film.stop) c.film.stop(X); S.clear(); }
+    }
+    ['#hud', '#map', '#ark', '#hangar', '#dialogue', '#ending', '#chapter-card', '#title-screen'].forEach(q => $(q).classList.add('hidden'));
     $('#ark').classList.remove('outside'); document.body.classList.remove('ark-looking', 'dragging');
     hideTip(); closeModal(true); setWarn(''); setPrompt('');
     pinLabel(null); if (S.ready()) { S.mapPins([]); S.earthFace(null); S.earthHighlight(-1); }
@@ -209,7 +219,7 @@
   /* Start a level: title card, a voiced briefing, then straight into its first puzzle. */
   function startLevel(n) {
     hideAll(); endPuzzle(); G.scene = 'story'; S.clear(); S.ship({ visible: false });
-    save.level = Math.max(save.level, n); save.unlocked = Math.max(save.unlocked, n); persist();
+    save.level = Math.max(save.level, n); save.unlocked = Math.max(save.unlocked, n); persist(); refreshEarth(false);
     levelCard(n, () => playCutscene('l' + n + '_start', () => {
       save.seen['l' + n + '_start'] = true; persist();
       if (K.pending(save, n)) { toArk(); return; }
@@ -220,8 +230,8 @@
     const lv = Wd.levels[n - 1], el = $('#chapter-card');
     el.innerHTML = `<small>Level ${n}</small><h2>${esc(lv.title)}</h2><p>${esc(lv.blurb)}</p><p class="lvskill">${lv.puzzles.length} puzzles + 1 bonus · ${esc(lv.where)}</p>${levelStrip(n)}`;
     el.classList.remove('hidden', 'out'); A.play('whoosh');
-    setTimeout(() => el.classList.add('out'), 3300);
-    setTimeout(() => { el.classList.add('hidden'); done(); }, 3900);
+    G.cardA = setTimeout(() => el.classList.add('out'), 3300);
+    G.cardB = setTimeout(() => { el.classList.add('hidden'); done(); }, 3900);
   }
 
   /* ================= THE LEVEL MAP ================= */
@@ -249,7 +259,7 @@
   function nextPuzzle(level) { return lvList(level).find(id => !isDone(id) && unlockedIn(level, id)) || null; }
   function toMap(level) {
     endPuzzle(); hideAll();
-    level = level || save.level; G.mapLevel = level; G.scene = 'map'; G.paused = false; G.showEarth = false;
+    level = level || save.level; A.setScene({ level, layer: 'menu' }); S.skyMood(level); G.mapLevel = level; G.scene = 'map'; G.paused = false; G.showEarth = false;
     S.clear(); S.ship({ visible: false });
     A.stopRace(); A.engine(false); A.startMusic('calm');
     buildMap();
@@ -266,7 +276,7 @@
     $('#map-list').innerHTML = lvList(n).concat([lv.bonus]).map(id => {
       const p = PZ[id], ok = unlockedIn(n, id), d = save.done[id], why = K.lockedWhy(save, id), late = K.isDeferred(save, id);
       const need = p.needs ? Object.keys(p.needs).map(k => `${C.stats[k].name} ${p.needs[k]}`).join(', ') : '';
-      const sub = !ok ? (why || (p.bonus ? `Bonus · needs ${need}` : p.boss ? 'Finish the other six to unlock' : late ? 'Storm: reopens after Madagascar' : 'Locked')) : `${TYPE_NAME[p.type]}${p.boss ? ' · boss' : p.bonus ? ' · bonus' : ''}${late && !d ? ' · route reopened' : ''}${d && d.skipped ? ' · skipped' : ''}`;
+      const sub = !ok ? (why || (p.bonus ? `Bonus · needs ${need}` : p.boss ? 'Finish the other six to unlock' : late ? 'Storm: opens after your first island' : 'Locked')) : `${TYPE_NAME[p.type]}${p.boss ? ' · boss' : p.bonus ? ' · bonus' : ''}${late && !d ? ' · route reopened' : ''}${d && d.skipped ? ' · skipped' : ''}`;
       const fresh = G.freshHome === id;
       return `<li><button class="node ${p.boss ? 'boss' : ''} ${p.bonus ? 'bonus' : ''} ${id === nxt ? 'next' : ''} ${fresh ? 'fresh' : ''}" data-id="${id}" ${ok ? '' : 'disabled'}><span class="ic">${ok ? TYPE_ICON[p.type] : '🔒'}</span><span><b>${esc(p.name)}<span class="tag ${p.kind}">${esc(p.kind)}</span></b><small>${fresh ? 'Just came home' : esc(sub)}</small></span>${d ? stars(d.stars || 0) : ''}</button></li>`;
     }).join('');
@@ -288,7 +298,7 @@
    * and never rewritten (only New game resets it). */
   function toArk() {
     endPuzzle(); hideAll();
-    G.scene = 'ark'; G.paused = false; G.showEarth = false;
+    G.scene = 'ark'; G.paused = false; G.showEarth = false; A.setScene({ level: save.level, layer: 'menu' }); S.skyMood(save.level);
     S.clear(); S.ship({ visible: false });
     A.stopRace(); A.engine(false); A.startMusic('calm');
     buildArk(); arkLook(false);
@@ -346,25 +356,16 @@
         <button class="btn" data-talk="${id}">Talk</button></div>`;
     }).join('');
     const cid = K.pending(save, lvl), board = $('#ark-board');
+    $('#ark').classList.toggle('deciding', !!cid);
     if (cid) {
       const ch = K.choices[cid], keys = Object.keys(ch.options), O = keys.map(k => Object.assign({ id: k }, ch.options[k]));
-      const row = (label, f) => `<div class="cmp-row"><span class="cmp-label">${label}</span>${O.map(o => `<div class="cmp-cell">${f(o)}</div>`).join('')}</div>`;
-      const lead = o => { const p = C.people[K.depts[o.dept].lead]; return `<b style="color:${p.color}">${esc(K.depts[o.dept].name)}</b> · ${esc(p.name)}`; };
-      const quote = q => `<q><b style="color:${C.people[q[0]].color}">${esc(C.people[q[0]].name)}:</b> ${esc(q[1])}</q>`;
-      board.innerHTML = `<div class="decide"><p class="kicker">Council decision</p><h3>${esc(ch.title)}</h3>
-        <div class="decide-by">${avatar(ch.who)}<p>${esc(ch.text)}</p></div>
-        <div class="compare" role="table" aria-label="Compare the two recoveries">
-          <div class="cmp-row cmp-head"><span class="cmp-label"></span>${O.map(o => `<div class="cmp-cell"><h4 style="--c:${K.depts[o.dept].color}">${esc(o.label)}</h4></div>`).join('')}</div>
-          ${row('Recovers', o => esc(o.cargo))}
-          ${row('Crew', lead)}
-          ${row('In Madagascar', o => `<span class="tool">${esc(o.toolShort)}</span> ${esc(o.tool)}`)}
-          ${row('On the Ark', o => esc(o.ship))}
-          ${row('Who waits', o => esc(o.waits))}
-          ${row('They say', o => quote(o.pitch))}
-          ${row('The cost', o => quote(o.cost))}
-          <div class="cmp-row cmp-foot"><span class="cmp-label"></span>${O.map(o => `<div class="cmp-cell"><button class="btn go" data-commit="${o.id}">Commit: ${esc(o.label)}</button></div>`).join('')}</div>
-        </div>
-        <p class="dim small">Both regions come home either way: the other route reopens after Madagascar. Your choice is saved the moment you commit, and only New game resets it.</p></div>`;
+      // Two cards, one line for each thing that matters. Everything else is a question you can ask.
+      board.innerHTML = `<div class="decide"><p class="kicker">Council decision</p><h3>${esc(ch.title)}</h3><p class="decide-why">${esc(ch.text)}</p>
+        <div class="picks">${O.map(o => { const dp = K.depts[o.dept], p = C.people[dp.lead]; return `<div class="pick" style="--c:${dp.color}">
+          <div class="pick-who">${avatar(dp.lead)}<div><b>${esc(p.name)}</b><small>${esc(dp.name)}</small></div></div>
+          <h4>${esc(o.region)}</h4><p class="pick-say">“${esc(o.pitch)}”</p>
+          <ul><li>${esc(o.gain)}</li><li>${esc(o.tool)}</li></ul>
+          <button class="btn go" data-commit="${o.id}">${esc(o.label)}</button><button class="btn" data-talk="${dp.lead}">Ask ${esc(p.name.split(' ').pop() === 'Tomas' ? 'Tomas' : p.name.split(' ')[0])}</button></div>`; }).join('')}</div></div>`;
       board.querySelectorAll('[data-commit]').forEach(b => b.onclick = () => { A.play('ui'); confirmCommit(cid, b.dataset.commit); });
     } else {
       const nxt = nextPuzzle(lvl), p = nxt && PZ[nxt], v = nxt ? Object.assign({}, p, K.variant(save, nxt, p) || {}) : null;
@@ -377,7 +378,7 @@
         <div class="ark-log"><h4>Ship’s log</h4><ul>${camp.log.slice(-4).reverse().map(l => `<li>${esc(l.text)}</li>`).join('') || '<li class="dim">Nothing yet.</li>'}</ul></div>`;
       const go = $('#ark-launch'); if (go) go.onclick = () => { A.play('ui'); startPuzzle(nxt); };
     }
-    $('#ark-crew').querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { A.play('ui'); arkTalk(b.dataset.talk); });
+    $('#ark').querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { A.play('ui'); arkTalk(b.dataset.talk); });
     camp.shown = { power: st.power, greenhouse: st.greenhouse, tracking: st.tracking, trust: Object.assign({}, camp.trust) };
     persist();
   }
@@ -388,11 +389,9 @@
   }
   function confirmCommit(cid, oid) {
     const ch = K.choices[cid], o = ch.options[oid], other = Object.keys(ch.options).find(k => k !== oid), ot = ch.options[other];
-    const m = openModal(`<p class="kicker">Commit</p><h2>${esc(o.label)}?</h2>
-      <p>${esc(o.region)} first, with ${esc(K.depts[o.dept].name)}. You’ll take <b>${esc(o.toolShort)}</b> into Madagascar.</p>
-      <p>${esc(ot.region)} waits: its route reopens after Madagascar, and ${esc(K.depts[ot.dept].name)} improvises until then.</p>
-      <p class="dim small">This is saved now. Undo, reset or restarting a puzzle never changes it; only New game does.</p>
-      <div class="row"><button class="btn go" id="c-yes">Commit</button><button class="btn" data-close>Back to compare</button></div>`);
+    const m = openModal(`<p class="kicker">Your choice</p><h2>${esc(o.label)}?</h2>
+      <p>You’ll rescue ${esc(o.region)} now and ${esc(ot.region)} right after. You can’t change this later.</p>
+      <div class="row"><button class="btn go" id="c-yes">Go to ${esc(o.region)}</button><button class="btn" data-close>Go back</button></div>`);
     m.querySelector('#c-yes').onclick = () => {
       if (!K.commit(save, cid, oid)) { closeModal(true); buildArk(); return; }
       persist(); closeModal(true); A.play('choice');
@@ -435,7 +434,7 @@
   }
   function briefModal(id) {
     const p = PZ[id], d = save.done[id];
-    const skill = { aroundback: 'Thrusters give more fuel for the burn.', bendit: 'Scanner shows more of the preview line.', realrock: 'Scanner 2 reveals an extra clue on every rock.', heavy: 'Tractor 3 lets you clamp the shard and tow it.', miners: 'Comms 2 or Scanner 2 open shortcuts.', salvage: 'Comms 2 or Tractor 2 open shortcuts.', council: 'Comms 2 lets you ask everyone at once.', beacon: 'Comms 2 can get a confession sooner.', slidelock: 'Tractor 2 adds PULL to every sliding puzzle.', ocean: 'Tractor 2 adds PULL to every sliding puzzle.', bedrock: 'Thrusters give more fuel; Tractor clamps at higher speed.' }[id];
+    const skill = { aroundback: 'Better thrusters speed up and turn faster.', bendit: 'Scanner shows more of the preview line.', realrock: 'Scanner 2 reveals an extra clue on every rock.', heavy: 'Tractor 3 lets you clamp the shard and tow it.', miners: 'Comms 2 or Scanner 2 open shortcuts.', salvage: 'Comms 2 or Tractor 2 open shortcuts.', council: 'Comms 2 lets you ask everyone at once.', beacon: 'Comms 2 can get a confession sooner.', bedrock: 'Thrusters give more fuel; Tractor clamps at higher speed.' }[id];
     const m = openModal(`<p class="kicker">Level ${p.level} · ${esc(TYPE_NAME[p.type])}${p.boss ? ' · Boss' : ''}${p.bonus ? ' · Bonus' : ''}</p><h2>${esc(p.name)}</h2>
       <p>${esc(p.brief)}</p>
       <div class="brief-meta"><span>${esc(p.kind)} puzzle</span>${d ? `<span>Best: ${'★'.repeat(d.stars || 0) || 'skipped'}</span>` : ''}${p.fuel ? `<span>Fuel ${p.fuel}s</span>` : ''}${p.time ? `<span>Time limit ${p.time}s</span>` : ''}${p.hull ? `<span>Hull ${p.hull}</span>` : ''}</div>
@@ -445,17 +444,29 @@
   }
 
   /* ================= PUZZLES: common ================= */
-  function startPuzzle(id) {
+  /* Before a puzzle's first play (never on a retry) its short film runs: see films.js. */
+  function startPuzzle(id, noFilm) {
+    const film = SG.Films && SG.Films[id];
+    // The first flying puzzle is preceded by a short, untimed lesson (then its film, then the flight).
+    if (PZ[id].type === 'flight' && !PZ[id].school && !save.flown) {
+      if (Wd.order.some(k => PZ[k].type === 'flight' && isDone(k))) save.flown = true;
+      else { G.trainAfter = () => startPuzzle(id, noFilm); startPuzzle('flyschool'); return; }
+    }
+    if (film && !noFilm && !(G.pz && G.pz.id === id) && !save.seen['film_' + id]) { playFilm(id, () => startPuzzle(id, true)); return; }
     endPuzzle(); hideAll();
     if (G.freshHome !== id) G.freshHome = null;
     const def = Object.assign({}, PZ[id], K.variant(save, id, PZ[id]) || {});
     G.scene = 'puzzle'; G.paused = false; G.far = false; G.showEarth = false;
+    A.setScene({ level: def.level, layer: def.boss ? 'boss' : 'puzzle' }); S.skyMood(def.level); S.shipPaint(paintNow().hex, paintNow().aurora);
     G.pz = { id, def, type: def.type, t: 0, moves: 0, mistakes: 0, hintIdx: 0, fails: G.pz && G.pz.id === id ? G.pz.fails : 0, launches: 0, done: false };
     $('#hud').classList.remove('hidden'); $('#hud').dataset.mode = def.type === 'flight' || def.type === 'scan' ? 'flight' : def.type === 'mend' ? 'slide' : def.type;
     $('#touch').classList.toggle('hidden', !isTouch());
     $('#obj-title').textContent = def.name; $('#obj-kind').textContent = `${def.kind} · ${TYPE_NAME[def.type]}`;
     $('#obj-aim').textContent = def.aim || ''; $('#obj-text').textContent = def.brief; $('#obj-text').classList.toggle('hidden', !!def.aim);
-    $('#obj-steps').classList.add('hidden'); $('#clues').classList.add('hidden'); $('#clues').innerHTML = '';
+    setStats(''); $('#fuelbar').style.width = '100%'; $('#fuelrow').classList.remove('low');   // nothing left over from the last puzzle
+    $('#obj-keys').innerHTML = keysLine(def); $('#hud-obj').classList.remove('see-through');
+    $('#btn-map').classList.toggle('hidden', def.type !== 'flight' && def.type !== 'scan'); $('#btn-skip').classList.add('hidden');
+    $('#clues').classList.add('hidden'); $('#clues').innerHTML = '';
     $('#hud-obj').classList.toggle('hidden', !!def.training);   // flight school: the coach panel replaces it
     $('#speedo').classList.add('hidden'); $('#board-bar').classList.add('hidden');
     ['#b-pull', '#b-rot', '#b-brace', '#b-launch'].forEach(q => $(q).classList.add('hidden'));
@@ -468,6 +479,17 @@
     starLine();
     // A character tells you what to do. Flying puzzles wait until you touch a control.
     if (def.intro && def.type !== 'talk') { G.pz.waiting = def.type === 'flight' || def.type === 'scan'; briefing(def.intro[0], def.intro[1]); }
+    // The rules of a new kind of board, once, when the briefing is out of the way.
+    if (['slide', 'relay', 'mirror', 'beacon', 'fit'].includes(def.type)) { if (G.brief) G.tipAfterBrief = def.type; else tip(def.type); }
+  }
+  /* The controls for this puzzle, always visible under the goal. */
+  function keysLine(def) {
+    const k = (key, t) => `<span><kbd>${key}</kbd> ${t}</span>`;
+    if (isTouch() || def.type === 'talk') return '';
+    if (def.sling) return k('E', 'let go');
+    if (def.type === 'flight' || def.type === 'scan') return k('↑', 'thrust') + k('← →', 'turn') + k('↓', 'brake') + (def.goal && (def.goal.kind === 'touch' || def.goal.kind === 'reach') ? '' : k('E', 'clamp / let go')) + k('Tab', 'zoom');
+    if (def.type === 'beacon') return k('Click', 'a pad') + k('Enter', 'launch') + k('H', 'hint');
+    return (def.type === 'mend' || def.type === 'slide' ? k('Arrows', 'move') : k('Click', def.type === 'mirror' ? 'a mirror' : def.type === 'relay' ? 'a link' : 'a piece')) + ((def.type === 'mend' || def.type === 'slide') && !def.noPull ? k('E', 'push / pull') : '') + (def.id === 'hidden' ? k('C', 'scan') : '') + k('Z', 'undo') + k('R', 'restart') + k('H', 'hint');
   }
   function endPuzzle() {
     G.tipAfterBrief = null; endBriefing();
@@ -506,13 +528,27 @@
   function showHint() {
     const z = G.pz; if (!z) return;
     if (G.brief) { G.tipAfterBrief = null; endBriefing(); }   // the hint takes the briefing's place, not the space under it
+    if (z.school) { showTipBox('Flying lesson', schoolStep()[2], 9000); return; }
     if (z.type === 'mend') { mendHint(); return; }
+    if (z.type === 'slide') { slideHint(); return; }
     const H = z.def.hints || []; if (!H.length) return;
     const k = Math.min(z.hintIdx, H.length - 1);
     showTipBox(`Hint ${k + 1} of ${H.length}`, H[k], 16000); A.play('ui');
     z.hintIdx++;
   }
-  const canSkip = () => { const z = G.pz; return z && (z.fails >= 2 || z.t > 90 || z.hintIdx >= (z.def.hints || []).length); };
+  const canSkip = () => { const z = G.pz; return z && (!!z.def.training || z.fails >= 2 || z.t > 90 || (z.stucks || 0) >= 3 || z.hintIdx >= (z.def.hints || []).length); };
+  /* Once skipping is allowed, offer it on screen (it used to hide in the pause menu). */
+  function stepSkip() {
+    const z = G.pz, b = $('#btn-skip'), on = !z.done && !z.winning && !z.def.training && canSkip();
+    if (b.classList.contains('hidden') === !on) return;
+    b.classList.toggle('hidden', !on);
+    if (on && !z.skipTold) { z.skipTold = true; toast('Stuck? <b>SKIP</b> (top right) moves on. You can come back any time.'); }
+  }
+  function askSkip() {
+    if (!G.pz || G.pz.done || modalOpen()) return;
+    const m = openModal(`<h2>Skip ${esc(G.pz.def.name)}?</h2><p>The piece is patched in grey, with no stars or XP, and the story carries on. You can come back and solve it any time.</p><div class="row"><button class="btn go" data-close>Keep trying</button><button class="btn" id="sk-yes">Skip it</button></div>`);
+    m.querySelector('#sk-yes').onclick = () => skipPuzzle();
+  }
   function failPuzzle(msg) {
     const z = G.pz; if (!z || z.done) return;
     z.done = true; z.fails++; A.play('lose'); A.engine(false);
@@ -529,17 +565,21 @@
   function skipPuzzle() {
     const z = G.pz; if (!z) return;
     closeModal(true); G.paused = false;
+    if (z.def.training) { A.resume(); trainEnd(true); return; }   // lessons aren't pieces of Earth
+    if (G.dlg) endDialogueSilently();
     if (!save.done[z.id]) { save.done[z.id] = { stars: 0, skipped: true }; K.recovered(save, z.id); persist(); }
     toast(`${esc(z.def.name)} skipped. The piece is patched in grey until you solve it.`);
     afterPuzzle(z.id, 'next');
   }
   function winPuzzle() {
     const z = G.pz; if (!z || z.done) return;
+    if (z.def.school) { schoolWin(); return; }
     z.done = true; A.engine(false); A.skim(0); setPrompt(''); setWarn('');
     const st = earnedStars(), id = z.id, def = z.def, prev = save.done[id];
     const first = !prev || prev.skipped;
     const best = Math.max(st, prev && !prev.skipped ? prev.stars : 0);
     const xpBase = C.xp.stars[st], gain = first ? xpBase + (save.stats.comms >= 3 ? C.xp.comms3 : 0) : Math.max(0, xpBase - (prev ? C.xp.stars[prev.stars || 0] : 0));
+    z.starsBefore = totalStars();
     save.done[id] = { stars: best }; save.xp += gain;
     const note = def.note && C.notes[def.note]; if (note) save.notes[def.note] = true;
     K.recovered(save, id);   // ship and crew changes: applied once, however often you replay
@@ -551,16 +591,19 @@
     if (first && pieceIndex(id) >= 0) returnShot(id, card);
     else { banner('SOLVED!', def.name, 1.4); setTimeout(card, 700); }
   }
+  /* What came home: the place itself, not the puzzle's title. */
+  const homeName = p => p.home || (p.type === 'mend' ? p.name : 'Another piece of Earth');
   function showResults(z, st, first, gain, note) {
     const id = z.id, def = z.def;
     const m = openModal(`<p class="kicker">${esc(def.kind)} puzzle solved</p><h2>${esc(def.name)}</h2>
         <div class="stars">${[1, 2, 3].map(i => `<i class="${i <= st ? 'on' : ''}">★</i>`).join('')}</div>
         <p class="res-line">${resultLine()}</p>
-        <p class="piece-home">${first ? `${esc(def.name)} is home · ${countHome()} of 28 pieces` : 'Earth already has this piece'}${gain ? ` · +${gain} XP` : ''}</p>
+        <p class="piece-home"><span class="tot">★ ${totalStars()} of ${Wd.order.length * 3}</span>${first ? `${esc(homeName(def))} is home · ${countHome()} of 28 pieces` : 'Earth already has this piece'}${gain ? ` · <b class="xpn" data-n="${gain}">+${gain} XP</b>` : ''}</p>
+        ${paintNews(z.starsBefore)}
         ${z.react ? `<div class="crew-say" style="--c:${(C.people[z.react[0]] || {}).color}"><b>${esc((C.people[z.react[0]] || {}).name || '')}</b><p>“${esc(z.react[1])}”</p></div>` : ''}
         ${note ? `<div class="note"><b>Field note: ${esc(note.title)}</b><p>${esc(note.text)}</p>${quizHtml(def.note)}</div>` : ''}
         <div class="row"><button class="btn go" id="w-next">${PZ[id].boss ? 'Finish the level ▸' : 'Next puzzle ▸'}</button><button class="btn" id="w-ark">The Ark</button><button class="btn" id="w-map">Map</button>${st < 3 ? '<button class="btn" id="w-retry">Try for 3 stars</button>' : ''}</div>`, { noClose: true, cls: 'results-modal' });
-    bindQuiz(m);
+    bindQuiz(m); cardSparks(m, st);
     // Behind the card: the globe, with the piece already home.
     MV.close(); S.clear(); S.ship({ visible: false }); G.showEarth = true; refreshEarth(false);
     m.querySelector('#w-next').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; afterPuzzle(id, 'next'); };
@@ -568,6 +611,54 @@
     m.querySelector('#w-ark').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; afterPuzzle(id, 'ark'); };
     const r = m.querySelector('#w-retry'); if (r) r.onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; startPuzzle(id); };
     const f = m.querySelector('#w-next'); if (f) f.focus({ preventScroll: true });
+  }
+
+  /* Each star lands with a chime and a burst; the XP counts up. */
+  function cardSparks(m, st) {
+    m.querySelectorAll('.stars i.on').forEach((el, i) => setTimeout(() => {
+      if (!el.isConnected) return; A.play('spark', i); if (settings.reduce) return;
+      for (let k = 0; k < 12; k++) { const s = document.createElement('u'), a = k / 12 * 6.283 + i, d = 46 + (k * 37 % 30); s.className = 'spk'; s.style.setProperty('--x', Math.cos(a) * d + 'px'); s.style.setProperty('--y', Math.sin(a) * d + 'px'); el.appendChild(s); setTimeout(() => s.remove(), 900); }
+    }, 260 + i * 240));
+    const x = m.querySelector('.xpn'); if (!x || settings.reduce) return;
+    const n = +x.dataset.n, t0 = performance.now();
+    (function up() { if (!x.isConnected) return; const k = clamp((performance.now() - t0) / 900, 0, 1); x.textContent = `+${Math.round(n * k)} XP`; if (k < 1) requestAnimationFrame(up); })();
+  }
+
+  /* ================= THE HANGAR =================
+   * Stars unlock paint for the tug: the reason to go back for three. Looks only, never a gameplay edge. */
+  const PAINTS = [
+    { id: 'ion', name: 'Ion blue', hex: 0x5ef0ff, need: 0 }, { id: 'sunrise', name: 'Sunrise', hex: 0xff9a3c, need: 6 },
+    { id: 'meadow', name: 'Meadow', hex: 0x6dff8a, need: 12 }, { id: 'coral', name: 'Coral', hex: 0xff6f91, need: 20 },
+    { id: 'violet', name: 'Deep violet', hex: 0xb48cff, need: 30 }, { id: 'gold', name: 'Mender gold', hex: 0xffd166, need: 44 },
+    { id: 'aurora', name: 'Aurora', hex: 0x8affe0, need: 60, aurora: true },
+  ];
+  const totalStars = () => Wd.order.reduce((a, id) => a + ((save.done[id] && save.done[id].stars) || 0), 0);
+  function paintNow() { const p = PAINTS.find(p => p.id === save.paint); return p && totalStars() >= p.need ? p : PAINTS[0]; }
+  function paintNews(before) {
+    const p = before === undefined ? null : PAINTS.filter(p => p.need > before && p.need <= totalStars()).pop();
+    if (p) return `<div class="paint-new" style="--c:#${p.hex.toString(16).padStart(6, '0')}"><i></i><b>New tug paint: ${esc(p.name)}</b><span>Put it on in the hangar (from the Ark or the map).</span></div>`;
+    const nx = PAINTS.find(p => p.need > totalStars()); return nx ? `<p class="paint-next">${nx.need - totalStars()} more ★ for new tug paint: ${esc(nx.name)}</p>` : '';
+  }
+  function toHangar() {
+    const from = G.scene === 'map' ? 'map' : 'ark';
+    hideAll(); G.scene = 'hangar'; S.clear(); S.snapCamera(); G.hangT = 0; G.hangFrom = from;
+    buildHangar(); $('#hangar').classList.remove('hidden');
+    const f = $('#hangar .paint.on'); if (f) f.focus({ preventScroll: true });
+  }
+  function buildHangar() {
+    const n = totalStars(), cur = paintNow();
+    S.shipPaint(cur.hex, cur.aurora);
+    $('#hangar').innerHTML = `<div class="hangar-panel"><p class="kicker">The hangar</p><h2>Paint your tug</h2><p class="dim"><b class="gold">★ ${n}</b> of ${Wd.order.length * 3} stars. Earn more by replaying puzzles for three.</p>
+      <div class="paints">${PAINTS.map(p => `<button class="paint ${p === cur ? 'on' : ''}" data-p="${p.id}" style="--c:#${p.hex.toString(16).padStart(6, '0')}" ${n >= p.need ? '' : 'disabled'}><i class="${p.aurora ? 'aur' : ''}"></i><b>${esc(p.name)}</b><small>${p === cur ? 'On your tug' : n >= p.need ? 'Choose' : `★ ${p.need}`}</small></button>`).join('')}</div>
+      <div class="row"><button class="btn go" id="hg-back">${G.hangFrom === 'map' ? 'Back to the map' : 'Back to the Ark'}</button></div></div>`;
+    $('#hangar').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { save.paint = b.dataset.p; persist(); A.play('gate', 0.4); buildHangar(); const f = $('#hangar .paint.on'); if (f) f.focus({ preventScroll: true }); });
+    $('#hg-back').onclick = () => { A.play('ui'); if (G.hangFrom === 'map') toMap(G.mapLevel); else toArk(); };
+  }
+  function stepHangar(dt) {
+    G.hangT += dt; const t = G.hangT, a = 0.9, r = 235, x = Math.cos(a) * r, z = Math.sin(a) * r, wide = innerWidth > 900, yaw = 0.35 + t * 0.22;
+    S.ship({ x, z, h: 0.4, thrust: 0.35 + 0.3 * Math.sin(t * 0.8), steer: Math.sin(t * 0.5) * 0.6, vx: 0, vz: 0, trail: false, marker: 0 }, dt);
+    const off = wide ? 4.2 : 0;   // the tug sits in the free space beside the panel
+    S.camOrbit({ x, z, y: wide ? 0.4 : -1, dist: wide ? 14 : 19, yaw, pitch: 0.24, fov: 42, ease: 5, lx: x - Math.sin(yaw) * off, lz: z + Math.cos(yaw) * off, lookY: wide ? 0.4 : -3.5 }, dt);
   }
 
   /* ================= THE RETURN SHOT =================
@@ -590,7 +681,7 @@
     G.ret = { id, i, t: 0, done, landed: false, flying: false, reduce, pitch: pitchFor(id) };
     G.freshHome = id;
     S.snapCamera();
-    pinLabel(PZ[id].name, 'Coming home…', id);
+    pinLabel(homeName(PZ[id]), 'Coming home…', id);
     $('#skip-ret').classList.remove('hidden');
   }
   /* On a tall, narrow screen the vertical FOV leaves the globe wider than the view;
@@ -653,7 +744,8 @@
     if (s.launches) return `${z.launches} launch${z.launches > 1 ? 'es' : ''}`;
     if (s.tries) return `${z.fails + 1} throw${z.fails ? 's' : ''}`;
     if (d.type === 'fit') return z.mistakes ? `${z.mistakes} wrong placement${z.mistakes > 1 ? 's' : ''}` : 'No wrong placements';
-    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · best possible ${z.par}`;
+    if (z.par === 0) return z.moves ? `${z.moves} ${z.moves === 1 ? 'hit' : z.unit} (★★★ for none)` : `No ${z.unit}`;
+    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || z.type === 'beacon' ? '★★★ in' : 'best possible'} ${z.par}`;
     return '';
   }
   /* After a puzzle: level ups, then the map, or the end of the level. */
@@ -787,7 +879,9 @@
       const k = Math.min(1, t / 7), e = k * k, from = [1700, 420, -1500], to = [80, 20, -70];
       const p = from.map((a, i) => a + (to[i] - a) * e);
       S.asteroid({ x: p[0], y: p[1], z: p[2], dx: to[0] - from[0], dy: to[1] - from[1], dz: to[2] - from[2] });
-      S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 1.9, pitch: 0.16, fov: 52, ease: 1.2, lx: 220, lz: -260 }, dt);
+      // First alongside the Hammer as it falls, with Earth growing ahead; then the wide view.
+      if (t < 3.4) S.camOrbit({ x: p[0], z: p[2], y: p[1], lookY: p[1] - 8, lx: p[0] + (to[0] - from[0]) * 0.03, lz: p[2] + (to[2] - from[2]) * 0.03, dist: 150 - t * 8, yaw: Math.atan2(from[2] - to[2], from[0] - to[0]) + 0.75 - t * 0.05, pitch: 0.12, fov: 48, snap: true }, dt);
+      else S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 1.9, pitch: 0.16, fov: 52, ease: 1.2, lx: 220, lz: -260, snap: t - dt < 3.4 }, dt);
     },
     ark: (t, dt) => S.camOrbit({ x: Wd.ark.x, z: Wd.ark.z, y: 22, dist: 250 - t * 4, yaw: 0.5 + t * 0.06, pitch: 0.16, fov: 48, ease: 1.4, lookY: 22 }, dt),
     impact: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 360 + t * 6, yaw: 0.6 + t * 0.03, pitch: 0.2, fov: 50, ease: 2 }, dt),
@@ -798,17 +892,25 @@
       S.camOrbit({ x, z, dist: 46, yaw: a + 0.45, pitch: 0.2, fov: 50, ease: 3 }, dt);
     },
     lv1: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 380, yaw: 0.3 + t * 0.05, pitch: 0.3, fov: 46, ease: 1.2 }, dt),
-    lv2: (t, dt) => S.camOrbit({ x: MOON.x, z: MOON.z, dist: 160, yaw: 2.2 + t * 0.05, pitch: 0.22, fov: 48, ease: 1.2 }, dt),
-    lv3: (t, dt) => S.camOrbit({ x: PALLAS.x + 60, z: PALLAS.z - 60, dist: 240, yaw: 0.9 + t * 0.04, pitch: 0.2, fov: 50, ease: 1.2 }, dt),
+    lv2: (t, dt) => S.camOrbit({ x: MOON.x, z: MOON.z, dist: 160, yaw: 0.02 + t * 0.05, pitch: 0.22, fov: 48, ease: 1.2 }, dt),
+    lv3: (t, dt) => S.camOrbit({ x: PALLAS.x + 60, z: PALLAS.z - 60, dist: 240, yaw: 0.2 + t * 0.04, pitch: 0.2, fov: 50, ease: 1.2 }, dt),
   };
-  function playCutscene(id, done) {
-    const lines = C.cutscenes[id]; if (!lines) { done && done(); return; }
+  /* A puzzle's film: { lines, shots, start(X), stop(X) } in films.js. lines may be a function of the save. */
+  function playFilm(id, done) {
+    const film = SG.Films && SG.Films[id]; if (!film) { done && done(); return; }
+    endPuzzle(); hideAll(); S.clear(); S.snapCamera(); save.seen['film_' + id] = true; persist();
+    if (film.start) film.start(X);
+    playCutscene(id, done, film);
+  }
+  function playCutscene(id, done, film) {
+    const src = film ? film.lines : C.cutscenes[id], lines = typeof src === 'function' ? src(save) : src; if (!lines || !lines.length) { done && done(); return; }
     endBriefing(); hideTip(); G.scene = 'story';
-    G.cut = { id, lines, i: -1, t: 0, done, wait: 0 };
+    G.cut = { id, lines, i: -1, t: 0, T: 0, done, wait: 0, film };
     if (id === 'intro') S.earthPieces(earthAll(1), false);
     $('#letterbox').classList.remove('hidden');
     const el = $('#dialogue'); el.classList.add('cine'); el.classList.remove('brief', 'hidden');
-    A.startMusic('calm');
+    const lvl = film && PZ[id] ? PZ[id].level : +(/^l(\d)/.exec(id) || [0, 1])[1]; A.setScene({ level: lvl, layer: 'film' }); S.skyMood(lvl); S.shipPaint(paintNow().hex, paintNow().aurora);
+    A.stopRace(); A.engine(false); A.startMusic('calm');
     nextCutLine();
   }
   function nextCutLine() {
@@ -820,21 +922,28 @@
     if (ln.shot !== 'hammer') S.asteroid(null);
     if (ln.shot !== 'tug') S.ship({ visible: false });
     if (c.i === 0 || c.lines[c.i - 1].shot !== ln.shot) S.snapCamera();
+    // A line with no text is a silent shot: it lasts `hold` seconds.
+    el.classList.toggle('hidden', !ln.text);
+    if (!ln.text) { V.stop(); c.wait = ln.hold || 2; return; }
     showPerson(el.querySelector('.portrait'), ln.who);
     el.querySelector('.who').innerHTML = `<b style="color:${who.color}">${esc(who.name)}</b><span>${esc(who.role)}</span>`;
     el.querySelector('.text').textContent = ln.text;
     el.querySelector('.choices').innerHTML = '';
     el.querySelector('.next').classList.remove('hidden'); el.querySelector('.next').textContent = c.i < c.lines.length - 1 ? 'Click or Space ▸' : 'Click or Space to continue ▸';
-    speak(el.querySelector('.portrait'), ln.who, ln.text, () => { if (G.cut === c && c.lines[c.i] === ln) c.wait = 0.9; });
+    speak(el.querySelector('.portrait'), ln.who, ln.text, () => { if (G.cut === c && c.lines[c.i] === ln) c.wait = Math.max(0.9, readTime(ln.text) - c.t); });
   }
+  /* Seconds a line stays up at least. If a computer's speech fails, lines end at once: people still need to read them. */
+  const readTime = text => 1.4 + text.split(/\s+/).length * 0.3;
   function stepCutscene(dt) {
     const c = G.cut, ln = c.lines[c.i]; if (!ln) return;
-    c.t += dt;
-    (SHOTS[ln.shot] || SHOTS.earth)(c.t, dt);
+    c.t += dt; c.T += dt;
+    // Shots get (seconds in this line, dt, X, c). c.T is the seconds since the film began.
+    ((c.film && c.film.shots && c.film.shots[ln.shot]) || SHOTS[ln.shot] || SHOTS.earth)(c.t, dt, X, c);
     if (c.wait > 0) { c.wait -= dt; if (c.wait <= 0) nextCutLine(); }
   }
   function endCutscene() {
     const c = G.cut; G.cut = null; V.stop();
+    if (c && c.film) { if (c.film.stop) c.film.stop(X); S.clear(); S.snapCamera(); }
     $('#letterbox').classList.add('hidden'); const el = $('#dialogue'); el.classList.add('hidden'); el.classList.remove('cine');
     S.asteroid(null); S.ship({ visible: false }); refreshEarth(false);
     if (c && c.done) c.done();
@@ -848,8 +957,8 @@
     el.querySelector('.who').innerHTML = `<b style="color:${p.color}">${esc(p.name)}</b><span>${esc(p.role)}</span>`;
     el.querySelector('.text').textContent = text; el.querySelector('.choices').innerHTML = '';
     const nx = el.querySelector('.next'); nx.classList.remove('hidden');
-    nx.textContent = G.pz && G.pz.waiting ? 'Use any flight control to start ▸' : 'Click to close';
-    G.brief = { t: 0 };
+    nx.textContent = G.pz && G.pz.waiting ? startText(G.pz.def) : 'Click to close';
+    G.brief = { t: 0, read: readTime(text) };
     speak(el.querySelector('.portrait'), who, text, () => { if (G.brief) G.brief.ended = true; });
   }
   function endBriefing(keepVoice) {
@@ -860,11 +969,16 @@
   }
   /* A tip that waited for the briefing to get out of the way. */
   function briefingClosed() { const k = G.tipAfterBrief; G.tipAfterBrief = null; if (k && G.pz && !G.pz.done) tip(k); }
+  /* What starts a flying puzzle, by name. */
+  function startText(def) {
+    if (def.sling) return isTouch() ? 'Tap E to start the arm ▸' : 'Press E to start the arm ▸';
+    return isTouch() ? 'Tap THRUST to start ▸' : 'Press ↑ to start · ← → turn · ↓ brake';
+  }
   function stepBriefing(dt) {
     const b = G.brief; if (!b) return;
     b.t += dt;
-    // Board puzzles: tuck the briefing away a moment after it finishes. Flying puzzles start themselves.
-    if (b.ended) { b.after = (b.after || 0) + dt; if (b.after > 1.6) { if (G.pz && G.pz.waiting) { G.pz.waiting = false; } const el = $('#dialogue'); el.classList.add('hidden'); el.classList.remove('brief'); G.brief = null; briefingClosed(); } }
+    // Tuck the briefing away a moment after it finishes. A flying puzzle's clock still waits for your first key.
+    if (b.ended) { b.after = (b.after || 0) + dt; if (b.after > 1.6 && b.t > b.read) { const el = $('#dialogue'); el.classList.add('hidden'); el.classList.remove('brief'); G.brief = null; briefingClosed(); } }
   }
 
   /* ================= FIELD NOTES + QUIZZES ================= */
@@ -881,6 +995,7 @@
         if (!right) b.classList.add('wrong');
         const why = box.querySelector('.qwhy'); why.textContent = (right ? 'Correct! ' : 'Not quite. ') + q.why; why.classList.remove('hidden');
         if (right && !save.quiz[id]) { save.quiz[id] = true; addXP(C.xp.quiz, 'science check'); } else A.play(right ? 'medal' : 'ui');
+        const go = root.querySelector('.btn.go'); if (go) go.focus({ preventScroll: true });   // Enter carries on from here
       });
     });
   }
@@ -889,215 +1004,6 @@
     const m = openModal(`<h2>Field notes</h2><p class="dim">The real science behind each puzzle. Solve puzzles to unlock them; each has a quick check.</p>
       ${ids.map(id => { const n = C.notes[id]; return save.notes[id] ? `<div class="note"><b>${esc(n.title)}</b><p>${esc(n.text)}</p>${quizHtml(id)}</div>` : '<div class="note locked"><b>Locked note</b><p>Solve more puzzles to unlock it.</p></div>'; }).join('')}`, { cls: 'wide', onClose: after });
     bindQuiz(m);
-  }
-
-  /* ================= FLIGHT + SCAN ================= */
-  const NAMES = { crust: 'Piece of Earth', mantle: 'Mantle rock', core: 'Core shard' };
-  function startFlight(def) {
-    const z = G.pz;
-    z.T = F.make(def, Wd, save.stats, { assist: settings.assist });
-    // Face the camera toward the nearest planet so it fills the background.
-    const body = Wd.bodies.find(b => b.id === (def.bodies || [])[0]) || Wd.bodies.find(b => b.id === (def.level === 3 ? 'pallas' : 'earth'));
-    z.camYaw = def.camYaw !== undefined ? def.camYaw : Math.atan2(body.z - def.at.z, body.x - def.at.x);
-    z.pred = []; z.path = []; z.lane = []; z.dt = 0;
-    S.flightSet(def);
-    $('#speedo').classList.remove('hidden');
-    $('#fuelrow').classList.toggle('hidden', !isFinite(z.T.ship.fuel));
-    $('#hullpips').innerHTML = z.T.hull0 ? '<i></i>'.repeat(z.T.hull0) : '';
-    A.stopMusic(); A.startRace(-1); A.engine(true);
-    if (def.school) { z.school = { thrust: 0, turn: 0, coast: 0, brake: 0, clamp: 0, deliver: 0 }; renderSchool(); }
-    if (def.type === 'scan') { $('#clues').classList.remove('hidden'); $('#clues').innerHTML = `<div class="clue rule"><b>What to look for</b>${esc(def.rule)}</div>`; }
-    if (def.flares) banner('SOLAR FLARES', 'Shelter in the shadows', 2.2);
-  }
-  const SCHOOL = [['thrust', 'Thrust', 'W / ↑', 0.4], ['turn', 'Turn', 'A D / ← →', 0.4], ['coast', 'Let go and drift', '', 1], ['brake', 'Brake (S, or flip round and thrust)', 'S / ↓', 0.4], ['clamp', 'Clamp the piece', 'E', 0.5], ['deliver', 'Stop it in the catcher', '', 0.5]];
-  function renderSchool() {
-    const z = G.pz, el = $('#obj-steps'); if (!z || !z.school) return;
-    const key = SCHOOL.map(r => z.school[r[0]] >= r[3] ? 1 : 0).join('');
-    if (el._k === key) return; el._k = key; el.classList.remove('hidden');
-    el.innerHTML = SCHOOL.map(r => { const ok = z.school[r[0]] >= r[3]; return `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✓' : ''}</i>${esc(r[1])}${r[2] ? ` <kbd>${esc(isTouch() ? '' : r[2])}</kbd>` : ''}</li>`; }).join('');
-    if (key.indexOf('1') >= 0) A.play('xp');
-  }
-  function stepFlight(dt) {
-    const z = G.pz, T = z.T, s = T.ship, def = z.def;
-    readInput();
-    if (z.waiting) {
-      // Hold still until you touch a control (or the briefing ends).
-      if (G.input.thrust || G.input.retro || G.input.steer || G.act) { z.waiting = false; endBriefing(true); }
-      else { G.act = false; S.ship({ x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, towing: !!T.tow, scale: 1.8 }, dt); S.flightUpdate({ frags: T.frags, rocks: T.rocks, lanes: def.lanes ? F.laneRocks(T, z.lane) : null, ship: s }, dt);
-        const cx0 = def.sling ? def.sling.cx + 60 : s.x, cz0 = def.sling ? def.sling.cz + 40 : s.z;
-        S.camFollow(cx0, cz0, 0, 0, dt, { far: G.far, reduce: settings.reduce, height: def.sling ? 150 : def.lanes ? 80 : def.flares ? 74 : 42, yaw: z.camYaw }); updateFlightLabels(T); return; }
-    }
-    let act = G.act; G.act = false;
-    z.acc = (z.acc || 0) + dt;
-    let n = 0;
-    while (z.acc >= P.DT && n < 30 && !T.won && !T.failed) {
-      z.acc -= P.DT; n++;
-      T.ev.length = 0;
-      F.step(T, G.input, P.DT, act); act = false;
-      for (const e of T.ev) flightEvent(e);
-    }
-    z.t = T.t;
-    if (z.school) {
-      const sc = z.school;
-      if (G.input.thrust) sc.thrust += dt; if (G.input.steer) sc.turn += dt;
-      if (!G.input.thrust && !G.input.retro && s.speed > 4) sc.coast += dt;
-      if (G.input.retro || (G.input.thrust && (s.vx * Math.cos(s.h) + s.vz * Math.sin(s.h)) < -1)) sc.brake += dt;
-      renderSchool();
-    }
-    if (T.won) { winPuzzle(); return; }
-    if (T.failed) { failPuzzle(failText(T.failed)); return; }
-    // Draw.
-    const towing = !!T.tow;
-    S.ship({ x: s.x, z: s.z, h: s.h, vx: s.vx, vz: s.vz, thrust: s.thrustOut, retro: s.retroOut, steer: G.input.steer, boost: s.boostT > 0 ? s.boostTier : 0, bump: s.bumpT > 0 ? 1 : 0, towing, scale: 1.8 }, dt);
-    S.flightUpdate({ frags: T.frags, rocks: T.rocks, lanes: def.lanes ? F.laneRocks(T, z.lane) : null, flare: F.flareState(T), ship: s }, dt);
-    if (towing && !T.tow.sling) S.setTether(s.x, s.z, T.tow.frag.x, T.tow.frag.z); else S.setTether(null);
-    if (!def.sling) { P.predict(s, T.phys, T.prm, T.prm.predict, z.pred); S.setPrediction(z.pred); } else S.setPrediction(null);
-    // Where would the piece go? (letting go, or a heavy shard drifting)
-    if (def.sling && T.tow) { F.predictFrag(T, T.tow.frag, 9, z.path); S.setPath(z.path, 0x7dffb2, 2); }
-    else if (T.released && def.goal.kind === 'release') { S.setPath(null); }
-    else if (def.frags && def.frags[0] && def.frags[0].heavy && !T.tow) { F.predictFrag(T, T.frags[0], 12 + T.prm.predict * 4, z.path); S.setPath(z.path, 0xffb35e, 3); }
-    else S.setPath(null);
-    A.engineSet(s.thrustOut + s.retroOut * 0.5, s.speed, s.boostT > 0); A.skim(s.charge || 0);
-    const cx = def.sling ? def.sling.cx + 60 : s.x, cz = def.sling ? def.sling.cz + 40 : s.z;
-    S.camFollow(cx, cz, def.sling ? 0 : s.vx, def.sling ? 0 : s.vz, dt, { far: G.far, reduce: settings.reduce, height: def.sling ? 150 : def.lanes ? 80 : def.flares ? 74 : 42, yaw: z.camYaw });
-    // HUD
-    $('#spd').textContent = (s.speed * 0.1).toFixed(1);
-    if (isFinite(s.fuel)) { const f0 = def.fuel * T.prm.fuelMul; $('#fuelbar').style.width = (100 * s.fuel / f0) + '%'; $('#fuelrow').classList.toggle('low', s.fuel < f0 * 0.25); }
-    if (T.hull0) $('#hullpips').innerHTML = Array.from({ length: T.hull0 }, (_, i) => `<i class="${i < T.hull ? '' : 'off'}"></i>`).join('');
-    const bits = [`Time <b>${fmt(T.t)}</b>${def.time ? ` / ${def.time}s` : ''}`];
-    if (def.goal && def.goal.order) bits.push(`Delivered <b>${T.delivered}/${T.frags.length}</b>`);
-    if (def.type === 'scan') bits.push(`Scanned <b>${T.rocks.filter(r => r.scanned).length}/3</b>`);
-    const fl = F.flareState(T); if (fl) bits.push(fl.phase === 'burn' ? `<b style="color:#ff9a5a">FLARE ${fl.left.toFixed(1)}s</b>` : fl.phase === 'warn' ? `<b style="color:#ffd166">Flare in ${fl.left.toFixed(1)}s</b>` : `Next flare <b>${fl.left.toFixed(0)}s</b>`);
-    if (fl && fl.phase !== 'calm' && !F.inShadow(T, s.x, s.z)) setWarn(fl.phase === 'burn' ? 'GET INTO A SHADOW!' : 'Flare coming: find a shadow'); else if (fl) setWarn('');
-    $('#obj-stats').innerHTML = bits.join('<span> · </span>');
-    flightPrompt(T);
-    updateFlightLabels(T);
-  }
-  function flightPrompt(T) {
-    const s = T.ship, def = T.def;
-    if (def.sling) { setPrompt(T.tow ? (isTouch() ? 'Tap E to let go' : 'Press E to let go') : ''); return; }
-    if (def.type === 'scan') {
-      const r = T.rocks.find(r => !r.wrong && hyp(r.x - s.x, r.z - s.z) < r.r + 18);
-      setPrompt(r ? (r.scanned ? 'Press E to clamp this rock (your answer)' : 'Press E to scan') : ''); return;
-    }
-    if (!T.tow) {
-      const f = T.frags.find(f => !f.delivered && hyp(f.x - s.x, f.z - s.z) < f.r + 11);
-      if (f && f.heavy && !T.prm.heavyClamp) setPrompt('Too heavy to clamp: bump it instead');
-      else if (f) { const rv = hyp(f.vx - s.vx, f.vz - s.vz); setPrompt(rv > T.prm.clampV ? 'Too fast to clamp: slow down' : 'Press E to clamp'); }
-      else setPrompt('');
-    } else setPrompt(def.goal.kind === 'deliver' ? 'Bring it into the catcher ring and stop' : '');
-  }
-  function failText(why) {
-    return { time: 'Out of time.', fuel: 'Out of fuel. Your tug is drifting.', hull: 'Hull too damaged. The Ark’s drones towed you home safely.', lost: 'You drifted too far out. The Ark pulled you back.', missed: 'The piece flew past the catcher.' }[why] || 'Try again.';
-  }
-  function flightEvent(e) {
-    const z = G.pz, T = z.T;
-    switch (e.type) {
-      case 'clamp': A.play('clamp'); callout('CLAMPED', '#5ef0ff'); if (z.school) z.school.clamp = 1; tip('clamp'); break;
-      case 'tooFast': A.play('blocked'); toast('Too fast to clamp. Match its speed first.', 'warn'); break;
-      case 'tooHeavy': A.play('blocked'); toast('Too heavy for your clamp (Tractor 3 could). Bump it instead.', 'warn'); break;
-      case 'release': A.play('tow'); if (T.def.goal.kind === 'release') callout('LET GO!', '#7dffb2'); break;
-      case 'deliver': A.play('saved'); callout('LOCKED IN!', '#7dffb2'); if (z.school) z.school.deliver = 1; break;
-      case 'order': A.play('blocked'); toast('The crust needs its bedrock first! Bring the glowing orange mantle piece.', 'warn'); break;
-      case 'bump': case 'rock': A.play('bump'); S.shake(0.8); break;
-      case 'knock': A.play('nudge'); S.shake(0.5); break;
-      case 'hit': A.play('warn'); S.shake(1.4); callout(e.why === 'flare' ? 'RADIATION!' : 'HULL HIT', '#ff6b5a'); break;
-      case 'flare': if (e.phase === 'warn') { banner('FLARE INCOMING', 'Get into a shadow', 2); A.play('warn'); } else if (e.phase === 'burn') A.play('mayday'); else if (e.phase === 'calm') callout('ALL CLEAR', '#7dffb2'); break;
-      case 'slingshot': { const n = ['', 'BLUE', 'ORANGE', 'PURPLE'], c = ['', '#6fb6ff', '#ffa030', '#d06bff']; callout(`${n[e.tier]} SLINGSHOT!`, c[e.tier]); A.play('sling' + e.tier); break; }
-      case 'scan': {
-        A.play('gate'); const r = T.rocks.find(x => x.id === e.id), k = T.rocks.indexOf(r);
-        const extra = save.stats.scanner >= 2 ? `<em>Scanner 2: ${esc(r.extra)}</em>` : '';
-        const el = document.createElement('div'); el.className = 'clue'; el.dataset.id = r.id; el.innerHTML = `<b>Rock ${'ABC'[k]}</b>${esc(r.clue)}${extra}`;
-        $('#clues').appendChild(el); callout('SCANNED', '#7dffb2'); break;
-      }
-      case 'wrong': {
-        A.play('lose'); const el = $(`#clues .clue[data-id="${e.id}"]`); if (el) el.classList.add('wrong');
-        const r = T.rocks.find(x => x.id === e.id);
-        toast(r.kind === 'iron' ? 'That one’s an iron meteorite: dense metal with a melted skin.' : 'That one’s a chondrite meteorite: older than any rock on Earth.', 'warn'); break;
-      }
-      case 'correct': A.play('saved'); callout('THAT’S EARTH!', '#7dffb2'); break;
-    }
-  }
-  function objectivePoint(T) {
-    const s = T.ship, def = T.def, g = def.goal || {};
-    if (def.type === 'scan') { const r = T.rocks.find(r => !r.scanned) || T.rocks.find(r => r.id === def.answer && false); return r ? { x: r.x, z: r.z } : null; }
-    if (def.sling) return g.catcher;
-    if (g.kind === 'reach') return g.catcher;
-    if (T.tow && g.catcher) return g.catcher;
-    const order = g.order || [];
-    const f = T.frags.find(f => !f.delivered && (!order.length || f.id === order[T.delivered])) || T.frags.find(f => !f.delivered);
-    return f ? { x: f.x, z: f.z } : null;
-  }
-  function label(key, x, z, text, cls) {
-    let el = G.labels[key];
-    if (!el) { el = document.createElement('div'); el.className = 'lbl'; $('#labels').appendChild(el); G.labels[key] = el; }
-    const p = S.project(x, 8, z);
-    el.style.display = p.on && p.front ? '' : 'none'; el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-    if (el._t !== text) { el._t = text; el.textContent = text; } el.className = 'lbl ' + (cls || '');
-  }
-  function updateFlightLabels(T) {
-    const def = T.def, g = def.goal || {};
-    T.frags.forEach((f, i) => { if (!f.delivered && !(T.tow && T.tow.frag === f && def.sling)) label('f' + i, f.x, f.z, (g.order ? (g.order.indexOf(f.id) + 1) + '. ' : '') + (NAMES[f.kind] || 'Piece'), T.tow && T.tow.frag === f ? 'go' : ''); else if (G.labels['f' + i]) G.labels['f' + i].style.display = 'none'; });
-    T.rocks.forEach((r, i) => label('r' + i, r.x, r.z, `Rock ${'ABC'[i]}${r.wrong ? ' ✗' : r.scanned ? ' ✓' : ''}`, r.scanned ? 'go' : ''));
-    const c = g.catcher; if (c) label('c', c.x, c.z, 'Loom catcher', 'gold');
-    // Arrow to the objective when it's off screen.
-    const o = objectivePoint(T), ar = $('#arrow');
-    if (!o) { ar.classList.add('hidden'); return; }
-    const p = S.project(o.x, 0, o.z);
-    if (p.on && p.front) { ar.classList.add('hidden'); return; }
-    const W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
-    let dx = p.x - cx, dy = p.y - cy; if (!p.front) { dx = -dx; dy = -dy; }
-    const a = Math.atan2(dy, dx), r = Math.min(W, H) * 0.42;
-    ar.classList.remove('hidden'); ar.style.left = (cx + Math.cos(a) * r) + 'px'; ar.style.top = (cy + Math.sin(a) * r) + 'px'; ar.style.transform = `rotate(${a}rad)`;
-    ar.querySelector('span').textContent = Math.round(hyp(o.x - T.ship.x, o.z - T.ship.z)) + 'm';
-  }
-
-  /* ================= BEACON (Bend It) ================= */
-  function startBeacon(def) {
-    const z = G.pz;
-    z.on = def.pads.map(() => false); z.flying = null; z.launches = 0; z.cur = 0;
-    S.flightSet(def);
-    $('#board-bar').classList.remove('hidden'); $('#b-launch').classList.remove('hidden'); $('#b-undo').classList.add('hidden');
-    A.stopMusic(); A.startMusic('calm');
-    beaconPreview();
-  }
-  function beaconPreview() {
-    const z = G.pz, d = z.def, pads = z.on.map((v, i) => v ? i : -1).filter(i => i >= 0);
-    const r = F.beaconRun(d, Wd, pads, 1 / 30);
-    const secs = [2.5, 5, 99][save.stats.scanner - 1];
-    z.preview = r.path.slice(0, Math.floor(secs * 30) * 2);
-    $('#obj-stats').innerHTML = `Beacons <b>${pads.length}/${d.maxBeacons}</b><span> · </span>Launches <b>${z.launches}</b>`;
-  }
-  function toggleBeacon(i) {
-    const z = G.pz; if (z.flying) return;
-    const n = z.on.filter(Boolean).length;
-    if (!z.on[i] && n >= z.def.maxBeacons) { A.play('blocked'); toast(`Only ${z.def.maxBeacons} beacons. Remove one first.`); return; }
-    z.on[i] = !z.on[i]; A.play(z.on[i] ? 'cell' : 'ui'); beaconPreview();
-  }
-  function launchBeacon() {
-    const z = G.pz; if (z.flying) return;
-    const pads = z.on.map((v, i) => v ? i : -1).filter(i => i >= 0);
-    z.flying = { r: F.beaconRun(z.def, Wd, pads, 1 / 60), t: 0 }; z.launches++; A.play('boost');
-    beaconPreview();
-  }
-  function stepBeacon(dt) {
-    const z = G.pz, d = z.def;
-    S.camFollow(d.at.x + 60, d.at.z + 90, 0, 0, dt, { height: 205, yaw: -Math.PI / 2, reduce: true });
-    let pos = null;
-    if (z.flying) {
-      const F2 = z.flying; F2.t += dt * 1.6;
-      const k = Math.min(F2.r.path.length / 2 - 1, Math.floor(F2.t * 60));
-      pos = { x: F2.r.path[k * 2], z: F2.r.path[k * 2 + 1] };
-      S.setPath(F2.r.path.slice(0, (k + 1) * 2), 0xffd166, 2);
-      if (k >= F2.r.path.length / 2 - 1) {
-        if (F2.r.ok) { z.flying = null; winPuzzle(); return; }
-        z.flying = null; A.play('lose'); toast(F2.r.hit === 'space' ? 'It sailed past the catcher. Try other beacons.' : 'It hit something. Try other beacons.', 'warn');
-        z.fails++; if (z.fails >= 1 && z.hintIdx < z.fails) showHint();
-      }
-    } else S.setPath(z.preview, 0xc59bff, 2);
-    S.flightUpdate({ beacons: z.on, launched: pos || { x: d.launch.x, z: d.launch.z } }, dt);
-    d.pads.forEach((p, i) => label('p' + i, p.x, p.z, `Pad ${i + 1}`, z.on[i] ? 'go' : ''));
-    label('c', d.catcher.x, d.catcher.z, 'Loom catcher', 'gold');
   }
 
   /* ================= BOARDS: shared ================= */
@@ -1112,482 +1018,11 @@
   const cpos = (x, y) => S.cellPos(x, y);
   function stepBoard(dt) {
     const z = G.pz; readPadBoard();
-    S.camBoard(z.def.at.x + z.ew * S.CELL / 2, z.def.at.z, z.bw + z.ew, z.bh, dt, settings.reduce);
+    S.camBoard(z.def.at.x + z.ew * S.CELL / 2, z.def.at.z, z.bw + z.ew, z.bh, dt, settings.reduce, boardInsets().left || 0);
   }
+  /* Both words always show, so nobody has to discover that the other one exists. */
+  const modeText = pull => `<span class="seg${pull ? '' : ' on'}">PUSH</span><span class="seg${pull ? ' on' : ''}">PULL</span>${isTouch() ? '' : ' (E)'}`;
   function setStats(html) { $('#obj-stats').innerHTML = html; }
-
-  /* ---------- MEND: slide, knock and weld (rules in mend.js, graphics in mendview.js) ---------- */
-  function mendOpt() { const z = G.pz; return { pull: z.canPull, pullGroups: save.stats.tractor >= 3, brakes: z.brakes, brace: z.brace }; }
-  const braceName = z => z.def.braceName || 'the north cape';
-  function startMend(def) {
-    const z = G.pz, Pz = M.parse(def);
-    z.P = Pz; z.st = M.start(Pz); z.hist = []; z.queue = null; z.mode = 'push'; z.stuck = false; z.hinted = 0;
-    z.canPull = !!def.magnet || save.stats.tractor >= 2;
-    z.pullJam = z.canPull && !!def.noPull; if (z.pullJam) z.canPull = false;   // shared choice boards: the crew tool must matter
-    // Brakes: Thrusters 2 gives one; the crew can lend more, or a brace (the campaign's tools).
-    const tools = def.training ? { brakes: 0, brace: [] } : K.mendTools(save, z.id, def);
-    z.brakes = (save.stats.thrusters >= 2 && !def.training ? 1 : 0) + tools.brakes;
-    z.brace = tools.brace; z.braceBy = tools.braceBy;
-    if (G.toolTest) { z.brakes = G.toolTest.brakes; z.brace = G.toolTest.brace; }   // tests: play a board without its tool
-    if (def.training) z.train = { idle: 0, shown: false, wrong: 0, step: -1 };
-    const sol = M.solve(Pz, mendOpt()); z.par = sol ? sol.moves : 99; z.unit = 'moves';
-    z.bw = Pz.w; z.bh = Pz.h; z.ew = 0;
-    $('#board-bar').classList.remove('hidden'); $('#b-undo').classList.remove('hidden');
-    $('#b-pull').classList.toggle('hidden', !z.canPull); $('#b-rot').classList.toggle('hidden', !z.brakes); $('#b-brace').classList.toggle('hidden', !z.brace.length);
-    A.stopMusic(); A.startMusic('calm');
-    MV.open(def, Pz, z.st, { reduce: settings.reduce, brace: z.brace });
-    mendTarget(def, Pz);
-    mendStats();
-    MV.arrival(() => { if (G.pz === z) { mendMarkers(); if (z.pullJam) toast(esc(def.noPull), 'warn'); if (z.train) coachShow(); else if (G.brief) G.tipAfterBrief = 'mend'; else tip('mend'); } });
-    if (z.train) coachShow();
-  }
-  /* The finished region, small, in the objective panel: what you're building. */
-  function mendTarget(def, Pz) {
-    let el = $('#obj-target');
-    if (!el) { el = document.createElement('div'); el.id = 'obj-target'; $('#obj-stats').before(el); }
-    el.innerHTML = '<small>Target</small>'; el.appendChild(MV.blueprint(def, Pz, Pz.regionW > 3 || Pz.regionH > 3 ? 22 : 30));
-    el.classList.remove('hidden');
-  }
-  function mendStats() {
-    const z = G.pz, n = z.P.pieces.length, g = M.groups(z.P, z.st).list.length;
-    setStats(`Moves <b>${z.moves}</b><span> · </span>Best possible <b>${z.par}</b><span> · </span>Welds <b>${n - g}/${n - 1}</b>${z.canPull ? `<span> · </span>Tractor <b>${z.mode === 'pull' ? 'PULL' : 'PUSH'}</b>` : z.pullJam ? `<span> · </span>Tractor <b>JAMMED</b>` : ''}`);
-    $('#b-pull').textContent = z.mode === 'pull' ? 'PULL ⇠' : 'PUSH ⇢'; $('#b-pull').classList.toggle('pull', z.mode === 'pull');
-    if (z.brakes) { const left = z.brakes - z.st.brakes, b = $('#b-rot'); b.textContent = `BRAKE ×${left}`; b.title = 'Brake (B or Shift + arrow): your next move goes just one cell'; b.disabled = left <= 0; b.classList.toggle('pull', z.mode === 'brake'); }
-    if (z.brace && z.brace.length) { const on = !!(z.st.br & 1), b = $('#b-brace'); b.textContent = on ? 'BRACED ✓' : 'BRACE (C)'; b.title = `The Plough braces ${braceName(z)}: it won’t budge, and anything knocked into it stops dead`; b.disabled = on; b.classList.toggle('held', on); }
-  }
-  function mendMode(m) {
-    const z = G.pz; if (!z || z.done) return;
-    if (m === 'pull' && !z.canPull) { if (z.pullJam) { toast(esc(z.def.noPull), 'warn'); A.play('blocked'); } return; }
-    if (m === 'brake' && (!z.brakes || z.st.brakes >= z.brakes)) return;
-    z.mode = m; A.play('ui'); mendStats(); mendMarkers();
-    if (z.train) coachShow();
-  }
-  const kindOf = z => (z.mode === 'brake' ? 'brake' : z.mode === 'pull' ? 'pull' : 'push');
-  /* Faint markers where the tug would stop for each arrow. */
-  function mendMarkers() {
-    const z = G.pz; if (!z || z.type !== 'mend' || z.done || z.winning) return;
-    const list = [], prev = [], opt = mendOpt(), kind = kindOf(z);
-    for (let d = 0; d < 4; d++) {
-      const r = M.move(z.P, z.st, d, kind, opt), a = r.anim && r.anim[0];
-      if (r.ok && a && a.body === 'tug' && a.steps > 0) list.push({ d, x: a.to[0], y: a.to[1] });
-      if (r.ok) prev.push({ d, kind, anim: r.anim, welds: r.welds });
-    }
-    MV.markers(list); MV.preview(prev, kind);
-  }
-  function mendBrace() {
-    const z = G.pz; if (!z || z.type !== 'mend' || !z.brace || !z.brace.length) return;
-    if (z.st.br & 1) { toast(`${braceName(z)[0].toUpperCase() + braceName(z).slice(1)} is already braced. Undo (Z) to release it.`); A.play('blocked'); return; }
-    mendMove(0, 'brace');
-  }
-  function mendMove(d, kind) {
-    const z = G.pz; if (!z || z.type !== 'mend' || z.done || z.winning || G.paused) return;
-    if (MV.inArrival()) { MV.skip(); return; }
-    if (MV.inHomecoming()) return;
-    kind = kind || kindOf(z);
-    if (kind === 'brace') MV.braceHint(false);
-    if (MV.busy()) { z.queue = [d, kind]; return; }
-    if (z.train && !coachAllows(d, kind)) return;
-    const r = M.move(z.P, z.st, d, kind, mendOpt());
-    if (!r.ok) {
-      if (r.tooHeavy) toast('Too heavy: your tractor can only pull single pieces until Tractor 3.', 'warn');
-      else if (r.lost) { callout('LOST IN SPACE', '#ff9a6a'); toast('That would knock a piece off the edge into deep space. Move refused.', 'warn'); }
-      A.play('blocked'); S.shake(0.25); return;
-    }
-    z.hist.push({ st: M.copy(z.st), moves: z.moves });
-    z.moves++; if (kind !== 'push') z.mode = 'push';
-    z.idle = 0; z.recover = null; $('#b-hint').classList.remove('pulse'); $('#b-reset').classList.remove('pulse'); $('#b-brace').classList.remove('pulse');
-    z.st = r.st; MV.hint(-1); hideTip();
-    mendStats();
-    MV.play(r, () => mendSettled(r));
-  }
-  function mendSettled(r) {
-    const z = G.pz; if (!z || z.type !== 'mend' || z.done) return;
-    mendStats();
-    const held = r.anim.some(a => a.hit === 'brace' && a.body === 'group' && a.steps > 0), braced = r.anim.some(a => a.body === 'brace'), braked = r.anim.some(a => a.hit === 'brake');
-    if (held && r.welds.length) callout('HELD · WELDED!', '#d8f28a');
-    else if (held) callout('HELD!', '#d8f28a');
-    else if (r.welds.length) callout(r.welds.length > 1 ? 'DOUBLE WELD!' : 'WELDED!', '#bff6ff');
-    else if (r.misfits.length) callout('NOT A MATCH', '#ff8a6a');
-    else if (braced) callout('BRACED', '#d8f28a');
-    else if (braked) callout('BRAKE BURN', '#ffc36b');
-    // Teach the brace where it matters: knocking the tagged fragment while it's loose sends it off.
-    if (z.brace && z.brace.length && !(z.st.br & 1) && !z.braceNudged && r.anim.some(a => a.body === 'group' && a.steps > 0 && a.pieces.includes(z.brace[0]))) {
-      z.braceNudged = true;
-      showTipBox('Loose fragment', `Unbraced, ${braceName(z)} flies off when anything knocks it. Undo (Z), brace it first (C), then knock pieces into it.`, 14000);
-    }
-    if (M.won(z.P, z.st)) { if (z.train) trainWin(); else mendWin(); return; }
-    if (z.train) coachShow();
-    // Stuck? Check a win is still possible from here.
-    const s = M.solve(z.P, mendOpt(), z.st, 250000);
-    z.stuck = !s;
-    setWarn(z.stuck ? 'Dead end: no way to finish from here. Undo (Z), or H shows how far back.' : '');
-    $('#b-undo').classList.toggle('pulse', z.stuck);
-    mendMarkers();
-    if (z.queue) { const q = z.queue; z.queue = null; mendMove(q[0], q[1]); }
-  }
-  function mendWin() {
-    const z = G.pz; z.winning = true; z.queue = null; setWarn(''); MV.markers(null);
-    setTimeout(() => {
-      if (G.pz !== z) return;
-      const tgt = { x: z.def.at.x * 0.25, y: 34, z: 96 };   // up and away, toward Earth
-      MV.homecoming(tgt, () => { if (G.pz === z) { z.winning = false; winPuzzle(); } });
-    }, settings.reduce ? 200 : 650);
-  }
-  function mendJumped() {
-    const z = G.pz; z.queue = null;
-    z.stuck = !M.won(z.P, z.st) && !M.solve(z.P, mendOpt(), z.st, 250000);
-    setWarn(z.stuck ? 'Dead end: no way to finish from here. Undo (Z), or H shows how far back.' : '');
-    $('#b-undo').classList.toggle('pulse', z.stuck);
-    MV.sync(z.st, false); MV.hint(-1); mendStats(); mendMarkers();
-  }
-  function mendUndo() {
-    const z = G.pz; if (!z || z.done || z.winning || MV.inArrival() || MV.inHomecoming()) return;
-    if (MV.busy()) MV.finish();
-    if (z.winning || !z.hist.length) return;
-    const h = z.hist.pop(); z.st = h.st; z.moves = h.moves; z.idle = 0;
-    A.play('ui'); mendJumped(); mendRecoverStep(); if (z.train) coachShow();
-  }
-  function mendReset() {
-    const z = G.pz; if (!z || z.done || z.winning || MV.inHomecoming()) return;
-    if (MV.inArrival()) { MV.skip(); return; }
-    if (MV.busy()) MV.finish();
-    if (z.winning) return;
-    z.st = M.start(z.P); z.hist = []; z.moves = 0; z.mode = 'push'; z.idle = 0; z.recover = null;
-    A.play('ui'); mendJumped(); $('#b-reset').classList.remove('pulse'); if (z.train) coachShow();
-  }
-  /* Hints start from where you are now. If a finish is still possible: the next move on a
-   * shortest route, what it does, and how many moves are left. If not: how many moves to
-   * undo to get back on a route, then which way to go. The puzzle's idea comes along once. */
-  const DIRN = ['Up', 'Right', 'Down', 'Left'];
-  function moveWords(d, kind) { return kind === 'brace' ? `Brace ${braceName(G.pz)} (C)` : DIRN[d] + (kind === 'pull' ? ' (pull)' : kind === 'brake' ? ' (brake)' : ''); }
-  function moveEffect(z, d, kind) {
-    if (kind === 'brace') return 'The Plough holds it still: anything you knock into it stops dead against it.';
-    const r = M.move(z.P, z.st, d, kind, mendOpt());
-    if (r.welds && r.welds.length) return r.welds.length > 1 ? 'That welds three pieces at once.' : 'That welds two pieces.';
-    const g = r.anim.find(a => a.body === 'group' && a.steps > 0);
-    if (g) return kind === 'pull' ? 'That pulls a piece into line.' : 'That knocks a piece into position for later.';
-    return 'That lines your tug up for the next knock.';
-  }
-  function mendHint() {
-    const z = G.pz, H = z.def.hints || [];
-    if (z && z.train) { coachReveal(); A.play('ui'); return; }
-    if (!z || z.done || z.winning || MV.inArrival() || MV.inHomecoming()) return;
-    if (MV.busy()) MV.finish();
-    z.idle = 0; $('#b-hint').classList.remove('pulse');
-    const opt = mendOpt(), idea = z.hintIdx < H.length ? H[z.hintIdx] : '';
-    z.hinted++; z.hintIdx++; A.play('ui');
-    const s = z.stuck ? null : M.solve(z.P, opt, z.st, 400000);
-    if (s && s.path.length) {
-      const [d, kind] = s.path[0];
-      if (kind !== kindOf(z) && kind !== 'brace') z.mode = kind;
-      z.recover = null; mendStats(); mendMarkers();
-      if (kind === 'brace') { MV.hint(-1); MV.braceHint(true); $('#b-brace').classList.add('pulse'); } else MV.hint(d);
-      showTipBox(`Next move: ${moveWords(d, kind)}`, `${moveEffect(z, d, kind)} ${s.moves} move${s.moves > 1 ? 's' : ''} to finish from here.${idea ? ' Idea: ' + idea : ''}`, 14000);
-      return;
-    }
-    // A dead end: walk back through your moves to the latest one you can still finish from.
-    let back = 0, r = null;
-    for (let i = z.hist.length - 1; i >= 0; i--) { back++; r = M.solve(z.P, opt, z.hist[i].st, 300000); if (r) break; }
-    if (!r) { showTipBox('Dead end', 'Start over (R): no earlier position can still finish.', 10000); $('#b-reset').classList.add('pulse'); return; }
-    const [d, kind] = r.path[0];
-    z.recover = { left: back, d, kind };
-    $('#b-undo').classList.add('pulse');
-    showTipBox('Dead end: undo first', `No way to finish from here. Undo ${back} move${back > 1 ? 's' : ''} (Z${back > 1 ? ' ×' + back : ''}), then go ${moveWords(d, kind)}. From there it’s ${r.moves} move${r.moves > 1 ? 's' : ''} to finish.`, 16000);
-  }
-  /* After an undo that a dead-end hint asked for: count down, then show the way on. */
-  function mendRecoverStep() {
-    const z = G.pz, q = z && z.recover; if (!q) return;
-    q.left--;
-    if (q.left > 0) { $('#b-undo').classList.add('pulse'); showTipBox('Dead end: undo first', `Undo ${q.left} more (Z), then go ${moveWords(q.d, q.kind)}.`, 12000); return; }
-    z.recover = null; $('#b-undo').classList.remove('pulse');
-    if (q.kind !== kindOf(z) && q.kind !== 'brace') z.mode = q.kind;
-    mendStats(); mendMarkers();
-    if (q.kind === 'brace') { MV.hint(-1); MV.braceHint(true); $('#b-brace').classList.add('pulse'); } else MV.hint(q.d);
-    showTipBox(`Back on track: ${moveWords(q.d, q.kind)}`, `${moveEffect(z, q.d, q.kind)} The arrow on the board shows the way.`, 10000);
-  }
-  /* ---------- FLIGHT SCHOOL: a short scripted board before Level 1 ----------
-   * The coach says what to achieve, not which key: the arrow and the key appear after 7 s
-   * without a move, or on H. A move that doesn't fit the lesson is refused with a nudge,
-   * so the board can't get into a mess. */
-  const KEYN = ['↑', '→', '↓', '←'];
-  function startTraining(done) { G.trainAfter = done || null; startPuzzle('training'); }
-  function coachStep() { const z = G.pz; return z && z.def.coach ? z.def.coach[Math.min(z.moves, z.def.coach.length - 1)] : null; }
-  function coachShow(extra) {
-    const z = G.pz, c = coachStep(); if (!z || !c) return;
-    if (z.train.step !== z.moves) { z.train.step = z.moves; z.train.idle = 0; z.train.shown = false; z.train.wrong = 0; MV.hint(-1); }
-    const n = z.def.coach.length, pullOn = c.kind === 'pull' && z.mode === 'pull';
-    const text = pullOn ? 'PULL is on: the tractor glows amber. Now aim down at the piece below you.' : c.text;
-    const el = $('#coach');
-    el.innerHTML = `<div class="coach-top"><small>Flight school · ${z.moves + 1} of ${n}</small><button class="linkish" id="coach-skip">Skip training</button></div>
-      <div class="dots">${z.def.coach.map((_, i) => `<i class="${i < z.moves ? 'done' : i === z.moves ? 'cur' : ''}"></i>`).join('')}</div>
-      <b>${esc(c.title)}</b><p>${esc(text)}</p>${extra ? `<p class="coach-x">${esc(extra)}</p>` : ''}${z.train.shown ? `<p class="coach-key">${coachKeys(c, z)}</p>` : '<p class="coach-dim">Stuck? Press H.</p>'}`;
-    el.classList.remove('hidden');
-    el.querySelector('#coach-skip').onclick = () => { A.play('ui'); trainEnd(false); };
-  }
-  function coachKeys(c, z) {
-    const k = `<kbd>${KEYN[c.d]}</kbd>`;
-    return c.kind === 'pull' && z.mode !== 'pull' ? `Press <kbd>E</kbd> for PULL, then ${k}` : `Press ${k}`;
-  }
-  function coachReveal() {
-    const z = G.pz, c = coachStep(); if (!z || !c) return;
-    z.train.shown = true; MV.hint(c.d); coachShow();
-  }
-  function coachAllows(d, kind) {
-    const z = G.pz, c = coachStep(); if (!c) return true;
-    if (d === c.d && kind === c.kind) return true;
-    // Not this lesson's move: the tug jolts, the coach explains, and after two tries shows the key.
-    z.train.wrong++; z.train.idle = 0;
-    A.play('blocked'); MV.nudge(d); if (!settings.reduce) S.shake(0.2);
-    const why = c.kind === 'pull' && d === c.d ? c.nudge : c.kind === 'pull' && kind === 'pull' ? 'Aim the tractor down, at the piece below you.' : c.nudge;
-    if (z.train.wrong >= 2) { z.train.shown = true; MV.hint(c.d); }
-    coachShow(why);
-    return false;
-  }
-  function trainWin() {
-    const z = G.pz; z.winning = true; z.done = true; MV.markers(null); MV.preview(null); setWarn('');
-    $('#coach').classList.add('hidden'); A.play('medal');
-    setTimeout(() => {
-      if (G.pz !== z) return;
-      save.trained = true; persist();
-      const m = openModal(`<p class="kicker">Flight school complete</p><h2>You’re ready, Wren</h2>
-        <ul class="learned"><li><b>Drift</b> You slide until something stops you.</li><li><b>Knock</b> Hit a piece: you stop, it drifts on.</li><li><b>Pull</b> <kbd>E</kbd> switches the tractor to pull a piece to you. Flight school lends you a magnet; out in the field, pulling comes with Tractor rank 2.</li><li><b>Weld</b> Pieces whose coastlines line up join for good.</li></ul>
-        <p class="dim"><kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint, any time.</p>
-        <div class="row"><button class="btn go" id="t-go">${G.trainAfter ? 'Start Level 1 ▸' : 'Done'}</button></div>`, { noClose: true });
-      const b = m.querySelector('#t-go'); b.focus({ preventScroll: true });
-      b.onclick = () => { A.play('ui'); closeModal(true); trainEnd(true); };
-    }, settings.reduce ? 300 : 1300);
-  }
-  function trainEnd(done) {
-    if (done) { save.trained = true; persist(); }
-    const after = G.trainAfter; G.trainAfter = null;
-    endPuzzle(); hideAll();
-    if (after) after(); else if (save.started) toMap(save.level); else toTitle();
-  }
-  /* On tall screens, how much of the top and bottom the HUD covers (for the board camera). */
-  function boardInsets() {
-    const vis = el => el && !el.classList.contains('hidden') && el.offsetParent !== null;
-    if (innerWidth / Math.max(1, innerHeight) >= 1.1) {
-      // Wide screens: the objective panel sits at the top left. Keep the board clear of it.
-      let left = 0;
-      for (const q of ['#hud-obj', '#coach']) { const el = $(q); if (vis(el)) { const r = el.getBoundingClientRect(); if (r.width && r.left < innerWidth / 3) left = Math.max(left, r.right + 8); } }
-      return { top: 0, bottom: 0, left: Math.min(left, innerWidth * 0.42) };
-    }
-    let top = 0, bottom = 0;
-    for (const q of ['#hud-obj', '#coach']) { const el = $(q); if (vis(el)) { const r = el.getBoundingClientRect(); if (r.height && r.top < innerHeight / 2) top = Math.max(top, r.bottom + 6); } }
-    for (const q of ['#board-bar', '#touch .dpad']) { const el = $(q); if (vis(el)) { const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, innerHeight - r.top + 6); } }
-    return { top, bottom };
-  }
-  function stepMend(dt) {
-    readPadBoard(); MV.insets(boardInsets()); MV.update(dt);
-    // Still for a long while? Nudge the Hint button (no text, no spoilers).
-    const z = G.pz;
-    if (z.train && !z.done && !z.winning && !MV.inArrival() && !MV.busy() && !modalOpen()) { z.train.idle += dt; if (z.train.idle > 7 && !z.train.shown) coachReveal(); }
-    if (!z.train && !z.done && !z.winning && !MV.inArrival() && !modalOpen()) { z.idle = (z.idle || 0) + dt; if (z.idle > 40 && !z.idleNudged) { z.idleNudged = true; $('#b-hint').classList.add('pulse'); } }
-  }
-
-  /* ---------- SLIDE ---------- */
-  function startSlide(def) {
-    const z = G.pz, Pz = B.slideParse(def);
-    z.P = Pz; z.st = B.slideStart(Pz); z.hist = []; z.anim = []; z.pull = false;
-    z.canPull = !!def.magnet || save.stats.tractor >= 2;
-    const sol = B.slideSolve(Pz, z.canPull); z.par = sol ? sol.moves : 99; z.unit = 'moves';
-    z.vis = Pz.chunks.map((c, i) => ({ id: 'k' + i, cell: c, locked: false }));
-    boardOpen(def, Pz.w, Pz.h);
-    if (z.canPull) $('#b-pull').classList.remove('hidden');
-    z.face = 0; slideDraw(true);
-  }
-  function slideEntities() {
-    const z = G.pz, Pz = z.P, list = [];
-    for (let i = 0; i < Pz.w * Pz.h; i++) {
-      const x = i % Pz.w, y = Math.floor(i / Pz.w), p = cpos(x, y);
-      if (Pz.wall[i]) list.push({ id: 'w' + i, kind: 'buoy', x: p.x, z: p.z });
-      if (Pz.sock[i] >= 0) list.push({ id: 's' + i, kind: 'socket', x: p.x, z: p.z, filled: !!((z.st.locked >> Pz.sock[i]) & 1) });
-    }
-    z.vis.forEach((v, k) => { const p = cpos(v.cell % Pz.w, Math.floor(v.cell / Pz.w)); list.push({ id: v.id, kind: 'chunk', x: p.x, z: p.z, seed: 21 + k * 5, y: v.locked ? -1.5 : 0 }); });
-    return list;
-  }
-  function slideDraw(snap) {
-    const z = G.pz, Pz = z.P;
-    S.boardEntities(slideEntities(), snap);
-    const sp = cpos(z.shipCell === undefined ? z.st.ship % Pz.w : z.shipCell % Pz.w, Math.floor((z.shipCell === undefined ? z.st.ship : z.shipCell) / Pz.w));
-    z.shipTarget = sp; if (snap || !z.shipPos) z.shipPos = { x: sp.x, z: sp.z };
-    $('#b-pull').textContent = z.pull ? 'PULL ⇠' : 'PUSH ⇢'; $('#b-pull').classList.toggle('pull', z.pull);
-    setStats(`Moves <b>${z.moves}</b><span> · </span>Best possible <b>${z.par}</b><span> · </span>Locked <b>${countBits(z.st.locked)}/${Pz.sockets.length}</b>${z.canPull ? `<span> · </span>Tractor <b>${z.pull ? 'PULL' : 'PUSH'}</b>` : ''}`);
-  }
-  const countBits = m => { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; };
-  function slideMove(d) {
-    const z = G.pz; if (z.anim.length || z.done) return;
-    const r = B.slideMove(z.P, z.st, d, z.pull);
-    z.face = d;
-    if (!r.ok) { A.play('blocked'); S.shake(0.3); return; }
-    z.hist.push({ st: B.slideCopy(z.st), vis: z.vis.map(v => Object.assign({}, v)), moves: z.moves });
-    z.moves++;
-    // Play the steps one after another: the tug, then each chunk it knocks.
-    const aligned = z.vis.filter(v => !v.locked);
-    z.anim = r.anim.map(a => ({ a, v: a.who === 'ship' ? null : aligned[a.who] }));
-    z.st = r.st;
-    z.animT = 0; A.play(z.pull ? 'tow' : 'boost');
-  }
-  function stepSlide(dt) {
-    const z = G.pz, Pz = z.P;
-    stepBoard(dt);
-    if (z.anim.length) {
-      z.animT -= dt;
-      if (z.animT <= 0) {
-        const { a, v } = z.anim.shift();
-        const cells = Math.abs(a.to % Pz.w - a.from % Pz.w) + Math.abs(Math.floor(a.to / Pz.w) - Math.floor(a.from / Pz.w));
-        if (a.who === 'ship') z.shipCell = a.to;
-        else if (v) { v.cell = a.to; if (a.lock >= 0) { v.locked = true; A.play('dock'); } else A.play('nudge'); }
-        z.animT = 0.06 + cells * 0.045;
-        slideDraw(false);
-        if (!z.anim.length) { z.shipCell = undefined; setTimeout(() => { if (G.pz === z && B.slideWon(Pz, z.st)) winPuzzle(); }, 350); }
-      }
-    }
-    const k = Math.min(1, dt * 14);
-    z.shipPos.x += (z.shipTarget.x - z.shipPos.x) * k; z.shipPos.z += (z.shipTarget.z - z.shipPos.z) * k;
-    const moving = hyp(z.shipTarget.x - z.shipPos.x, z.shipTarget.z - z.shipPos.z) > 0.5;
-    S.ship({ x: z.shipPos.x, z: z.shipPos.z, h: [-Math.PI / 2, 0, Math.PI / 2, Math.PI][z.face], thrust: moving ? 1 : 0.1, scale: 1.9, y: 4, trail: false }, dt);
-  }
-  function slideUndo() { const z = G.pz; if (z.anim.length || !z.hist.length) return; const h = z.hist.pop(); z.st = h.st; z.vis = h.vis; z.moves = h.moves; A.play('ui'); slideDraw(false); }
-
-  /* ---------- RELAY ---------- */
-  function startRelay(def) {
-    const z = G.pz, Pz = B.relayParse(def);
-    z.P = Pz; z.rot = B.relayStart(Pz); z.hist = []; z.par = def.par; z.unit = 'turns';
-    boardOpen(def, Pz.w, Pz.h); relayDraw(true);
-  }
-  function relayDraw(snap) {
-    const z = G.pz, Pz = z.P, on = B.relayPowered(Pz, z.rot), list = [];
-    Pz.cells.forEach((c, i) => {
-      const x = i % Pz.w, y = Math.floor(i / Pz.w), p = cpos(x, y);
-      if (c.c === 'A') list.push({ id: 'c' + i, kind: 'src', x: p.x, z: p.z });
-      else if (c.c === 'R') list.push({ id: 'c' + i, kind: 'dish', x: p.x, z: p.z, on: !!on[i] });
-      else if (c.c === '#') list.push({ id: 'c' + i, kind: 'rock', x: p.x, z: p.z, seed: i });
-      else if (c.base) list.push({ id: 'c' + i, kind: 'pipe', mask: c.base, fixed: !c.turn, x: p.x, z: p.z, rot: -z.rot[i] * Math.PI / 2, on: !!on[i] });
-    });
-    S.boardEntities(list, snap);
-    const lit = Pz.dishes.filter(i => on[i]).length;
-    setStats(`Turns <b>${z.moves}</b><span> · </span>Best possible <b>${z.par}</b><span> · </span>Dishes <b>${lit}/${Pz.dishes.length}</b>`);
-    return lit === Pz.dishes.length;
-  }
-  function relayClick(x, y) {
-    const z = G.pz, Pz = z.P; if (z.done || x < 0 || y < 0 || x >= Pz.w || y >= Pz.h) return;
-    const i = y * Pz.w + x, c = Pz.cells[i];
-    if (!c.turn) { if (c.base) { A.play('blocked'); toast('That link is bolted down.'); } return; }
-    z.hist.push(z.rot.slice()); z.rot[i]++; z.moves++; A.play('cell');
-    if (relayDraw(false)) { A.play('saved'); setTimeout(() => G.pz === z && winPuzzle(), 500); }
-  }
-
-  /* ---------- MIRROR ---------- */
-  function startMirror(def) {
-    const z = G.pz, Pz = B.mirrorParse(def);
-    z.P = Pz; z.ms = B.mirrorStart(Pz); z.hist = []; z.unit = 'flips';
-    const sol = B.mirrorSolve(Pz); z.par = sol ? sol.clicks : 9;
-    boardOpen(def, Pz.w, Pz.h); mirrorDraw(true);
-  }
-  function mirrorDraw(snap) {
-    const z = G.pz, Pz = z.P, tr = B.mirrorTrace(Pz, z.ms), list = [], mi = new Map(Pz.mirrors.map((i, k) => [i, k]));
-    for (let i = 0; i < Pz.w * Pz.h; i++) {
-      const x = i % Pz.w, y = Math.floor(i / Pz.w), p = cpos(x, y), ch = Pz.g[y][x];
-      if (ch === 'E') list.push({ id: 'c' + i, kind: 'emitter', x: p.x, z: p.z });
-      else if (ch === '#') list.push({ id: 'c' + i, kind: 'rock', x: p.x, z: p.z, seed: i + 3 });
-      else if (ch === 'I') list.push({ id: 'c' + i, kind: 'ice', x: p.x, z: p.z, hit: tr.hit.has(i) });
-      else if (ch === '*') list.push({ id: 'c' + i, kind: 'window', x: p.x, z: p.z, hit: tr.bad.has(i) });
-      else if (mi.has(i)) list.push({ id: 'c' + i, kind: 'mirror', x: p.x, z: p.z, rot: z.ms[mi.get(i)] ? -Math.PI / 4 : Math.PI / 4 });
-      else if (ch === 'F' || ch === 'B') list.push({ id: 'c' + i, kind: 'mirror', fixed: true, x: p.x, z: p.z, rot: ch === 'B' ? -Math.PI / 4 : Math.PI / 4 });
-    }
-    S.boardEntities(list, snap);
-    const lines = tr.paths.map(path => path.map((c, k) => {
-      if (c >= 0) { const p = cpos(c % Pz.w, Math.floor(c / Pz.w)); return [p.x, p.z]; }
-      const d = -1 - c, prev = path[k - 1], pp = cpos(prev % Pz.w + B.DX[d] * 0.8, Math.floor(prev / Pz.w) + B.DY[d] * 0.8); return [pp.x, pp.z];
-    }));
-    S.setBeams(lines, tr.bad.size ? 0xff6b5a : 0xffd166);
-    const won = tr.bad.size === 0 && Pz.ice.every(i => tr.hit.has(i));
-    setStats(`Flips <b>${z.moves}</b><span> · </span>Best possible <b>${z.par}</b><span> · </span>Ice melted <b>${Pz.ice.filter(i => tr.hit.has(i)).length}/${Pz.ice.length}</b>${tr.bad.size ? '<span> · </span><b style="color:#ff6b5a">Crew window hit!</b>' : ''}`);
-    return won;
-  }
-  function mirrorClick(x, y) {
-    const z = G.pz, Pz = z.P; if (z.done) return;
-    const k = Pz.mirrors.indexOf(y * Pz.w + x);
-    if (k < 0) { if (x >= 0 && y >= 0 && x < Pz.w && y < Pz.h && 'FB'.includes(Pz.g[y][x])) { A.play('blocked'); toast('That mirror is fixed in place.'); } return; }
-    z.hist.push(z.ms.slice()); z.ms[k] = 1 - z.ms[k]; z.moves++; A.play('cell');
-    if (mirrorDraw(false)) { A.play('saved'); setTimeout(() => G.pz === z && winPuzzle(), 700); }
-  }
-
-  /* ---------- FIT (jigsaw) ---------- */
-  function startFit(def) {
-    const z = G.pz, Pz = B.fitParse(def);
-    z.P = Pz; z.fs = B.fitStart(Pz); z.rots = (def.start || Pz.pieces.map(() => 0)).slice(); z.held = null; z.ghost = null; z.hist = [];
-    boardOpen(def, Pz.w, Math.max(Pz.h, 6), 9);
-    z.trayX = Pz.w + 1;
-    $('#b-rot').classList.remove('hidden');
-    fitDraw(true);
-  }
-  function traySlot(k) { const z = G.pz; return { x: z.trayX + (k % 2) * 4.5, y: Math.floor(k / 2) * 3.2 }; }
-  function fitDraw(snap) {
-    const z = G.pz, Pz = z.P, list = [];
-    for (let y = 0; y < Pz.h; y++) for (let x = 0; x < Pz.w; x++) { const t = Pz.g[y][x]; if (t !== '.') { const p = cpos(x, y); list.push({ id: 'g' + x + '_' + y, kind: 'cell', t, x: p.x, z: p.z }); } }
-    Pz.pieces.forEach((pc, k) => {
-      const placed = z.fs.placed[k], held = z.held === k;
-      const r = placed ? placed.r : z.rots[k], cells = B.fitRotate(pc, r);
-      let ax, ay, yy = 0.6;
-      if (placed) { ax = placed.x; ay = placed.y; }
-      else if (held && z.ghost) { ax = z.ghost.x; ay = z.ghost.y; yy = 3.5; }
-      else { const s = traySlot(k); ax = s.x; ay = s.y; yy = held ? 3 : 0.6; }
-      const p = cpos(ax, ay);
-      list.push({ id: 'p' + k, kind: 'piece', cells, x: p.x, z: p.z, y: yy, sel: held });
-    });
-    S.boardEntities(list, snap);
-    const done = z.fs.placed.filter(Boolean).length;
-    setStats(`Pieces placed <b>${done}/${Pz.pieces.length}</b><span> · </span>Wrong placements <b>${z.mistakes}</b>`);
-  }
-  function fitPick(k) { const z = G.pz; if (z.done) return; if (z.fs.placed[k]) { z.hist.push(JSON.stringify(z.fs.placed)); z.rots[k] = z.fs.placed[k].r; z.fs.placed[k] = null; } z.held = k; A.play('ui'); fitDraw(false); }
-  function fitRotate() { const z = G.pz; if (z.held === null) { toast('Pick up a piece first.'); return; } z.rots[z.held] = (z.rots[z.held] + 1) % 4; A.play('choice'); fitDraw(false); }
-  function fitPlace() {
-    const z = G.pz; if (z.held === null || !z.ghost) return;
-    const k = z.held, why = B.fitCheck(z.P, z.fs, k, z.ghost.x, z.ghost.y, z.rots[k]);
-    if (why === 'coast') { z.mistakes++; A.play('blocked'); S.shake(0.4); toast('The coastline doesn’t match: land must sit on land, ocean on ocean.', 'warn'); fitDraw(false); return; }
-    if (why) { A.play('blocked'); return; }
-    z.hist.push(JSON.stringify(z.fs.placed));
-    z.fs.placed[k] = { x: z.ghost.x, y: z.ghost.y, r: z.rots[k] }; z.held = null; A.play('dock');
-    fitDraw(false);
-    if (B.fitWon(z.P, z.fs)) { A.play('saved'); setTimeout(() => G.pz === z && winPuzzle(), 600); }
-  }
-  function fitHover(x, y) {
-    const z = G.pz; if (z.held === null) return;
-    const cells = B.fitRotate(z.P.pieces[z.held], z.rots[z.held]);
-    const w = Math.max(...cells.map(c => c.x)) + 1, h = Math.max(...cells.map(c => c.y)) + 1;
-    const gx = x - Math.floor((w - 1) / 2), gy = y - Math.floor((h - 1) / 2);
-    if (x < 0 || y < 0 || x >= z.P.w + 1 || y >= z.P.h + 1) { if (z.ghost) { z.ghost = null; fitDraw(false); } return; }
-    if (!z.ghost || z.ghost.x !== gx || z.ghost.y !== gy) { z.ghost = { x: gx, y: gy }; fitDraw(false); }
-  }
-  function fitClick(x, y) {
-    const z = G.pz, Pz = z.P;
-    // Clicked a tray piece?
-    for (let k = 0; k < Pz.pieces.length; k++) {
-      if (z.fs.placed[k]) continue;
-      const s = traySlot(k), cells = B.fitRotate(Pz.pieces[k], z.rots[k]);
-      if (cells.some(c => Math.round(s.x + c.x) === x && Math.round(s.y + c.y) === y) || (x >= s.x - 0.5 && x <= s.x + 3.5 && y >= s.y - 0.5 && y <= s.y + 2.5)) { if (z.held === k) { fitRotate(); } else { z.held = k; z.ghost = null; A.play('ui'); fitDraw(false); } return; }
-    }
-    if (z.held !== null) { fitHover(x, y); fitPlace(); return; }
-    // Clicked a placed piece? Lift it.
-    const occ = B.fitOccupancy(Pz, z.fs, -1);
-    if (x >= 0 && y >= 0 && x < Pz.w && y < Pz.h && occ[y * Pz.w + x] >= 0) fitPick(occ[y * Pz.w + x]);
-  }
-
-  /* ---------- TALK ---------- */
-  function startTalk(def) {
-    const z = G.pz;
-    $('#hud-obj').classList.remove('hidden'); setStats('Wrong answers <b>0</b>');
-    A.stopMusic(); A.startMusic('calm');
-    z.orbit = 0;
-    openDialogue(def.scene, win => { if (G.pz !== z) return; if (win) winPuzzle(); else toMap(def.level); });
-  }
-  function stepTalk(dt) {
-    const z = G.pz, d = z.def; z.orbit += dt;
-    S.camOrbit({ x: d.at.x, z: d.at.z, dist: 160, yaw: 0.6 + z.orbit * 0.04, pitch: 0.35, fov: 48, ease: 2 }, dt);
-    setStats(`Wrong answers <b>${z.mistakes}</b>`);
-  }
 
   /* ================= INPUT ================= */
   const KEY = { thrust: ['KeyW', 'ArrowUp'], retro: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'] };
@@ -1615,8 +1050,13 @@
     if (padEdge(gp, 0)) boardAction(); if (padEdge(gp, 1)) boardUndo(); if (padEdge(gp, 9)) togglePause();
     G.lastPad = gp.buttons.map(x => x.pressed);
   }
+  /* ---------- Mode hooks ----------
+   * X.on[type] = { key(code, e), dir(d), action(), undo(), reset(), pointer(e), move(e) }: all optional.
+   * Return true when handled, and the built-in behaviour below is skipped. */
+  const hook = (name, ...a) => { const h = G.pz && X.on[G.pz.type]; return !!(h && h[name] && h[name](...a)); };
   function boardDir(d) {
     const z = G.pz; if (!z || G.paused || modalOpen() || G.dlg) return;
+    if (hook('dir', d)) return;
     if (z.type === 'mend') mendMove(d);
     else if (z.type === 'slide') slideMove(d);
     else if (z.type === 'relay' || z.type === 'mirror' || z.type === 'fit') {
@@ -1627,6 +1067,8 @@
   }
   function boardAction() {
     const z = G.pz; if (!z || G.paused || modalOpen() || G.dlg) return;
+    if (hook('action')) return;
+    if (demoOn()) { demoNext(); return; }
     if (z.type === 'mend') mendMode(z.mode === 'pull' ? 'push' : 'pull');
     else if (z.type === 'slide') { if (z.canPull) { z.pull = !z.pull; A.play('ui'); slideDraw(false); } }
     else if (z.type === 'relay') relayClick(z.cur.x, z.cur.y);
@@ -1636,11 +1078,54 @@
   }
   function boardUndo() {
     const z = G.pz; if (!z || z.done) return;
+    if (hook('undo')) return;
     if (z.type === 'mend') mendUndo();
     else if (z.type === 'slide') slideUndo();
     else if (z.type === 'relay' && z.hist.length) { z.rot = z.hist.pop(); A.play('ui'); relayDraw(false); }
     else if (z.type === 'mirror' && z.hist.length) { z.ms = z.hist.pop(); A.play('ui'); mirrorDraw(false); }
     else if (z.type === 'fit' && z.hist.length) { z.fs.placed = JSON.parse(z.hist.pop()); z.held = null; A.play('ui'); fitDraw(false); }
+  }
+  /* ---------- menus by keyboard and gamepad ---------- */
+  const shown = el => el && !el.classList.contains('hidden');
+  /* The buttons in charge right now: the open dialog, a conversation's answers, or the screen. */
+  function menuRoot() {
+    if (modalOpen()) return $('#modal-layer .modal');
+    if (G.dlg) return G.dlg.typing || !$('#dialogue .choices button') ? null : $('#dialogue .choices');
+    if (G.cut || G.ret || (G.pz && !G.paused)) return null;
+    return ['#ending', '#hangar', '#ark', '#map', '#title-screen'].map(q => $(q)).find(shown) || null;
+  }
+  const menuItems = root => [...root.querySelectorAll('button:not(:disabled), input, select')].filter(b => b.offsetParent !== null);
+  function menuMove(d) {
+    const root = menuRoot(); if (!root) return;
+    const items = menuItems(root), cur = document.activeElement;
+    if (!items.includes(cur)) { const f = items.find(b => b.classList.contains('go') || b.classList.contains('primary')) || items[0]; if (f) f.focus(); return; }
+    const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = Infinity;
+    for (const b of items) {
+      if (b === cur) continue;
+      const r = b.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+      const along = dx * B.DX[d] + dy * B.DY[d], off = Math.abs(dx * B.DY[d]) + Math.abs(dy * B.DX[d]);
+      if (along > 4 && along + off * 2 < bs) { bs = along + off * 2; best = b; }
+    }
+    if (best) { best.focus(); A.play('hover'); } else root.scrollTop += B.DY[d] * 80;
+  }
+  /* Gamepad outside of play: d-pad or stick moves, A picks, B or Start goes back. */
+  function padMenu() {
+    const gp = pad(); if (!gp) return;
+    if (G.pz && !G.paused && !modalOpen() && !G.dlg && !G.ret) { G.padDir = -1; return; }   // the puzzle reads it
+    const edge = i => padEdge(gp, i), any = gp.buttons.some((_, i) => edge(i));
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, sd = Math.abs(ax) > 0.6 ? (ax > 0 ? 1 : 3) : Math.abs(ay) > 0.6 ? (ay > 0 ? 2 : 0) : -1;
+    let dir = sd !== G.padDir ? sd : -1; G.padDir = sd;
+    [12, 15, 13, 14].forEach((b, d) => { if (edge(b)) dir = d; });
+    const ok = edge(0), back = edge(1) || edge(9);
+    G.lastPad = gp.buttons.map(x => x.pressed);
+    if (G.scene === 'title' && shown($('#press-start'))) { if (any) begin(); return; }
+    if (G.ret) { if (any) endReturn(); return; }
+    if (G.cut && !modalOpen()) { if (ok) { V.stop(); nextCutLine(); } else if (back) endCutscene(); return; }
+    if (dir >= 0) menuMove(dir);
+    const root = menuRoot(), cur = document.activeElement;
+    if (ok) { if (G.dlg && !root) advanceDialogue(); else if (root && menuItems(root).includes(cur)) cur.click(); else if (root) menuMove(2); }
+    else if (back && modalOpen() && $('#modal-layer [data-close]')) closeModal();
+    else if (back && arkView.on && G.scene === 'ark') arkLook(false);
   }
   window.addEventListener('keydown', e => {
     if (G.scene === 'title' && !$('#press-start').classList.contains('hidden')) { begin(); e.preventDefault(); return; }
@@ -1667,10 +1152,12 @@
       if (G.pz) { togglePause(); e.preventDefault(); }
       return;
     }
+    if (code.indexOf('Arrow') === 0 && menuRoot()) { menuMove(DIRKEY[code]); e.preventDefault(); return; }
     if (code === 'KeyM') { settings.muted = !settings.muted; saveSettings(); applySettings(); toast(settings.muted ? 'Sound off' : 'Sound on'); return; }
     if (modalOpen() || G.dlg) return;
     const z = G.pz;
     if (z && !G.paused && !G.keys[code]) {
+      if (hook('key', code, e)) { e.preventDefault(); return; }
       if (code === 'KeyP') { togglePause(); return; }
       if (code === 'KeyH') { showHint(); return; }
       if (code === 'KeyR') { if (z.type === 'flight' || z.type === 'scan' || z.type === 'beacon') restartPuzzle(); else boardReset(); return; }
@@ -1692,14 +1179,16 @@
       }
     }
     G.keys[code] = true;
-    if (code === 'Tab' || code === 'Space' || code.indexOf('Arrow') === 0) e.preventDefault();
+    // Only while playing: on menus Tab, Space and the arrows belong to the buttons.
+    if (z && !G.paused && (code === 'Tab' || code === 'Space' || code.indexOf('Arrow') === 0)) e.preventDefault();
   });
   window.addEventListener('keyup', e => { G.keys[e.code] = false; });
   window.addEventListener('blur', () => { G.keys = {}; });
   function boardReset() {
     const z = G.pz; if (!z || z.done) return;
+    if (hook('reset')) return;
     if (z.type === 'mend') { mendReset(); return; }
-    if (z.type === 'slide') { z.st = B.slideStart(z.P); z.vis = z.P.chunks.map((c, i) => ({ id: 'k' + i, cell: c, locked: false })); z.hist = []; z.moves = 0; z.anim = []; slideDraw(false); }
+    if (z.type === 'slide') { z.st = B.slideStart(z.P); z.vis = z.P.chunks.map((c, i) => ({ id: 'k' + i, cell: c, locked: false })); z.hist = []; z.moves = 0; z.anim = []; slideDraw(false); slideCheck(false); }
     else if (z.type === 'relay') { z.rot = B.relayStart(z.P); z.hist = []; z.moves = 0; relayDraw(false); }
     else if (z.type === 'mirror') { z.ms = B.mirrorStart(z.P); z.hist = []; z.moves = 0; mirrorDraw(false); }
     else if (z.type === 'fit') { z.fs = B.fitStart(z.P); z.held = null; z.hist = []; fitDraw(false); }
@@ -1713,6 +1202,7 @@
     if (G.ret) { endReturn(); return; }
     const z = G.pz; if (!z || G.paused || modalOpen() || G.dlg) return;
     if (z.type === 'mend' && MV.inHomecoming()) { MV.skipHome(); return; }
+    if (hook('pointer', e)) return;
     if (z.type === 'beacon') { const p = S.pick(e.clientX, e.clientY); if (!p) return; let best = -1, bd = 30; z.def.pads.forEach((q, i) => { const d = hyp(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = i; } }); if (best >= 0) toggleBeacon(best); return; }
     const c = boardCellFromEvent(e); if (!c) return;
     if (e.button === 2 && z.type === 'fit') { fitRotate(); return; }
@@ -1732,7 +1222,7 @@
     }
   });
   canvasEl.addEventListener('pointermove', e => {
-    const z = G.pz; if (!z) return;
+    const z = G.pz; if (!z || hook('move', e)) return;
     if (z.type === 'mend') {
       // Point in line with the tug to preview that move (a click makes it).
       const t = MV.tugCell(), c = t && boardCellFromEvent(e); let d = -1;
@@ -1780,6 +1270,7 @@
       <button class="btn" id="p-hint">Show a hint</button>
       <button class="btn" id="p-restart">Restart puzzle</button>
       ${canSkip() ? '<button class="btn" id="p-skip">Skip this puzzle</button>' : ''}
+      ${SG.Films && SG.Films[z.id] ? '<button class="btn" id="p-film">Watch the film again</button>' : ''}
       <button class="btn" id="p-how">How to play</button>
       <button class="btn" id="p-opt">Options</button>
       <button class="btn" id="p-map">Back to the map</button></div>
@@ -1788,6 +1279,7 @@
     m.querySelector('#p-hint').onclick = () => { closeModal(); showHint(); };
     m.querySelector('#p-restart').onclick = () => { closeModal(true); G.paused = false; A.resume(); restartPuzzle(); };
     const sk = m.querySelector('#p-skip'); if (sk) sk.onclick = () => skipPuzzle();
+    const fm = m.querySelector('#p-film'); if (fm) fm.onclick = () => { const id = z.id; closeModal(true); G.paused = false; A.resume(); if (G.dlg) endDialogueSilently(); playFilm(id, () => startPuzzle(id, true)); };
     m.querySelector('#p-how').onclick = () => { closeModal(true); howToModal(() => { G.paused = false; togglePause(); }); };
     m.querySelector('#p-opt').onclick = () => { closeModal(true); optionsModal(() => { G.paused = false; togglePause(); }); };
     m.querySelector('#p-map').onclick = () => { closeModal(true); G.paused = false; A.resume(); if (G.dlg) endDialogueSilently(); toMap(PZ[z.id].level); };
@@ -1798,15 +1290,16 @@
       <p>Earth broke into 28 pieces. Every piece you bring home is a puzzle. Solve puzzles to earn stars and XP, level up your pilot, and pick skills that open new ways through.</p>
       <div class="how">
         <div><h3>◈ Mending puzzles</h3><p>Arrow keys or WASD (or click a cell in line with your tug): you drift until something stops you. Hit a piece and it drifts on. Pieces weld when their coastlines line up. <kbd>E</kbd> switches the tractor between PUSH (cyan) and PULL (amber). Point at a direction to preview the move. <kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint from where you are.</p>${G.pz ? '' : '<button class="btn" id="how-train">Replay flight school</button>'}</div>
-        <div><h3>➤ Flying puzzles</h3><p><kbd>W</kbd>/<kbd>↑</kbd> thrust · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> turn · <kbd>S</kbd>/<kbd>↓</kbd> retro thrusters · <kbd>E</kbd> clamp, let go or scan · <kbd>Tab</kbd> zoom out. No brakes in space: to stop, push the other way. The dotted line shows where you’ll drift.</p></div>
-        <div><h3>⇄ Sliding puzzles</h3><p>Arrow keys or WASD (or click a cell in line): your tug slides until something stops it, and a chunk you hit slides on. Get every chunk into a glowing clamp. <kbd>E</kbd> switches the tractor to PULL when you have one. <kbd>Z</kbd> undo · <kbd>R</kbd> reset.</p></div>
+        <div><h3>➤ Flying puzzles</h3><p><kbd>W</kbd>/<kbd>↑</kbd> thrust · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> turn · <kbd>S</kbd>/<kbd>↓</kbd> retro thrusters · <kbd>E</kbd> clamp, let go or scan · <kbd>Tab</kbd> zoom out. No brakes in space: to stop, push the other way. The dotted line shows where you’ll drift.</p>${G.pz ? '' : '<button class="btn" id="how-fly">Replay flying lesson</button>'}</div>
+        <div><h3>⇄ Sliding puzzles</h3><p>Arrow keys or WASD (or click a cell in line): your tug slides until something stops it, and a chunk you hit slides on. Get every chunk into a glowing clamp. <kbd>E</kbd> switches between PUSH and PULL. <kbd>Z</kbd> undo · <kbd>R</kbd> reset.</p></div>
         <div><h3>⌁ Signal and ◩ light puzzles</h3><p>Click a link to turn it, or a mirror to flip it (keyboard: arrows and <kbd>Space</kbd>). Fewer moves earn more stars.</p></div>
         <div><h3>▦ Jigsaw</h3><p>Click a piece, turn it with <kbd>Q</kbd>/<kbd>E</kbd> or right-click, and click the map to place it. Land must sit on land and ocean on ocean.</p></div>
-        <div><h3>✺ Gravity puzzles</h3><p>Click pads to place up to two gravity beacons, check the preview line, then Launch.</p></div>
-        <div><h3>✦ Conversations</h3><p>Pick answers with the mouse or keys <kbd>1</kbd>–<kbd>4</kbd>. Greyed-out answers need a higher skill. Wrong answers cost stars, never the game.</p></div>
+        <div><h3>✺ Gravity puzzles</h3><p>Click pads to place gravity beacons, check the preview line, then Launch.</p></div>
+        <div><h3>✦ Conversations</h3><p>Talk to people, gather clues, then work out the answer. Mouse, or arrow keys and <kbd>Enter</kbd>. Wrong answers cost stars. Skills help, but you never need them.</p></div>
         <div><h3>Stuck?</h3><p><kbd>H</kbd> shows a hint. Every failed try shows the next one. After a couple of tries you can skip a puzzle and come back later. <kbd>Esc</kbd> pauses.</p></div>
       </div>`, { cls: 'wide', onClose: after });
     const tb = $('#how-train'); if (tb) tb.onclick = () => { A.play('ui'); closeModal(true); hideAll(); startTraining(null); };
+    const fb = $('#how-fly'); if (fb) fb.onclick = () => { A.play('ui'); closeModal(true); G.trainAfter = null; startPuzzle('flyschool'); };
   }
   function optionsModal(after) {
     const sl = (id, label, v) => `<label class="opt"><span>${label}</span><input type="range" id="${id}" min="0" max="1" step="0.05" value="${v}"></label>`;
@@ -1871,7 +1364,9 @@
       if (!S.ready()) return;
     }
     if (!S.ready()) return;
+    padMenu();
     const z = G.pz;
+    if (z && !G.paused && !G.ret) stepSkip();
     H3.level(V.level()); H3.frame(dt);
     if (G.flash > 0) { G.flash = Math.max(0, G.flash - dt * 0.8); $('#flash').style.opacity = (G.flash * 0.95).toFixed(3); }
     S.earthDim(z && z.type === 'mend' && !z.done && !G.ret ? 0.3 : 1);
@@ -1890,7 +1385,8 @@
     } else if (!z) {
       attract += dt;
       const wide = innerWidth > 900;
-      if (G.scene === 'ark') {
+      if (G.scene === 'hangar') stepHangar(dt);
+      else if (G.scene === 'ark') {
         // The Ark, off to the right of the panel on wide screens (look past it, to its left).
         if (arkView.on) {
           // Looking outside: the player orbits; it drifts on its own while nobody's dragging.
@@ -1920,6 +1416,60 @@
     if (G.scene === 'map') placePinLabel();
   }
 
+  /* ================= PARTS =================
+   * Each puzzle type's code lives in its own play-*.js file and gets X: everything it may use from here. */
+  const X = { get save() { return save; }, on: {}, $, DIRN: ['Up', 'Right', 'Down', 'Left'], playFilm, hook, SG, P, B, M, MV, F, Wd, C, S, A, L, V, H3, K, THREE_CDN, THREE_LOCAL, THREE_URLS, esc, clamp, hyp, fmt, wait, PZ, pieceIndex, SAVE_KEY, SET_KEY, load, store, freshSave, persist, settings, saveSettings, applySettings, G, toast, showTipBox, tip, hideTip, callout, banner, setWarn, setPrompt, avatar, showPerson, speak, stars, pips, openModal, closeModal, modalOpen, isTouch, loadScript, boot, toPress, begin, buildTitleMenu, titleEarth, titleAction, confirmNew, hideTitle, toTitle, hideAll, newGame, backgroundPicker, levelStrip, startLevel, levelCard, TYPE_ICON, TYPE_NAME, countHome, refreshEarth, isDone, lvList, unlockedIn, nextPuzzle, toMap, buildMap, toArk, arkView, arkLook, shipSvg, buildArk, arkTalk, confirmCommit, scrollFresh, mapPins, briefModal, startPuzzle, keysLine, endPuzzle, restartPuzzle, starLine, earnedStars, showHint, canSkip, stepSkip, askSkip, failPuzzle, skipPuzzle, winPuzzle, showResults, pitchFor, pinFor, returnShot, mapFrame, fitDist, stepReturn, endReturn, pinLabel, placePinLabel, resultLine, afterPuzzle, levelComplete, showEnding, addXP, checkLevel, levelUpModal, openDialogue, reqOk, reqText, showLine, stepDialogue, renderChoices, goTo, choose, advanceDialogue, endDialogue, earthAll, MOON, PALLAS, SHOTS, playCutscene, nextCutLine, readTime, stepCutscene, endCutscene, briefing, endBriefing, briefingClosed, startText, stepBriefing, quizHtml, bindQuiz, notesModal, boardOpen, cpos, stepBoard, modeText, setStats, KEY, DIRKEY, readInput, pad, padEdge, readPadBoard, boardDir, boardAction, boardUndo, shown, menuRoot, menuItems, menuMove, padMenu, boardReset, canvasEl, boardCellFromEvent, arkDragEnd, togglePause, endDialogueSilently, howToModal, optionsModal, aboutModal, levelsModal, frame, step, startFlight, schoolStep, schoolWin, stepFlight, label, startBeacon, beaconPreview, toggleBeacon, launchBeacon, stepBeacon, startMend, mendMode, mendBrace, mendMove, mendUndo, mendReset, mendHint, startTraining, demoOn, demoNext, trainEnd, boardInsets, stepMend, startSlide, slideDraw, slideMove, stepSlide, slideUndo, slideCheck, slideHint, startRelay, relayDraw, relayClick, startMirror, mirrorDraw, mirrorClick, startFit, fitDraw, fitPick, fitRotate, fitPlace, fitHover, fitClick, startTalk, stepTalk };
+  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk']) part[k] = SG.Play[k](X);
+  // from play-flight.js
+  function startFlight(...a) { return part.flight.startFlight(...a); }
+  function schoolStep(...a) { return part.flight.schoolStep(...a); }
+  function schoolWin(...a) { return part.flight.schoolWin(...a); }
+  function stepFlight(...a) { return part.flight.stepFlight(...a); }
+  function label(...a) { return part.flight.label(...a); }
+  function startBeacon(...a) { return part.flight.startBeacon(...a); }
+  function beaconPreview(...a) { return part.flight.beaconPreview(...a); }
+  function toggleBeacon(...a) { return part.flight.toggleBeacon(...a); }
+  function launchBeacon(...a) { return part.flight.launchBeacon(...a); }
+  function stepBeacon(...a) { return part.flight.stepBeacon(...a); }
+  // from play-mend.js
+  function startMend(...a) { return part.mend.startMend(...a); }
+  function mendMode(...a) { return part.mend.mendMode(...a); }
+  function mendBrace(...a) { return part.mend.mendBrace(...a); }
+  function mendMove(...a) { return part.mend.mendMove(...a); }
+  function mendUndo(...a) { return part.mend.mendUndo(...a); }
+  function mendReset(...a) { return part.mend.mendReset(...a); }
+  function mendHint(...a) { return part.mend.mendHint(...a); }
+  function startTraining(...a) { return part.mend.startTraining(...a); }
+  function demoOn(...a) { return part.mend.demoOn(...a); }
+  function demoNext(...a) { return part.mend.demoNext(...a); }
+  function trainEnd(...a) { return part.mend.trainEnd(...a); }
+  function boardInsets(...a) { return part.mend.boardInsets(...a); }
+  function stepMend(...a) { return part.mend.stepMend(...a); }
+  // from play-boards.js
+  function startSlide(...a) { return part.boards.startSlide(...a); }
+  function slideDraw(...a) { return part.boards.slideDraw(...a); }
+  function slideMove(...a) { return part.boards.slideMove(...a); }
+  function stepSlide(...a) { return part.boards.stepSlide(...a); }
+  function slideUndo(...a) { return part.boards.slideUndo(...a); }
+  function slideCheck(...a) { return part.boards.slideCheck(...a); }
+  function slideHint(...a) { return part.boards.slideHint(...a); }
+  function startRelay(...a) { return part.boards.startRelay(...a); }
+  function relayDraw(...a) { return part.boards.relayDraw(...a); }
+  function relayClick(...a) { return part.boards.relayClick(...a); }
+  function startMirror(...a) { return part.boards.startMirror(...a); }
+  function mirrorDraw(...a) { return part.boards.mirrorDraw(...a); }
+  function mirrorClick(...a) { return part.boards.mirrorClick(...a); }
+  function startFit(...a) { return part.boards.startFit(...a); }
+  function fitDraw(...a) { return part.boards.fitDraw(...a); }
+  function fitPick(...a) { return part.boards.fitPick(...a); }
+  function fitRotate(...a) { return part.boards.fitRotate(...a); }
+  function fitPlace(...a) { return part.boards.fitPlace(...a); }
+  function fitHover(...a) { return part.boards.fitHover(...a); }
+  function fitClick(...a) { return part.boards.fitClick(...a); }
+  // from play-talk.js
+  function startTalk(...a) { return part.talk.startTalk(...a); }
+  function stepTalk(...a) { return part.talk.stepTalk(...a); }
+
   /* ---------- wiring ---------- */
   $('#press-start').addEventListener('click', begin);
   $('#loader').addEventListener('click', () => { if (G.loaded) L.finish(); });
@@ -1928,10 +1478,11 @@
   $('#dialogue').addEventListener('click', e => {
     if (e.target.closest('button')) return;
     if (G.cut) { V.stop(); nextCutLine(); return; }
-    if (G.brief) { if (G.pz && G.pz.waiting) G.pz.waiting = false; endBriefing(); return; }
+    if (G.brief) { endBriefing(); return; }
     advanceDialogue();
   });
   $('#btn-pause').addEventListener('click', () => togglePause());
+  $('#btn-skip').addEventListener('click', () => { A.play('ui'); askSkip(); });
   $('#btn-map').addEventListener('click', () => { G.far = !G.far; });
   $('#btn-sound').addEventListener('click', () => { settings.muted = !settings.muted; saveSettings(); applySettings(); $('#btn-sound').classList.toggle('off', settings.muted); });
   $('#m-notes').onclick = () => { A.play('ui'); notesModal(); };
@@ -1942,11 +1493,12 @@
   $('#ark-look').onclick = () => { A.play('ui'); arkLook(true); };
   $('#ark-back').onclick = () => { A.play('ui'); arkLook(false); };
   $('#ark-map').onclick = () => { A.play('ui'); toMap(save.level); };
+  $('#ark-hangar').onclick = $('#m-hangar').onclick = () => { A.play('ui'); toHangar(); };
   $('#ark-title').onclick = () => { A.play('ui'); toTitle(); };
   window.addEventListener('resize', () => { S.resize(); L.resize(); if (H3.ready) H3.resize(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !G.noAutoPause && G.pz && !G.paused && !G.dlg) togglePause(true); });
   // Test hooks for automated checks.
-  Object.assign(window.PIECES, { playCutscene, nextCutLine, endCutscene, startLevel, tick: (n, dt) => { for (let i = 0; i < n; i++) step(dt || 1 / 60); }, startPuzzle, toMap, toTitle, newGame, slideMove, mendMove, mendUndo, mendReset, relayClick, mirrorClick, fitClick, fitPick, fitRotate, fitPlace, fitHover, toggleBeacon, launchBeacon, choose, advanceDialogue, winPuzzle, endReturn, showHint, refreshEarth, startTraining, boardAction, mendHint, toArk, mendBrace, setToolTest: t => { G.toolTest = t || null; } });
+  Object.assign(window.PIECES, { toHangar, winPuzzle, playCutscene, nextCutLine, endCutscene, startLevel, tick: (n, dt) => { for (let i = 0; i < n; i++) step(dt || 1 / 60); }, startPuzzle: (id, film) => startPuzzle(id, !film), playFilm, toMap, toTitle, newGame, slideMove, mendMove, mendUndo, mendReset, relayClick, mirrorClick, fitClick, fitPick, fitRotate, fitPlace, fitHover, toggleBeacon, launchBeacon, choose, advanceDialogue, winPuzzle, endReturn, showHint, refreshEarth, startTraining, boardAction, mendHint, toArk, mendBrace, setToolTest: t => { G.toolTest = t || null; } });
   Object.defineProperty(window.PIECES, 'save', { get: () => save, configurable: true });   // tests read the live save
   boot();
 })();

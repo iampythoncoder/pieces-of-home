@@ -395,9 +395,9 @@
       const band = 0.07 * Math.exp(-Math.pow(A / 0.1, 2)) - 0.09 * Math.exp(-Math.pow((A - 0.28) / 0.1, 2)) + 0.07 * Math.exp(-Math.pow((A - 0.62) / 0.12, 2)) - 0.12 * smooth(0.85, 1, A);
       for (let x = 0; x < w; x++) {
         const px = cl * cosL[x], pz = cl * sinL[x];
-        const wv = noise3(px * 2 + 4, sl * 2 + 8, pz * 2 + 1) - 0.5;
-        const n = fbm3(px * 2.8 + wv * 1.4 + 20, sl * 5.6 + 3, pz * 2.8 - wv * 1.4, 5, 0.52);
-        const v = Math.pow(smooth(0.5, 0.74, n + band), 1.15) * 255, k = (y * w + x) * 4;
+        const wv = noise3(px * 2 + 4, sl * 2 + 8, pz * 2 + 1) - 0.5, w2 = noise3(px * 7 + 14, sl * 7 + 3, pz * 7 + 9) - 0.5;
+        const n = fbm3(px * 2.8 + wv * 1.4 + w2 * 0.35 + 20, sl * 5.0 + 3 + w2 * 0.5, pz * 2.8 - wv * 1.4 + w2 * 0.35, 8, 0.58);
+        const v = Math.pow(smooth(0.5, 0.70, n + band), 1.1) * 255, k = (y * w + x) * 4;
         d[k] = d[k + 1] = d[k + 2] = v; d[k + 3] = 255;
       }
       if ((y & 15) === 15) yield;

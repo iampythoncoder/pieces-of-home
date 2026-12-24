@@ -29,6 +29,15 @@
     const lerp = (a, b, t) => a + (b - a) * t;
     const lin = hex => new T.Color(hex).convertSRGBToLinear();
     const cssOf = hex => '#' + new T.Color(hex).getHexString();
+    /* The accent is a light neon: right for glowing lines, washed out as paint beside white.
+     * So big painted areas use a deeper shade of the same hue, and lettering picks whichever
+     * of white or graphite reads on it. */
+    function paintShade(hex) {
+      const h = new T.Color(hex).getHSL({}), d = h.h * 360, c = new T.Color();
+      // Greens stay strong when dark; reds, oranges and violets need more light or they turn brown, red or navy.
+      c.setHSL(h.h, Math.max(0.9, h.s), d < 18 || d > 300 ? 0.58 : d < 65 ? 0.47 : d > 235 ? 0.55 : d > 170 ? 0.36 : 0.31);
+      return { css: '#' + c.getHexString(), light: 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.5 };
+    }
     function M(p, r, s) {
       const q = new T.Quaternion();
       if (r) q.setFromEuler(new T.Euler(r[0] || 0, r[1] || 0, r[2] || 0, r[3] || 'XYZ'));
@@ -183,7 +192,8 @@
       spine: [776, 712, 248, 96],
       white: [520, 816, 248, 96],
       graphite: [776, 816, 248, 96],
-      wing: [520, 920, 504, 96],
+      wing: [520, 920, 248, 96],
+      claw: [776, 920, 248, 96],
     };
     function region(geo, name) {
       const r = REG[name], uv = geo.attributes.uv, pad = 3;
@@ -253,7 +263,7 @@
       c.restore();
     }
 
-    function paintHull(c, e, A) {
+    function paintHull(c, e, A, P, INK) {
       const R = REG.hull, X = u => R[0] + u * R[2], Y = v => R[1] + (1 - v) * R[3];
       const poly = (ctx, pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
       const band = (f0, f1, u0, u1) => { const pts = []; for (let i = 0; i <= 48; i++) { const u = u0 + (u1 - u0) * i / 48; pts.push([u, f0(u)]); } for (let i = 48; i >= 0; i--) { const u = u0 + (u1 - u0) * i / 48; pts.push([u, f1(u)]); } return pts; };
@@ -269,22 +279,28 @@
       // Graphite engine section, cut in a V on top.
       const V = [[-0.01, -0.02], [0.075, -0.02], [0.075, 0.2], [0.14, 0.5], [0.075, 0.8], [0.075, 1.02], [-0.01, 1.02]];
       poly(c, V, GRAPH);
+      // The livery: one broad panel of paint over the deck. It starts at the V, runs either
+      // side of the canopy and tapers to the anti-glare panel.
+      const edge = u => (u < 0.4 ? 0.155 : 0.155 - 0.085 * smooth(0.4, 0.84, u));
+      const deck = [[0.14, 0.5], [0.1065, 0.345]];
+      for (let i = 0; i <= 20; i++) { const u = 0.115 + 0.72 * i / 20; deck.push([u, 0.5 - edge(u)]); }
+      for (let i = 20; i >= 0; i--) { const u = 0.115 + 0.72 * i / 20; deck.push([u, 0.5 + edge(u)]); }
+      deck.push([0.1065, 0.655]);
+      poly(c, deck, P); e.globalAlpha = 0.16; poly(e, deck, P); e.globalAlpha = 1;
+      for (const sg of [1, -1]) { // white pinstripe just inside the edge, graphite one just outside
+        poly(c, band(u => 0.5 + sg * (edge(u) - 0.02), u => 0.5 + sg * (edge(u) - 0.013), 0.125, 0.8), WHITE);
+        poly(c, band(u => 0.5 + sg * (edge(u) + 0.008), u => 0.5 + sg * (edge(u) + 0.013), 0.115, 0.82), GRAPH);
+      }
       // Accent seam along the V (glows).
-      for (const ctx of [c, e]) { ctx.strokeStyle = A; ctx.lineWidth = 3; ctx.globalAlpha = ctx === e ? 0.9 : 1; ctx.beginPath(); ctx.moveTo(X(0.075), Y(0.2)); ctx.lineTo(X(0.14), Y(0.5)); ctx.lineTo(X(0.075), Y(0.8)); ctx.stroke(); ctx.globalAlpha = 1; }
+      for (const ctx of [c, e]) { ctx.strokeStyle = A; ctx.lineWidth = 4; ctx.globalAlpha = ctx === e ? 0.9 : 1; ctx.beginPath(); ctx.moveTo(X(0.075), Y(0.2)); ctx.lineTo(X(0.14), Y(0.5)); ctx.lineTo(X(0.075), Y(0.8)); ctx.stroke(); ctx.globalAlpha = 1; }
       // Anti-glare panel ahead of the canopy.
       poly(c, [[0.835, 0.43], [0.905, 0.42], [0.905, 0.58], [0.835, 0.57]], GRAPH);
-      // Accent stripe on each flank, a graphite pinstripe above it.
-      const s0 = 0.075, s1 = 0.905;
-      const st1 = band(vb, u => vb(u) + 0.026, s0, s1), st2 = band(u => 1 - vb(u) - 0.026, u => 1 - vb(u), s0, s1);
-      poly(c, st1, A); poly(c, st2, A);
-      e.globalAlpha = 0.5; poly(e, st1, A); poly(e, st2, A); e.globalAlpha = 1;
-      poly(c, band(u => vb(u) + 0.034, u => vb(u) + 0.04, s0 + 0.03, s1 - 0.04), GRAPH);
-      poly(c, band(u => 1 - vb(u) - 0.04, u => 1 - vb(u) - 0.034, s0 + 0.03, s1 - 0.04), GRAPH);
-      // Twin go-fast stripes down the top deck, pointed at the front.
-      for (const sg of [1, -1]) {
-        const a = 0.5 + sg * 0.07, b = 0.5 + sg * 0.125;
-        poly(c, [[0.165, a], [0.6, a], [0.64, (a + b) / 2 + sg * 0.004], [0.6, b], [0.175, b]], A);
-        e.globalAlpha = 0.55; poly(e, [[0.165, a], [0.6, a], [0.64, (a + b) / 2], [0.6, b], [0.175, b]], A); e.globalAlpha = 1;
+      // A wedge of paint along each flank, deep at the tail, with a glowing line on its top edge.
+      const s0 = 0.075, s1 = 0.905, deep = u => 0.052 - 0.03 * smooth(0.1, 0.85, u);
+      for (const m of [v => v, v => 1 - v]) {
+        const wedge = band(u => m(vb(u)), u => m(vb(u) + deep(u)), s0, s1), line = band(u => m(vb(u) + deep(u)), u => m(vb(u) + deep(u) + 0.007), s0, s1);
+        poly(c, wedge, P); e.globalAlpha = 0.16; poly(e, wedge, P); e.globalAlpha = 1;
+        poly(c, line, A); e.globalAlpha = 0.8; poly(e, line, A); e.globalAlpha = 1;
       }
       // Hazard band around the nose, then a graphite nose cap.
       hazard(c, X(0.905), R[1], X(0.955) - X(0.905), R[3], 22, false);
@@ -310,14 +326,14 @@
       c.save(); c.translate(X(0.24), Y(0.615)); c.rotate(PI); c.fillText('NO STEP', 0, 0); c.restore();
       // Hull number on the top deck (reads across the ship, seen from behind) and both flanks.
       const xT = -0.58, xS = 0.53;
-      decalText(c, 'W-07', X(hullU(xT)), Y(0.5), PI / 2, pxV(xT, true), pxU, 0.3, GRAPH, null);
-      decalText(c, 'W-07', X(hullU(xS)), Y(0.307), 0, pxU, pxV(xS, true), 0.17, GRAPH, null);
-      decalText(c, 'W-07', X(hullU(xS)), Y(0.693), PI, pxU, pxV(xS, true), 0.17, GRAPH, null);
+      decalText(c, 'W-07', X(hullU(xT)), Y(0.5), PI / 2, pxV(xT, true), pxU, 0.3, INK, null);
+      decalText(c, 'W-07', X(hullU(xS)), Y(0.318), 0, pxU, pxV(xS, true), 0.17, GRAPH, null);
+      decalText(c, 'W-07', X(hullU(xS)), Y(0.682), PI, pxU, pxV(xS, true), 0.17, GRAPH, null);
       // Ship name under the stripe, on the graphite.
       decalText(c, 'MENDER', X(hullU(0.25)), Y(0.2), 0, pxU, pxV(0.25, false), 0.07, WHITE2, null, 700);
       decalText(c, 'MENDER', X(hullU(0.25)), Y(0.8), PI, pxU, pxV(0.25, false), 0.07, WHITE2, null, 700);
       // Little Earth emblem on each flank (the tug's whole job).
-      for (const v of [0.31, 0.69]) {
+      for (const v of [0.322, 0.678]) {
         const cx = X(hullU(-0.12)), cy = Y(v), rx = 0.085 * pxU, ry = 0.085 * pxV(-0.12, true);
         c.fillStyle = '#1f5fa8'; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, PI * 2); c.fill();
         c.fillStyle = '#3f9a4a'; c.beginPath(); c.ellipse(cx - rx * 0.25, cy - ry * 0.2, rx * 0.4, ry * 0.32, 0.4, 0, PI * 2); c.fill();
@@ -340,22 +356,29 @@
       for (let i = 0; i < 70; i++) { const y = R[1] + rnd() * R[3], x = X(0.1 + rnd() * 0.75), L = 20 + rnd() * 70; c.strokeStyle = `rgba(20,18,16,${0.04 + rnd() * 0.06})`; c.lineWidth = 1 + rnd() * 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - L, y + (rnd() - 0.5) * 3); c.stroke(); }
       c.restore(); e.restore();
     }
-    function paintPod(c, e, A) {
+    function paintPod(c, e, A, P, INK) {
       const R = REG.pod, X = s => R[0] + s * R[2], Y = t => R[1] + (1 - t) * R[3];
+      const poly = (ctx, pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
       c.save(); c.beginPath(); c.rect(R[0], R[1], R[2], R[3]); c.clip();
+      e.save(); e.beginPath(); e.rect(R[0], R[1], R[2], R[3]); e.clip();
       c.fillStyle = WHITE; c.fillRect(R[0], R[1], R[2], R[3]);
-      c.fillStyle = GRAPH; c.fillRect(R[0], Y(0.215), R[2], Y(0) - Y(0.215)); c.fillRect(R[0], Y(1), R[2], Y(0.785) - Y(1));
+      // A block of paint over the back, its front edge raked into an arrow that points forward.
+      const slab = d => [[0, 0], [0.42 + d, 0], [0.62 + d, 0.5], [0.42 + d, 1], [0, 1]];
+      poly(c, slab(0.075), P); poly(c, slab(0.03), WHITE); poly(c, slab(0), P);
+      e.globalAlpha = 0.16; poly(e, slab(0), P); e.globalAlpha = 1;
+      // Graphite belly, tail and lip.
+      c.fillStyle = GRAPH; c.fillRect(R[0], Y(0.2), R[2], Y(0) - Y(0.2)); c.fillRect(R[0], Y(1), R[2], Y(0.8) - Y(1));
       c.fillRect(R[0], R[1], X(0.1) - R[0], R[3]); c.fillRect(X(0.9), R[1], R[2], R[3]);
-      for (const ctx of [c, e]) { ctx.fillStyle = A; ctx.globalAlpha = ctx === e ? 0.6 : 1; ctx.fillRect(X(0.8), R[1], X(0.85) - X(0.8), R[3]); ctx.globalAlpha = 1; }
-      c.fillStyle = A; c.fillRect(X(0.1), Y(0.245), X(0.8) - X(0.1), Y(0.215) - Y(0.245)); c.fillRect(X(0.1), Y(0.785), X(0.8) - X(0.1), Y(0.755) - Y(0.785));
-      // Forward-pointing chevrons on top.
-      c.fillStyle = A;
-      for (const s of [0.6, 0.67]) { c.beginPath(); c.moveTo(X(s), Y(0.42)); c.lineTo(X(s + 0.04), Y(0.5)); c.lineTo(X(s), Y(0.58)); c.lineTo(X(s - 0.025), Y(0.58)); c.lineTo(X(s + 0.015), Y(0.5)); c.lineTo(X(s - 0.025), Y(0.42)); c.closePath(); c.fill(); }
+      // Glowing band behind the intake.
+      for (const ctx of [c, e]) { ctx.fillStyle = A; ctx.globalAlpha = ctx === e ? 0.75 : 1; ctx.fillRect(X(0.815), R[1], X(0.85) - X(0.815), R[3]); ctx.globalAlpha = 1; }
       for (const s of [0.3, 0.52, 0.74]) { panelLine(c, X(s), Y(1), X(s), Y(0)); rivets(c, X(s) + 4, Y(1), X(s) + 4, Y(0), 9); }
       for (const t of [0.36, 0.64]) panelLine(c, X(0.1), Y(t), X(0.8), Y(t));
+      // Engine number on both sides.
+      const pu = R[2] / (PX1 - PX0), pv = R[3] / (2 * PI * 0.39);
+      decalText(c, '07', X(0.4), Y(0.285), 0, pu, pv, 0.24, INK, null); decalText(c, '07', X(0.4), Y(0.715), PI, pu, pv, 0.24, INK, null);
       const g = c.createLinearGradient(X(0), 0, X(0.2), 0); g.addColorStop(0, 'rgba(8,6,4,0.55)'); g.addColorStop(1, 'rgba(8,6,4,0)'); c.fillStyle = g; c.fillRect(R[0], R[1], X(0.2) - R[0], R[3]);
       grime(c, R[0], R[1], R[2], R[3], 700, 0.14);
-      c.restore();
+      c.restore(); e.restore();
     }
     function paintPylon(c, A) {
       const R = REG.pylon, X = s => R[0] + s * R[2], Y = t => R[1] + (1 - t) * R[3];
@@ -366,13 +389,24 @@
       for (const s of [0.3, 0.55, 0.8]) panelLine(c, X(s), Y(1), X(s), Y(0));
       grime(c, R[0], R[1], R[2], R[3], 500, 0.12);
     }
-    function paintWing(c, e, A) {
+    /* Winglets and pod fins: paint, a white stripe, a glowing tip. */
+    function paintWing(c, e, A, P) {
       const R = REG.wing;
-      c.fillStyle = WHITE; c.fillRect(R[0], R[1], R[2], R[3]);
-      c.fillStyle = A; c.fillRect(R[0], R[1], R[2], R[3] * 0.28);
-      e.fillStyle = A; e.globalAlpha = 0.5; e.fillRect(R[0], R[1], R[2], R[3] * 0.12); e.globalAlpha = 1;
-      c.fillStyle = GRAPH; c.fillRect(R[0], R[1] + R[3] * 0.75, R[2], R[3] * 0.25);
+      c.fillStyle = P; c.fillRect(R[0], R[1], R[2], R[3]);
+      e.fillStyle = P; e.globalAlpha = 0.16; e.fillRect(R[0], R[1], R[2], R[3]);
+      c.fillStyle = WHITE; c.fillRect(R[0], R[1] + R[3] * 0.24, R[2], R[3] * 0.13);
+      c.fillStyle = A; c.fillRect(R[0], R[1], R[2], R[3] * 0.1); e.fillStyle = A; e.globalAlpha = 0.8; e.fillRect(R[0], R[1], R[2], R[3] * 0.1); e.globalAlpha = 1;
+      c.fillStyle = GRAPH; c.fillRect(R[0], R[1] + R[3] * 0.84, R[2], R[3] * 0.16);
       grime(c, R[0], R[1], R[2], R[3], 200, 0.12);
+    }
+    /* Talons, knuckle at the left and tip at the right: safety yellow, two black bands, worn steel tip. */
+    function paintClaw(c) {
+      const R = REG.claw;
+      c.fillStyle = HAZ_Y; c.fillRect(R[0], R[1], R[2], R[3]);
+      c.fillStyle = HAZ_K; for (const s of [0.2, 0.36]) c.fillRect(R[0] + s * R[2], R[1], R[2] * 0.075, R[3]);
+      c.fillStyle = '#4b525d'; c.fillRect(R[0] + 0.76 * R[2], R[1], R[2] * 0.24, R[3]);
+      c.fillStyle = '#aeb6c0'; c.fillRect(R[0] + 0.92 * R[2], R[1], R[2] * 0.08, R[3]);
+      grime(c, R[0], R[1], R[2], R[3], 260, 0.2);
     }
     function paintArm(c) {
       const R = REG.arm;
@@ -395,11 +429,11 @@
       grime(c, R[0], R[1], R[2], R[3], 200, 0.12);
     }
     function paintAll() {
-      const c = atlasCanvas.getContext('2d'), e = emiCanvas.getContext('2d'), A = cssOf(accent);
+      const c = atlasCanvas.getContext('2d'), e = emiCanvas.getContext('2d'), A = cssOf(accent), ps = paintShade(accent), P = ps.css, INK = ps.light ? GRAPH : WHITE;
       seed = 1;
       c.fillStyle = GRAPH; c.fillRect(0, 0, AT, AT);
       e.fillStyle = '#000'; e.fillRect(0, 0, AT, AT);
-      paintHull(c, e, A); paintPod(c, e, A); paintPylon(c, A); paintWing(c, e, A);
+      paintHull(c, e, A, P, INK); paintPod(c, e, A, P, INK); paintPylon(c, A); paintWing(c, e, A, P); paintClaw(c);
       paintArm(c); hazard(c, REG.chevron[0], REG.chevron[1], REG.chevron[2], REG.chevron[3], 20, false);
       paintRadiator(c); paintSpine(c, A); plainPanel(c, 'white', WHITE); plainPanel(c, 'graphite', GRAPH);
       atlasTex.needsUpdate = true; emiTex.needsUpdate = true;
@@ -458,13 +492,19 @@
     paint.add(region(new T.BoxGeometry(2.0, 0.1, 0.5), 'graphite'), M([-0.55, hullBot(-0.55) + 0.02, 0]));
 
     // Engine pods on short swept pylons, with winglets carrying the nav lights.
-    paint.pair(region(loft(pxs, podSec, x => (x - PX0) / (PX1 - PX0), 2.5, 2.5, 7, null), 'pod'), M([0, PY, PZ]));
+    // (The pod is symmetrical, so both sides use it unmirrored: a mirrored copy would flip its lettering.)
+    const pod = region(loft(pxs, podSec, x => (x - PX0) / (PX1 - PX0), 2.5, 2.5, 7, null), 'pod');
+    for (const z of [PZ, -PZ]) paint.add(pod, M([0, PY, z]));
     const pylon = new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-0.55, 0.72), new T.Vector2(-1.02, 1.5), new T.Vector2(-1.8, 1.5), new T.Vector2(-1.62, 0.72)]), { depth: 0.1, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 1 });
     pylon.rotateX(PI / 2); pylon.translate(0, 0.03, 0);
     paint.pair(region(planarUV(pylon, 0, 2), 'pylon'));
     const wing = new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-0.8, 1.82), new T.Vector2(-1.27, 2.07), new T.Vector2(-1.58, 2.07), new T.Vector2(-1.62, 1.82)]), { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 });
     wing.rotateX(PI / 2); wing.translate(0, PY + 0.02, 0);
     paint.pair(region(planarUV(wing, 0, 2), 'wing'));
+    // Swept fins on the pods, canted outward so their paint shows from behind and above.
+    const pfin = new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-1.02, 0), new T.Vector2(-1.62, 0.4), new T.Vector2(-2.08, 0.46), new T.Vector2(-1.98, 0)]), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 1 });
+    pfin.translate(0, 0, -0.015);
+    paint.pair(region(planarUV(pfin, 0, 1), 'wing'), M([0, PY + 0.3, PZ + 0.08], [0.42, 0, 0]));
     metal.pair(rod([-1.2, -0.3, 0.8], [-1.45, -0.24, 1.3], 0.03), null, C_STEEL);
     metal.pair(rod([-0.9, -0.3, 0.86], [-1.0, -0.26, 1.28], 0.025), null, C_STEEL);
 
@@ -585,21 +625,43 @@
     upperMetal.add(rod([0.1, -0.03, 0.13], [0.45, -0.03, 0.125], 0.05), null, C_DARK);
     upperMetal.add(new T.CylinderGeometry(0.11, 0.11, 0.28, 14), M([UPPER, 0, 0]), C_STEEL);
     upperMetal.add(new T.CylinderGeometry(0.05, 0.05, 0.3, 10), M([UPPER, 0, 0]), C_GUN);
-    foreMetal.add(new T.BoxGeometry(0.5, 0.16, 0.18), M([0.27, 0, 0]), C_GRAPH);
-    const claw = new T.ExtrudeGeometry(new T.Shape([[0.44, 0.1], [0.6, 0.1], [0.78, 0.04], [0.9, -0.08], [0.88, -0.19], [0.78, -0.22], [0.7, -0.13], [0.6, -0.08], [0.44, -0.09]].map(p => new T.Vector2(p[0], p[1]))), { depth: 0.13, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2, curveSegments: 1 });
-    claw.rotateX(PI / 2); claw.translate(0, 0.065, 0);
-    foreMetal.add(claw, null, C_YEL);
-    foreMetal.add(new T.BoxGeometry(0.07, 0.12, 0.12), M([0.79, 0, -0.19], [0, -0.5, 0]), C_GOLD);
-    foreGlow.add(new T.BoxGeometry(0.28, 0.025, 0.05), M([0.27, 0.085, 0.02]));
-    foreGlow.add(new T.BoxGeometry(0.05, 0.03, 0.05), M([0.7, 0.105, -0.02]));
-    const upperGeo = { p: merge(upperPaint.list, false), m: merge(upperMetal.list, true) }, foreGeo = { m: merge(foreMetal.list, true), gl: merge(foreGlow.list, false) };
+    // Forearm with its own ram, then a wrist knuckle.
+    foreMetal.add(new T.BoxGeometry(0.42, 0.13, 0.15), M([0.24, 0, 0]), C_GRAPH);
+    foreMetal.add(rod([0.08, 0, 0.12], [0.3, 0, 0.12], 0.038), null, C_DARK);
+    foreMetal.add(rod([0.28, 0, 0.12], [0.5, 0, 0.11], 0.022), null, C_CHROME);
+    foreMetal.add(new T.CylinderGeometry(0.105, 0.105, 0.2, 14), M([0.48, 0, 0.03]), C_STEEL);
+    foreMetal.add(new T.CylinderGeometry(0.05, 0.05, 0.29, 10), M([0.48, 0, 0.03]), C_GUN);
+    /* Hooked talons, two stacked, tapering to a point; a short thumb closes against them.
+     * Drawn from above as an arc: x forward, z inward is negative. */
+    const TAL = { x: 0.5, z: -0.25, r: 0.32, a0: 1.75, a1: -0.42 };
+    const talon = depth => {
+      const N = 11, out = [], inn = [];
+      for (let i = 0; i <= N; i++) {
+        const k = i / N, a = lerp(TAL.a0, TAL.a1, k), w = 0.085 * Math.pow(1 - k, 0.7) + 0.006, p = r => new T.Vector2(TAL.x + Math.cos(a) * r, TAL.z + Math.sin(a) * r);
+        out.push(p(TAL.r + w)); inn.unshift(p(TAL.r - w * 0.9));
+      }
+      const geo = new T.ExtrudeGeometry(new T.Shape(out.concat(inn)), { depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 1 });
+      geo.rotateX(PI / 2); // shape y becomes z
+      const p = geo.attributes.position, uv = geo.attributes.uv;
+      for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i) - TAL.z, p.getX(i) - TAL.x); uv.setXY(i, clamp01((TAL.a0 - a) / (TAL.a0 - TAL.a1)), 0.5); }
+      return region(geo, 'claw');
+    };
+    const forePaint = new Bucket(false);
+    forePaint.add(talon(0.05), M([0, 0.105, 0])); forePaint.add(talon(0.05), M([0, -0.055, 0]));
+    const thumb = new T.ExtrudeGeometry(new T.Shape([[0.4, 0], [0.52, -0.04], [0.63, -0.17], [0.655, -0.33], [0.55, -0.24], [0.44, -0.13]].map(p => new T.Vector2(p[0], p[1]))), { depth: 0.07, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 1 });
+    thumb.rotateX(PI / 2); foreMetal.add(thumb, M([0, 0.035, 0]), C_STEEL);
+    // Grip pads between the talons.
+    for (const k of [0.45, 0.62, 0.78]) { const a = lerp(TAL.a0, TAL.a1, k); foreMetal.add(new T.BoxGeometry(0.05, 0.13, 0.07), M([TAL.x + Math.cos(a) * (TAL.r - 0.015), 0, TAL.z + Math.sin(a) * (TAL.r - 0.015)], [0, -a, 0]), C_GUN); }
+    foreGlow.add(new T.BoxGeometry(0.26, 0.022, 0.045), M([0.22, 0.072, 0]));
+    foreGlow.add(new T.CylinderGeometry(0.03, 0.03, 0.02, 10), M([0.48, 0.152, 0.03]));
+    const upperGeo = { p: merge(upperPaint.list, false), m: merge(upperMetal.list, true) }, foreGeo = { p: merge(forePaint.list, false), m: merge(foreMetal.list, true), gl: merge(foreGlow.list, false) };
     const arms = [];
     for (const side of [1, -1]) {
       const root = new T.Group(); root.position.set(ARM0[0], ARM0[1], ARM0[2] * side); root.scale.z = side; rig.add(root);
       const sh = new T.Group(); root.add(sh);
       sh.add(new T.Mesh(upperGeo.p, mPaint)); sh.add(new T.Mesh(upperGeo.m, mMetal));
       const el = new T.Group(); el.position.x = UPPER; sh.add(el);
-      el.add(new T.Mesh(foreGeo.m, mMetal)); el.add(new T.Mesh(foreGeo.gl, mGlow));
+      el.add(new T.Mesh(foreGeo.p, mPaint)); el.add(new T.Mesh(foreGeo.m, mMetal)); el.add(new T.Mesh(foreGeo.gl, mGlow));
       arms.push({ sh, el });
     }
 
@@ -732,7 +794,7 @@
     const navG = sprite(0x22ff66, 0.9, [NAV[0] + 0.02, NAV[1], NAV[2] + 0.03]);
     const strobe = sprite(0xffffff, 1.0, antTip.toArray());
     const coreSpr = sprite(accent, 0.5, [DISH[0] + 0.25, DISH[1], 0]);
-    const snapSpr = sprite(0xfff2c0, 1, [2.82, -0.1, 0]); snapSpr.material.opacity = 0; snapSpr.visible = false;
+    const snapSpr = sprite(0xfff2c0, 1, [2.73, -0.1, 0]); snapSpr.material.opacity = 0; snapSpr.visible = false;
 
     // Shield bubble: fresnel rim, hex cells, and a ripple from the hit point.
     const shieldMat = new T.ShaderMaterial({
@@ -789,7 +851,7 @@
     /* ---------- animation ---------- */
     const S = { time: 0, th: 0, heat: 0, steer: 0, retro: 0, flick: 1, jets: new Array(8).fill(0), clamp: 0, clampV: 0, closed: false, snap: 0, shield: 0, hitT: 1, prevBump: 0, beam: 0, tow: 0 };
     const exCol = lin(TIERS[0]), TIER_LIN = TIERS.map(lin);
-    const OPEN = [-0.38, 0.2], SHUT = [0.12, 0.55];
+    const OPEN = [-0.38, 0.2], SHUT = [0.12, 0.4]; // shut: the talon tips just meet on the centre line
 
     function update(dt, st) {
       st = st || {};
@@ -875,7 +937,7 @@
     function dispose() {
       g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       for (const t of [atlasTex, emiTex, env, glowTex]) t.dispose();
-      upperGeo.p.dispose(); upperGeo.m.dispose(); foreGeo.m.dispose(); foreGeo.gl.dispose();
+      upperGeo.p.dispose(); upperGeo.m.dispose(); foreGeo.p.dispose(); foreGeo.m.dispose(); foreGeo.gl.dispose();
     }
 
     update(0, {});

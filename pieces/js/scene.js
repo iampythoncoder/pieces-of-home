@@ -79,6 +79,50 @@
     }
     return c;
   }
+  /* The Moon: hundreds of craters stamped into a height map, dark lava seas in the low ground,
+   * bright rays round the young craters. Gives a colour map and a matching normal map. */
+  function* moonSteps(w, h) {
+    const N3 = (SG.EarthMap && SG.EarthMap.noise3) || (() => 0.5), F3 = (SG.EarthMap && SG.EarthMap.fbm3) || (() => 0.5), R = P.rng(1969);
+    const H = new Float32Array(w * h), A = new Float32Array(w * h), cx = new Float32Array(w), sx = new Float32Array(w), PI = Math.PI;
+    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let x = 0; x < w; x++) { const a = (x + 0.5) / w * PI * 2; cx[x] = Math.cos(a); sx[x] = Math.sin(a); }
+    for (let y = 0; y < h; y++) {
+      const la = PI / 2 - (y + 0.5) / h * PI, cl = Math.cos(la), Y = Math.sin(la);
+      for (let x = 0; x < w; x++) {
+        const X = cl * cx[x], Z = cl * sx[x], n = F3(X * 2.4 + 11, Y * 2.4 + 5, Z * 2.4 + 2, 5, 0.55), sea = sm(0.50, 0.60, F3(X * 1.15 + 3, Y * 1.15 + 9, Z * 1.15 + 6, 4, 0.5)), i = y * w + x;
+        H[i] = (n - 0.5) * 0.05 * (1 - sea * 0.8) - sea * 0.012; A[i] = 0.60 + (n - 0.5) * 0.34 - sea * 0.33;
+      }
+      if ((y & 15) === 15) yield;
+    }
+    for (let k = 0; k < 1100; k++) {
+      const Y = R() * 2 - 1, a0 = R() * PI * 2, cl0 = Math.sqrt(1 - Y * Y), r = k < 14 ? 0.10 + R() * 0.12 : 0.008 + Math.pow(R(), 3.2) * 0.085, young = k > 1060 || (k < 14 && k % 4 === 0), far = young ? r * 7 : r * 1.9, la0 = Math.asin(Y), dep = Math.min(0.018, r * 0.20) * (0.6 + R() * 0.5), ph = R() * 9;
+      const y0 = Math.max(0, Math.floor((PI / 2 - la0 - far) / PI * h)), y1 = Math.min(h - 1, Math.ceil((PI / 2 - la0 + far) / PI * h)), X0 = cl0 * Math.cos(a0), Z0 = cl0 * Math.sin(a0);
+      for (let y = y0; y <= y1; y++) {
+        const la = PI / 2 - (y + 0.5) / h * PI, cl = Math.cos(la), Yy = Math.sin(la), span = Math.min(PI, far / Math.max(0.02, cl) * 1.1), xc = a0 / (PI * 2) * w, hw = Math.min(w >> 1, Math.ceil(span / (PI * 2) * w));
+        for (let dx = -hw; dx < hw; dx++) {
+          const x = ((Math.floor(xc) + dx) % w + w) % w, X = cl * cx[x], Z = cl * sx[x], q = Math.hypot(X - X0, Yy - Y, Z - Z0) / r; if (q > far / r) continue;
+          const i = y * w + x;
+          if (q < 1) { H[i] -= dep * (1 - Math.pow(q, 4)) - (r > 0.06 ? dep * 0.55 * Math.exp(-q * q * 40) : 0); A[i] -= 0.05 * (1 - q); }
+          if (q < 1.9) H[i] += dep * 0.42 * Math.exp(-Math.pow((q - 1.02) / 0.20, 2));
+          if (q > 0.8) { const ang = Math.atan2(Yy - Y, (X - X0) * -Math.sin(a0) + (Z - Z0) * Math.cos(a0)), f = Math.max(0, 1 - (q * r) / far); A[i] += young ? f * f * (0.10 + 0.30 * Math.pow(N3(Math.cos(ang) * 5 + ph, Math.sin(ang) * 5, ph), 3) * 2.2) : 0.035 * Math.exp(-Math.pow((q - 1.05) / 0.2, 2)); }
+        }
+      }
+      if ((k & 7) === 7) yield;
+    }
+    const c = mk(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data, nc = mk(w, h), ng = nc.getContext('2d'), ni = ng.createImageData(w, h), nd = ni.data;
+    for (let y = 0; y < h; y++) {
+      const cl = Math.max(0.08, Math.cos(PI / 2 - (y + 0.5) / h * PI)), up = y ? -w : 0, dn = y < h - 1 ? w : 0;
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, k = i * 4, l = x ? i - 1 : i + w - 1, r = x < w - 1 ? i + 1 : i - w + 1;
+        const gx = (H[r] - H[l]) * w / (4 * PI * cl), gy = (H[i + up] - H[i + dn]) * h / (2 * PI), len = Math.hypot(gx, gy, 1);
+        nd[k] = 128 - gx / len * 127; nd[k + 1] = 128 - gy / len * 127; nd[k + 2] = 128 + 127 / len; nd[k + 3] = 255;
+        const v = Math.max(0.12, Math.min(0.98, A[i] + (hash(x, y, 3) - 0.5) * 0.03)) * 185; d[k] = v; d[k + 1] = v * 0.975; d[k + 2] = v * 0.94; d[k + 3] = 255;
+      }
+      if ((y & 31) === 31) yield;
+    }
+    g.putImageData(im, 0, 0); ng.putImageData(ni, 0, 0);
+    return { c, n: nc, H, w, h };
+  }
   function radial(stops) {
     const c = mk(128, 128), g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     stops.forEach(s => gr.addColorStop(s[0], s[1])); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -131,9 +175,10 @@
     const E = SG.EarthMap, prog = k => { if (onProgress) onProgress(k); };
     canv.earth = E && E.paintSteps ? await slice(E.paintSteps(2048, 1024, { extras: true })) : earthCanvas();
     prog(0.55);
-    canv.cloud = E && E.cloudSteps ? await slice(E.cloudSteps(1024, 512)) : null;
+    canv.cloud = E && E.cloudSteps ? await slice(E.cloudSteps(2048, 1024)) : null;
     prog(0.75);
-    canv.moon = moonCanvas('grey', 7); canv.rock = moonCanvas('rock', 4); canv.lava = moonCanvas('lava', 12);
+    { const m = await slice(moonSteps(1536, 768)); canv.moon = m.c; canv.moonN = m.n; canv.moonH = m; }
+    canv.rock = moonCanvas('rock', 4); canv.lava = moonCanvas('lava', 12);
     await new Promise(res => setTimeout(res, 0));
     const st = strataCanvases(); canv.strata = st.c; canv.strataGlow = st.e;
     canv.glow = radial([[0, 'rgba(255,255,255,1)'], [0.2, 'rgba(255,255,255,0.55)'], [0.5, 'rgba(255,255,255,0.12)'], [1, 'rgba(255,255,255,0)']]);
@@ -167,9 +212,12 @@
     scene.add(new T.HemisphereLight(0x5070a0, 0x120c16, 0.5));
     const sunSprite = glowSprite(0xfff1d6, 1600); sunSprite.position.copy(sunDir.clone().multiplyScalar(7000)); scene.add(sunSprite);
     const sunCore = glowSprite(0xffffff, 340); sunCore.position.copy(sunSprite.position); scene.add(sunCore);
+    // Long soft rays, like light in a camera lens.
+    const ray = mk(512, 512); { const g = ray.getContext('2d'); g.translate(256, 256); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 6 + 0.12); const L = i % 3 === 0 ? 250 : 150, q = g.createLinearGradient(-L, 0, L, 0); q.addColorStop(0, 'rgba(255,240,215,0)'); q.addColorStop(0.5, 'rgba(255,248,235,0.85)'); q.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -5, L, 0); g.quadraticCurveTo(0, 5, -L, 0); g.fill(); g.restore(); } }
+    const rays = new T.Sprite(new T.SpriteMaterial({ map: t(ray), blending: T.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false })); rays.scale.set(2600, 2600, 1); rays.position.copy(sunSprite.position); scene.add(rays);
 
     // Detailed props (js/props.js): rock and hardware materials, board decks, machines.
-    PR = SG.Props ? SG.Props.make(T, { renderer, sunDir, mk, hash, fbm, rng: P.rng, cell: S.CELL, glowSprite, flatRing, rockGeometry, smoothNormals, fresnel }) : null;
+    PR = SG.Props ? SG.Props.make(T, { renderer, sunDir, mk, hash, fbm, rng: P.rng, cell: S.CELL, glowSprite, flatRing, rockGeometry, smoothNormals, fresnel, canv }) : null;
     scene.add(buildSky()); scene.add(buildStars());
     buildEarth(); buildMoon(); buildArk(); buildBelt();
     dust = buildDust(); scene.add(dust.obj);
@@ -203,26 +251,49 @@
     s.scale.set(size, size, 1);
     return s;
   }
+  /* The sky is painted once into a cube map (nebulae and a Milky Way with dust lanes), then only
+   * looked up each frame. uTint leans it toward each level's colour. */
+  let skyMat = null;
+  const SKY_TINT = [[0.62, 0.78, 0.9], [0.74, 0.68, 0.92], [0.95, 0.72, 0.62]], skyTo = SKY_TINT[0].slice();
+  S.skyMood = level => { const t = SKY_TINT[(level || 1) - 1] || SKY_TINT[0]; for (let i = 0; i < 3; i++) skyTo[i] = t[i]; };
+  function stepSky(dt) { if (!skyMat) return; const u = skyMat.uniforms.uTint.value, k = Math.min(1, dt * 0.8); u.x += (skyTo[0] - u.x) * k; u.y += (skyTo[1] - u.y) * k; u.z += (skyTo[2] - u.z) * k; }
   function buildSky() {
-    const mat = new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false,
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
+    const vert = 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }';
+    const paint = new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, depthTest: false, vertexShader: vert,
       fragmentShader: [
         'varying vec3 vDir;',
         'float h(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }',
         'float n(vec3 x){ vec3 i=floor(x); vec3 f=fract(x); f=f*f*(3.0-2.0*f);',
         ' return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),',
         '            mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }',
-        'float fbm(vec3 p){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*n(p); p*=2.03; a*=0.5; } return s; }',
+        'float fbm(vec3 p){ float s=0.0, a=0.5; for(int i=0;i<7;i++){ s+=a*n(p); p=p*2.03+vec3(1.7,9.2,4.1); a*=0.5; } return s; }',
         'void main(){ vec3 d = normalize(vDir);',
-        ' float m = fbm(d*2.4); float m2 = fbm(d*4.6+vec3(3.1));',
-        ' vec3 navy = vec3(0.02,0.07,0.18); vec3 violet = vec3(0.12,0.05,0.22); vec3 teal = vec3(0.02,0.16,0.18);',
-        ' vec3 c = mix(navy, violet, smoothstep(0.35,0.75,m2)); c = mix(c, teal, smoothstep(0.6,0.9,fbm(d*3.1+vec3(9.0)))*0.7);',
-        ' float neb = smoothstep(0.38,0.85,m);',
-        ' gl_FragColor = vec4(c*neb*1.3 + vec3(0.006,0.008,0.02), 1.0); }',
+        ' vec3 w = vec3(fbm(d*2.1+3.0), fbm(d*2.1+11.0), fbm(d*2.1+23.0)) - 0.5;',
+        ' float m = fbm(d*2.4+w*1.6), m2 = fbm(d*3.6+w*2.2+vec3(3.1)), m3 = fbm(d*1.5+w+vec3(9.0));',
+        ' vec3 navy = vec3(0.03,0.10,0.27), violet = vec3(0.24,0.08,0.36), teal = vec3(0.03,0.27,0.31), rose = vec3(0.42,0.13,0.22);',
+        ' vec3 c = mix(navy, violet, smoothstep(0.38,0.64,m2)); c = mix(c, teal, smoothstep(0.5,0.72,m3)*0.8); c = mix(c, rose, smoothstep(0.6,0.8,m2*0.5+m*0.55)*0.6);',
+        ' float neb = smoothstep(0.42,0.82,m); neb *= neb*1.6;',
+        ' vec3 col = c*neb;',
+        // The Milky Way: a tilted band with a bright core and dark dust lanes.
+        ' vec3 ax = normalize(vec3(0.42,0.80,0.36)); float b = dot(d,ax) + (fbm(d*3.0+5.0)-0.5)*0.16;',
+        ' float band = exp(-b*b*26.0), core = pow(max(0.0,dot(d,normalize(cross(ax,vec3(0.3,0.1,1.0))))),5.0);',
+        ' float dust = smoothstep(0.42,0.68,fbm(d*7.0+w*2.0+vec3(17.0))) * exp(-b*b*90.0);',
+        ' float grain = 0.55+0.9*fbm(d*16.0);',
+        ' col += mix(vec3(0.13,0.16,0.25), vec3(0.34,0.25,0.18), core) * band * grain * (0.5+1.0*core) * (1.0-dust*0.85);',
+        ' float st = h(floor(d*420.0)); col += vec3(0.55,0.6,0.7)*step(0.9965-band*0.006,st)*(0.10+0.35*band)*(1.0-dust);',
+        ' gl_FragColor = vec4(col + vec3(0.006,0.009,0.02), 1.0); }',
       ].join('\n'),
     });
-    const m = new T.Mesh(new T.SphereGeometry(12000, 32, 24), mat);
+    const tmp = new T.Scene(), ball = new T.Mesh(new T.SphereGeometry(10, 32, 24), paint); ball.frustumCulled = false; tmp.add(ball);
+    const rt = new T.WebGLCubeRenderTarget(1024, { type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    const cc = new T.CubeCamera(0.1, 100, rt), tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; cc.update(renderer, tmp); renderer.toneMapping = tm;
+    paint.dispose(); ball.geometry.dispose();
+    skyMat = new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, vertexShader: vert, uniforms: { map: { value: rt.texture }, uTint: { value: new T.Vector3(...SKY_TINT[0]) } },
+      fragmentShader: 'uniform samplerCube map; uniform vec3 uTint; varying vec3 vDir; float r(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } void main(){ vec3 c = textureCube(map, normalize(vDir)).rgb * uTint; gl_FragColor = vec4(c + (r(gl_FragCoord.xy)-0.5)/255.0, 1.0); }',
+    });
+    const m = new T.Mesh(new T.SphereGeometry(12000, 32, 24), skyMat);
     m.renderOrder = -10; m.frustumCulled = false;
     return m;
   }
@@ -238,6 +309,14 @@
     g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
     const p = new T.Points(g, new T.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, map: tex.dot, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     p.frustumCulled = false;
+    // A few bright, near stars with a soft glow.
+    const M = 90, bp = new Float32Array(M * 3), bc = new Float32Array(M * 3);
+    for (let i = 0; i < M; i++) {
+      const u = R() * 2 - 1, a = R() * Math.PI * 2, r = Math.sqrt(1 - u * u), c = [[0.65, 0.8, 1], [1, 0.95, 0.85], [1, 0.75, 0.55]][Math.floor(R() * 3)], b = 0.5 + R() * 0.7;
+      bp.set([r * Math.cos(a) * 10900, u * 10900, r * Math.sin(a) * 10900], i * 3); bc.set(c.map(x => x * b), i * 3);
+    }
+    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bp, 3)); bg.setAttribute('color', new T.BufferAttribute(bc, 3));
+    const bright = new T.Points(bg, new T.PointsMaterial({ size: 11, sizeAttenuation: false, vertexColors: true, map: tex.glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); bright.frustumCulled = false; p.add(bright);
     return p;
   }
   function fresnel(color, power, intensity) {
@@ -541,7 +620,7 @@
   let pins = [];
   const PIN_COL = { done: 0x7dffb2, next: 0xffc85a, open: 0xd8f6ff, locked: 0x56627a, fresh: 0xffe08a };
   S.mapPins = function (list) {
-    for (const p of pins) p.obj.parent && p.obj.parent.remove(p.obj);
+    for (const p of pins) { if (p.obj.parent) p.obj.parent.remove(p.obj); p.ring.geometry.dispose(); p.ring.material.dispose(); p.dot.material.dispose(); }
     pins = [];
     if (!earth || !list) return;
     for (const it of list) {
@@ -621,11 +700,18 @@
   function buildMoon() {
     const b = Wd.bodies.find(x => x.id === 'moon');
     const g = new T.Group(); g.position.set(b.x, 0, b.z);
-    moonMesh = new T.Mesh(new T.SphereGeometry(b.R, 64, 48), new T.MeshStandardMaterial({ map: tex.moon, roughness: 1 }));
+    // Real relief: the sphere itself is pushed in and out by the height map, so craters bite the edge.
+    const geo = new T.SphereGeometry(b.R, 224, 144), mh = canv.moonH, p = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const x = Math.floor(uv.getX(i) * mh.w) % mh.w, y = Math.min(mh.h - 1, Math.floor((1 - uv.getY(i)) * mh.h)), k = 1 + mh.H[y * mh.w + x] * 0.8; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
+    const wrap = (c, srgb) => { const x = new T.CanvasTexture(c); if (srgb) x.encoding = T.sRGBEncoding; x.wrapS = T.RepeatWrapping; x.anisotropy = 8; return x; };
+    const mm = wrap(canv.moon, true);
+    moonMesh = new T.Mesh(geo, new T.MeshStandardMaterial({ map: mm, normalMap: wrap(canv.moonN), normalScale: new T.Vector2(1.5, 1.5), roughness: 1, emissive: 0x9fb8e0, emissiveMap: mm, emissiveIntensity: 0.07 }));
     g.add(moonMesh);
-    g.add(new T.Mesh(new T.SphereGeometry(b.R * 1.04, 48, 32), fresnel(0xcfe0ff, 3, 0.35)));
+    g.add(new T.Mesh(new T.SphereGeometry(b.R * 1.03, 64, 40), fresnel(0xcfe0ff, 4, 0.14)));
     // Skim band: where a slingshot charges.
-    const band = new T.Mesh(new T.RingGeometry(b.R + 1, b.R + b.band, 128, 1), new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.12, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
+    const band = new T.Mesh(new T.RingGeometry(b.R + 1, b.R + b.band, 160, 1), new T.ShaderMaterial({ uniforms: { a: { value: b.R + 1 }, b: { value: b.R + b.band } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false,
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float a, b; varying vec2 vP; void main(){ float t = clamp((length(vP) - a) / (b - a), 0.0, 1.0), k = 0.22 * pow(t, 3.0) + 0.05 * smoothstep(0.03, 0.0, abs(fract(t * 4.0) - 0.5)); gl_FragColor = vec4(vec3(0.37, 0.94, 1.0) * k, k); }' }));
     band.rotation.x = -Math.PI / 2; g.add(band);
     const edge = new T.Mesh(new T.RingGeometry(b.R + b.band - 0.8, b.R + b.band, 128, 1), new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
     edge.rotation.x = -Math.PI / 2; g.add(edge);
@@ -728,21 +814,25 @@
     for (let j = 0; j < n; j++) { const v = acc.get(keys[j]).clone().normalize(); out[j * 3] = v.x; out[j * 3 + 1] = v.y; out[j * 3 + 2] = v.z; }
     geo.setAttribute('normal', new T.BufferAttribute(out, 3));
   }
+  let pallasMesh = null;
   function buildBelt() {
     const b = Wd.bodies.find(x => x.id === 'pallas');
-    const pal = new T.Mesh(rockGeometry(31, 3), PR ? PR.rockMat : new T.MeshStandardMaterial({ map: tex.rock, roughness: 1 }));
+    const pal = pallasMesh = new T.Mesh(rockGeometry(31, 3), PR ? PR.rockMat : new T.MeshStandardMaterial({ map: tex.rock, roughness: 1 }));
     pal.scale.setScalar(b.R); pal.position.set(b.x, 0, b.z); scene.add(pal);
     // Decorative debris, above and below the play plane so it never blocks.
     // Six shapes (three detailed ones for the big rocks), each rock with its own shade: some dark
     // carbon-rich, some paler stony, some rusty, so the field never looks cloned.
+    const boards = Object.values(Wd.puzzles || {}).filter(q => q.at && ['slide', 'relay', 'mirror', 'mend'].includes(q.type)).map(q => q.at);
     const N = 420, mat = PR ? PR.rockFlat : new T.MeshStandardMaterial({ map: tex.rock, roughness: 1, flatShading: true });
     const kinds = [[9, 0], [13, 0], [17, 0], [21, 1], [25, 1], [29, 1]].map(([sd, dt]) => ({ geo: rockGeometry(sd, dt), list: [] }));
     const m = new T.Matrix4(), q = new T.Quaternion(), R = P.rng(77), col = new T.Color();
     const SHADES = [[0.62, 0.6, 0.58], [0.85, 0.8, 0.74], [1.0, 0.95, 0.88], [0.95, 0.78, 0.64], [0.74, 0.76, 0.8], [1.08, 1.02, 0.96]];
     for (let i = 0; i < N; i++) {
-      const a = R() * Math.PI * 2, r = 120 + R() * 900, s = 2 + Math.pow(R(), 3) * 18, y = (R() < 0.5 ? -1 : 1) * (s + 14 + R() * 60);
+      const a = R() * Math.PI * 2, r = 120 + R() * 900, s = 2 + Math.pow(R(), 3) * 18, px = b.x + 300 + Math.cos(a) * r, pz = b.z - 150 + Math.sin(a) * r * 0.7;
+      let y = (R() < 0.5 ? -1 : 1) * (s + 14 + R() * 60);
+      if (y > 0 && boards.some(q => Math.hypot(px - q.x, pz - q.z - 60) < 230)) y = -y - 30;   // nothing floats between the camera and a board
       q.setFromEuler(new T.Euler(R() * 6, R() * 6, R() * 6));
-      m.compose(new T.Vector3(b.x + 300 + Math.cos(a) * r, y, b.z - 150 + Math.sin(a) * r * 0.7), q, new T.Vector3(s, s, s));
+      m.compose(new T.Vector3(px, y, pz), q, new T.Vector3(s, s, s));
       const sh = SHADES[Math.floor(R() * SHADES.length)], k = 0.85 + R() * 0.25;
       kinds[(s > 7 ? 3 : 0) + Math.floor(R() * 3)].list.push([m.clone(), col.setRGB(sh[0] * k, sh[1] * k, sh[2] * k).clone()]);
     }
@@ -756,22 +846,39 @@
 
   /* ---------- the asteroid Hammer (intro cutscene) ---------- */
   let hammer = null;
+  const hammerT = { value: 0 };
   S.asteroid = function (o) {
     if (!o) { if (hammer) hammer.visible = false; return; }
     if (!hammer) {
       hammer = new T.Group();
-      const rock = new T.Mesh(rockGeometry(66, 2), new T.MeshStandardMaterial({ color: 0x3a3330, roughness: 0.9, emissive: 0x401000, flatShading: true }));
-      rock.scale.setScalar(18); hammer.add(rock); hammer.userData.rock = rock;
-      const glow = glowSprite(0xff8a3a, 120); hammer.add(glow);
-      const tail = new T.Mesh(new T.ConeGeometry(16, 260, 20, 1, true), new T.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.45, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, side: T.DoubleSide }));
-      tail.geometry.translate(0, -130, 0); hammer.add(tail); hammer.userData.tail = tail;
+      // A battered iron mountain, cracked and glowing, with a hot shell on its leading side and a long torn tail.
+      const g = PR ? PR.chunk('mantle', 19, 66) : null, rock = g || new T.Mesh(rockGeometry(66, 2), new T.MeshStandardMaterial({ color: 0x3a3330, roughness: 0.9, emissive: 0x401000 }));
+      if (!g) rock.scale.setScalar(18); hammer.add(rock); hammer.userData.rock = g ? g.userData.mesh : rock;
+      if (g) { g.userData.mesh.material = PR.hammerMat; g.remove(g.children[1]); }
+      hammer.add(glowSprite(0xff7a2a, 84));
+      const tail = new T.Group(); hammer.add(tail); hammer.userData.tail = tail;
+      const flow = (rad, len, col, k, sp) => {
+        const geo = new T.CylinderGeometry(rad, rad * 0.35, len, 48, 24, true); geo.translate(0, -len / 2 + rad * 0.55, 0);
+        const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: { t: hammerT, len: { value: len }, col: { value: new T.Color(col) }, k: { value: k }, sp: { value: sp } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false,
+          vertexShader: 'varying float vL; varying float vA; varying float vF; uniform float len; void main(){ vL = 1.0 - uv.y; vA = uv.x * 6.28318; vec3 n = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+          fragmentShader: `varying float vL; varying float vA; varying float vF; uniform float t, k, sp; uniform vec3 col;
+            float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+            void main(){ vec2 q = vec2(cos(vA) * 3.0 + sin(vA) * 5.0, vL * 5.0 - t * sp); float s = n(q * vec2(2.2, 1.0)) * 0.6 + n(q * vec2(6.0, 2.4)) * 0.4;
+              float a = smoothstep(0.15 + vL * 0.35, 0.8, s) * pow(1.0 - vL, 1.3) * smoothstep(0.0, 0.03, vL) * pow(vF, 1.2) * k; gl_FragColor = vec4(mix(vec3(1.0, 0.86, 0.55), col, smoothstep(0.0, 0.3, vL)), min(a, 1.0)); }` }));
+        tail.add(m);
+      };
+      flow(19, 300, 0xff6a1e, 0.8, 5); flow(24, 220, 0xff3a10, 0.55, 3.4); flow(12, 360, 0xff9040, 0.7, 7);
+      const shell = new T.Mesh(new T.SphereGeometry(21, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), fresnel(0xff8030, 2.4, 0.7)); tail.add(shell);
+      const R = P.rng(5), bits = new T.InstancedMesh(rockGeometry(9, 0), PR ? PR.rockFlat : rock.material, 36), M4 = new T.Matrix4(), q = new T.Quaternion();
+      for (let i = 0; i < 36; i++) { const a = R() * 6.28, d = 8 + R() * 20, s = 0.6 + Math.pow(R(), 3) * 3.4; bits.setMatrixAt(i, M4.compose(new T.Vector3(Math.cos(a) * d, -14 - R() * 150, Math.sin(a) * d), q.setFromEuler(new T.Euler(R() * 6, R() * 6, 0)), new T.Vector3(s, s, s))); bits.setColorAt(i, new T.Color(0.75, 0.6, 0.5)); }   // rockFlat is shared with the belt, whose rocks are tinted, so these need a tint too
+      tail.add(bits);
       scene.add(hammer);
     }
     hammer.visible = true;
     hammer.position.set(o.x, o.y, o.z);
     const d = new T.Vector3(o.dx, o.dy, o.dz).normalize();
     hammer.userData.tail.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d);
-    hammer.userData.rock.rotation.x += 0.02; hammer.userData.rock.rotation.y += 0.013;
+    hammer.userData.rock.rotation.x += 0.012; hammer.userData.rock.rotation.y += 0.008; hammerT.value = clock;
   };
 
   /* ---------- the player's tug ---------- */
@@ -816,7 +923,8 @@
   const tierCol = [0xffa040, 0x6fb6ff, 0xffa030, 0xd06bff];
   /* st: {x, z, h, thrust, retro, steer, boost (tier), bump, towing, visible, scale, y} */
   S.ship = function (st, dt) {
-    const s = ship; s.g.visible = st.visible !== false; s.trail.mesh.visible = s.g.visible && st.trail !== false;
+    const s = ship; if (auroraTrail) s.trail.col.setHSL(0.45 + 0.35 * Math.sin(clock * 0.9), 0.9, 0.62);
+    s.g.visible = st.visible !== false; s.trail.mesh.visible = s.g.visible && st.trail !== false;
     if (!s.g.visible) { s.trail.pts.length = 0; return; }
     const bob = Math.sin(clock * 2) * 0.15;
     s.g.position.set(st.x, (st.y || 0.4) + bob, st.z);
@@ -850,6 +958,13 @@
     dust.vx = st.vx || 0; dust.vz = st.vz || 0;
   };
   S.clearTrail = () => { ship.trail.pts.length = 0; };
+  /* The tug's paint (hangar). hex: accent colour; aurora: the trail runs through the colours of the northern lights. */
+  let auroraTrail = false, paintNow = 0x5ef0ff;
+  S.shipPaint = function (hex, aurora) {
+    auroraTrail = !!aurora; if (!ship) return;
+    if (hex !== paintNow && ship.setColor) { ship.setColor(hex); if (ship.marker) ship.marker.material.color.setHex(hex); }
+    paintNow = hex; ship.trail.col.setHex(hex);
+  };
 
   /* ---------- pieces, rocks and Loom hardware ---------- */
   const fragMats = {};
@@ -1093,6 +1208,8 @@
     for (const [id, rec] of ents) if (!seen.has(id)) { boardGroup.remove(rec.g); ents.delete(id); }
   };
   function updateBoard(dt) {
+    // Shell Lock's board floats where Pallas is, so the asteroid steps aside while a board is open there.
+    if (pallasMesh) pallasMesh.visible = !(board && Math.hypot(board.cx - pallasMesh.position.x, board.cz - pallasMesh.position.z) < 170);
     const k = Math.min(1, dt * 14);
     for (const rec of ents.values()) {
       rec.x += (rec.tx - rec.x) * k; rec.z += (rec.tz - rec.z) * k; rec.y += (rec.ty - rec.y) * k;
@@ -1194,9 +1311,13 @@
     applyCam(dt, o.reduce, 0, sn);
   };
   /* Frame a board: centred, tilted so it reads like a table top. */
-  S.camBoard = function (cx, cz, w, h, dt, reduce) {
-    const C = S.CELL, aspect = W / Math.max(1, H), sn = cam.snap;
+  /* left = pixels covered by the goal panel; the board is framed in what's left. */
+  S.camBoard = function (cx, cz, w, h, dt, reduce, left) {
+    left = left || 0;
+    const C = S.CELL, aspect = Math.max(1, W - left) / Math.max(1, H) * (left ? 0.92 : 1), sn = cam.snap;
     const size = Math.max(h * C * 1.0, (w * C * 0.9) / Math.min(1.7, aspect)) + 10;
+    // Slide the view so the board's middle lands in the middle of the free part of the screen.
+    cx -= (left / 2) * (2 * Math.hypot(size * 0.98, size * 0.56) * Math.tan(25 * Math.PI / 180)) / Math.max(1, H);
     const desired = cam.tmpA.set(cx, size * 0.98, cz + size * 0.6);
     if (cam.snap) cam.pos.copy(desired); else cam.pos.lerp(desired, Math.min(1, dt * 3));
     const look = cam.tmpB.set(cx, 0, cz + size * 0.04);
@@ -1253,7 +1374,7 @@
 
   /* ---------- per frame ---------- */
   S.frame = function (dt) {
-    clock += dt;
+    clock += dt; stepSky(dt);
     updateEarth(dt);
     if (moonMesh) moonMesh.rotation.y += dt * 0.01;
     if (ark) ark.update(dt);

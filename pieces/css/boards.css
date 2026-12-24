@@ -1,0 +1,13 @@
+/* PIECES OF HOME — styles for boards. Shared styles and colours are in style.css. */
+/* Progress chips in the goal panel: one per clamp, dish or block of ice. */
+.bd-row { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0; }
+.bd-chips { display: inline-flex; gap: 6px; }
+.bd-chips i { width: 26px; height: 8px; border-radius: 4px; background: rgba(140, 170, 200, 0.22); box-shadow: inset 0 0 0 1px rgba(160, 200, 230, 0.35); transition: background .3s, box-shadow .3s; }
+.bd-chips i.on { background: #7dffb2; box-shadow: 0 0 10px rgba(125, 255, 178, 0.7); }
+.bd-chips i.now { box-shadow: inset 0 0 0 1px #ffd166, 0 0 8px rgba(255, 209, 102, 0.35); }
+.bd-stage { color: var(--ink); }
+#obj-stats .bd-bad { color: #ff8a78; }
+@media (max-width: 720px) { .bd-chips i { width: 18px; height: 6px; } .bd-row { gap: 2px 8px; } }
+/* The dead-end note sits above the buttons, not over the board. */
+body.boarding #warn { top: auto; bottom: 90px; font-size: 15px; letter-spacing: 0.04em; animation: none; white-space: normal; text-align: center; max-width: min(620px, calc(100vw - 32px)); }
+@media (max-width: 720px) { body.boarding #warn { top: 150px; bottom: auto; max-width: none; } }
