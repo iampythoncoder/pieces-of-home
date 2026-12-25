@@ -38,6 +38,9 @@
   const crackMat = seed => new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 }, uR: { value: seed } }, vertexShader: LAVA_VS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
     fragmentShader: LAVA + 'void main(){ vec3 p = vec3(vP.x, uR * 9.0, vP.z) * 0.085; p += 0.35 * vec3(n(p * 3.0), 0.0, n(p * 3.0 + 7.0)); float a = abs(n(p * 2.2) - 0.5), b = abs(n(p * 5.0 + 4.0) - 0.5); float c = (1.0 - smoothstep(0.0, 0.05, a)) + 0.45 * (1.0 - smoothstep(0.0, 0.05, b)), g = 1.0 - smoothstep(0.0, 0.26, a); float flow = 0.55 + 0.45 * n(p * 2.0 + vec3(0.0, uT * 0.5, 0.0)); vec3 col = vec3(1.0, 0.27, 0.04) * (c * 0.8 + g * 0.22) + vec3(1.0, 0.75, 0.35) * c * c * 0.35 * uK; gl_FragColor = vec4(col * flow * (0.34 + 0.95 * uK), 1.0); }' });
 
+  const ready = f => a => { K = K || S.kit(); T = K.T; return f(a); };
+  SG.DynamoMats = { crack: ready(crackMat), core: ready(coreMat) };   // the film before this puzzle uses the same rings and core (films.js)
+
   /* A channel's path across its ring, in ring space: in, round, out. */
   function channel(i, w) {
     const ri = inner(i), ro = outer(i), rm = (ri + ro) / 2, sw = D.sweep(w), pts = [], y = TOP + 0.15, n = Math.max(2, Math.abs(sw) * 7);

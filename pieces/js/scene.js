@@ -513,7 +513,7 @@
         'uniform float uTime; uniform float uBright; varying vec3 vP; varying vec3 vN; varying vec3 vV;', CORE_NOISE,
         'void main(){',
         ' vec3 p = normalize(vP); float t = uTime;',
-        ' p.xz = rot(t*(0.010 + 0.030*(1.0 - p.y*p.y))) * p.xz;',              // the equator outruns the poles
+        ' p.xz = rot(t*0.026 + 0.7*sin(t*0.035)*(1.0 - p.y*p.y)) * p.xz;',    // the equator swings ahead of the poles and back; a steady difference would wind the lava into stripes over a few minutes
         ' vec3 q = p*2.6;',
         ' vec3 w = vec3(fbm(q + vec3(0.0,0.0,t*0.045)), fbm(q + vec3(5.2,1.3,-t*0.035)), fbm(q + vec3(-3.1,7.7,t*0.03)));',
         ' vec3 pw = p*3.4 + (w-0.5)*1.5;',
