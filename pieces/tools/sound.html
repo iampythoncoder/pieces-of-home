@@ -26,7 +26,7 @@ function measure(d) {
 }
 (async () => {
   src = await (await fetch('../js/audio.js')).text(); const out = window.sound = {};
-  for (const m of src.match(/\n    (\w+)\((p|n)?\) \{ /g)) { const k = m.trim().match(/^\w+/)[0]; out[k] = measure(await render(3, A => A.play(k, 1))); }
+  for (const m of src.match(/\n    (\w+)\((p|n)?\) \{ /g)) { const k = m.trim().match(/^\w+/)[0]; out[k] = measure(await render(3, A => A.play(k, { note: 74, bass: 45 }[k] || 1))); }
   for (const lv of [1, 2, 3, 4]) for (const layer of ['menu', 'puzzle', 'boss', 'film']) out[`music ${lv} ${layer}`] = measure((await render(14, A => { A.setScene({ level: lv, layer }); A.startMusic('calm'); })).subarray(RATE * 5));
   for (const lv of [0, 2]) out['race ' + lv] = measure((await render(8, A => A.startRace(lv))).subarray(RATE));
   out['engine full'] = measure(await render(4, A => { A.engine(true); A.engineSet(1, 60, false); })); out['engine boost'] = measure(await render(4, A => { A.engine(true); A.engineSet(1, 90, true); }));

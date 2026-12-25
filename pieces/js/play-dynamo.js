@@ -34,6 +34,10 @@
   const seaMat = r => new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0.3 }, uR: { value: r } }, vertexShader: LAVA_VS, transparent: true, depthWrite: false,
     fragmentShader: LAVA + 'void main(){ float d = length(vP.xz) / uR, sw = uT * 0.05; float a = atan(vP.z, vP.x) + sw / (0.3 + d); vec3 q = vec3(cos(a) * d, sin(a) * d, 0.3) * 6.0; float f = fb(q + vec3(0.0, 0.0, uT * 0.05)), v = smoothstep(0.5, 0.68, fb(q * 1.8 + 5.0)); vec3 col = vec3(0.42, 0.075, 0.012) * f + vec3(1.0, 0.32, 0.05) * v * f * 0.8; float al = smoothstep(1.0, 0.72, d); gl_FragColor = vec4(col * (0.55 + uK * 0.9), al); }' });
 
+  /* Heat showing through cracks in the iron. It brightens as the current gets further out. */
+  const crackMat = seed => new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 }, uR: { value: seed } }, vertexShader: LAVA_VS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
+    fragmentShader: LAVA + 'void main(){ vec3 p = vec3(vP.x, uR * 9.0, vP.z) * 0.085; p += 0.35 * vec3(n(p * 3.0), 0.0, n(p * 3.0 + 7.0)); float a = abs(n(p * 2.2) - 0.5), b = abs(n(p * 5.0 + 4.0) - 0.5); float c = (1.0 - smoothstep(0.0, 0.05, a)) + 0.45 * (1.0 - smoothstep(0.0, 0.05, b)), g = 1.0 - smoothstep(0.0, 0.26, a); float flow = 0.55 + 0.45 * n(p * 2.0 + vec3(0.0, uT * 0.5, 0.0)); vec3 col = vec3(1.0, 0.27, 0.04) * (c * 0.8 + g * 0.22) + vec3(1.0, 0.75, 0.35) * c * c * 0.35 * uK; gl_FragColor = vec4(col * flow * (0.34 + 0.95 * uK), 1.0); }' });
+
   /* A channel's path across its ring, in ring space: in, round, out. */
   function channel(i, w) {
     const ri = inner(i), ro = outer(i), rm = (ri + ro) / 2, sw = D.sweep(w), pts = [], y = TOP + 0.15, n = Math.max(2, Math.abs(sw) * 7);
@@ -73,11 +77,11 @@
     const gold = new T.MeshStandardMaterial({ color: 0xd8a24a, metalness: 0.9, roughness: 0.3, emissive: 0x3a1c04 });
     st.ports = s.ports.map((p, k) => { const g = new T.Group(); g.rotation.y = -p * STEP; st.stage.add(g); const c = add(new T.CylinderGeometry(1.5, 2.6, R0 - RC + 3, 16).rotateX(-PI / 2), gold, 0, TOP - 0.6, -(R0 + RC - 3) / 2, g); c.castShadow = false; return spr(LIVE[k], 13, 0, TOP + 1.4, -R0 + 0.8, 1, g); });
     // The rings and their channels.
-    const irons = [0x17110e, 0x0e0d0d, 0x19130e, 0x0d0f12], groove = new T.MeshStandardMaterial({ color: 0x120d0a, roughness: 0.9, metalness: 0.2 });
+    const irons = [0x080504, 0x050404, 0x090604, 0x040506], groove = new T.MeshStandardMaterial({ color: 0x120d0a, roughness: 0.9, metalness: 0.2 });
     st.rings = s.rings.map((wires, k) => {
       const g = new T.Group(); st.stage.add(g);
-      const iron = new T.MeshStandardMaterial({ color: irons[k % 4], metalness: 0.45, roughness: 0.55, envMap: K.env(), envMapIntensity: 0.5, emissive: 0x000000 });
-      add(annulus(inner(k) + 0.2, outer(k) - 0.2, TOP), iron, 0, 0, 0, g);
+      const iron = new T.MeshStandardMaterial({ color: irons[k % 4], metalness: 0.15, roughness: 0.92, envMap: K.env(), envMapIntensity: 0.08, emissive: 0x000000 }), crack = crackMat(k + 1);
+      add(annulus(inner(k) + 0.2, outer(k) - 0.2, TOP), iron, 0, 0, 0, g); add(new T.RingGeometry(inner(k) + 0.7, outer(k) - 0.7, 96, 1).rotateX(-PI / 2), crack, 0, TOP + 0.03, 0, g).renderOrder = 1;
       const edge = add(new T.TorusGeometry(outer(k) - 0.5, 0.32, 8, 96).rotateX(PI / 2), glowMat(0xffffff, 0), 0, TOP + 0.1, 0, g), edge2 = add(new T.TorusGeometry(inner(k) + 0.5, 0.32, 8, 96).rotateX(PI / 2), glowMat(0xffffff, 0), 0, TOP + 0.1, 0, g);
       // A small notch at every slot, so each turn has something to click into.
       for (let q = 0; q < 8; q++) { const p = at(q + 0.5, outer(k) - 1.6, TOP + 0.05); const m = add(new T.CylinderGeometry(0.5, 0.5, 0.3, 10), groove, p.x, p.y, p.z, g); m.rotation.y = q; }
@@ -89,7 +93,7 @@
         const beads = [0, 1, 2].map(() => { const b = spr(0xffffff, 7, 0, 0, 0, 0, g); b.visible = false; return b; });
         return { curve, tube, bed, ends, beads, on: 0, want: -1, off: lin(0x8a4a22) };
       });
-      return { g, iron, edge, edge2, ch, ang: -z.rot[k] * STEP, from: 0, to: -z.rot[k] * STEP, p: 1, hint: 0 };
+      return { g, iron, crack, edge, edge2, ch, ang: -z.rot[k] * STEP, from: 0, to: -z.rot[k] * STEP, p: 1, hint: 0 };
     });
     // Little cogs between rings that drag each other: they show why the next one moves.
     st.cogs = []; if (s.drag) for (let k = 0; k + 1 < n; k++) for (let q = 0; q < 4; q++) {
@@ -192,7 +196,7 @@
       r.g.rotation.y = r.ang + (z.fin ? -(i % 2 ? -1 : 1) * Math.pow(z.fin.t, 2) * 0.22 : 0);
       const on = z.cur === i && !z.fin && !z.pause && (st.mouse || z.kb || r.hint), h = r.hint ? 0.6 + 0.4 * Math.sin(t * 6) : 0;
       for (const e of [r.edge, r.edge2]) { e.material.opacity += ((on ? 0.75 : 0) + h - e.material.opacity) * k; e.material.color.copy(r.hint ? lin(0xffd166) : lin(0xffffff)); }
-      r.iron.emissive.setScalar(on ? 0.035 : 0);
+      r.iron.emissive.setScalar(on ? 0.035 : 0); r.crack.uniforms.uT.value = t; r.crack.uniforms.uK.value += ((r.ch.some(c => c.want >= 0) ? 0.75 : 0.12) * (z.fin ? 1.5 : 1) + (on ? 0.12 : 0) - r.crack.uniforms.uK.value) * Math.min(1, dt * 3);
       r.ch.forEach(c => {
         c.on += ((c.want >= 0 ? 1 : 0) - c.on) * k; const col = lin(LIVE[Math.max(0, c.want >= 0 ? c.want : c.last || 0)]); if (c.want >= 0) c.last = c.want;
         c.tube.material.color.copy(c.off).lerp(col, c.on).multiplyScalar(1 + c.on * 0.5);

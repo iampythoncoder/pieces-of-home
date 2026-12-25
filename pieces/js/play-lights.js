@@ -5,6 +5,9 @@
   const SG = window.SG; SG.Play = SG.Play || {};
   SG.Play.lights = function (X) {
   const { $, G, S, A, clamp, toast, showTipBox, winPuzzle, endBriefing, isTouch } = X, L = SG.GlobeRules.L;
+  /* Each city plays the next note of a tune, so a finished line is a finished melody. */
+  const TUNES = [[62, 66, 69, 71, 69, 73, 74], [62, 69, 66, 71, 69, 74, 73, 69, 71, 76, 73, 74], [62, 66, 69, 74, 73, 69, 71, 74, 78, 76, 74, 71, 76, 73, 74]], BASS = [38, 43, 45, 38];
+  const note = i => { const q = TUNES[Math.min(st.z.stage, TUNES.length - 1)]; A.play('note', q[Math.min(i, q.length - 1)]); if (i % 4 === 0) A.play('bass', BASS[(i / 4 | 0) % 4]); };
   const PI = Math.PI, calm = () => !!X.settings.reduce, out = p => 1 - Math.pow(1 - clamp(p, 0, 1), 3), io = p => { p = clamp(p, 0, 1); return p * p * (3 - 2 * p); };
   let st = null, hooked = false;
 
@@ -61,14 +64,13 @@
   function lightCity(id, big) {
     const n = st.nodes[id]; if (n.lit) { n.pop = 1; return; } n.lit = true; n.pop = 1;
     const slot = st.lit.length; if (slot < 24) { st.lit.push({ d: n.d, r: 0, to: big ? 0.3 : 0.22 }); }
-    A.play('spark', st.lit.length);
   }
-  function begin(id) { const z = st.z; endBriefing(); z.line = { path: [id], used: [] }; lightCity(id); z.sel = 0; st.told = false; stats(); }
+  function begin(id) { const z = st.z; endBriefing(); z.line = { path: [id], used: [] }; lightCity(id); note(0); z.sel = 0; st.told = false; stats(); }
   /* Take the line to a neighbouring city, if there's a cable that allows it. */
   function go(id, wire) {
     const z = st.z, at = L.at(z.line), ms = L.moves(z.s, z.line).filter(m => m.to === id && (wire === undefined || m.wire === wire)); if (!ms.length) return false;
     const m = ms[0], w = st.wires[m.wire]; z.line = L.draw(z.line, m); z.moves++; z.sel = 0;
-    w.u.uRev.value = w.w[0] === at ? 0 : 1; w.on = true; w.p = 0; A.play('knock', z.line.used.length % 8); setTimeout(() => { if (st && st.z === z && st.nodes[id]) { lightCity(id); burst(id, 14); } }, calm() ? 0 : 230);
+    w.u.uRev.value = w.w[0] === at ? 0 : 1; w.on = true; w.p = 0; const nth = z.line.used.length; setTimeout(() => { if (st && st.z === z && st.nodes[id]) { lightCity(id); burst(id, 14); note(nth); } }, calm() ? 0 : 230);
     stats(); if (L.won(z.s, z.line)) solved(); else if (!L.moves(z.s, z.line).length) { z.stucks = (z.stucks || 0) + 1; A.play('blocked'); const n = z.s.wires.length - z.line.used.length; toast(`No cables left here, and ${n} still dark. Press <b>Z</b> or drag back to undo.`); $('#b-undo').classList.add('pulse'); }
     return true;
   }
@@ -91,9 +93,9 @@
     for (let i = 0; i < n; i++) { const s = st.g.sprite(i % 3 ? 0xffc36b : 0xffffff, 2 + Math.random() * 2.4), q = Math.random() * PI * 2, v = 7 + Math.random() * 15; s.position.copy(st.g.pos(d, 1.02)); st.bursts.push({ s, v: a.clone().multiplyScalar(Math.cos(q) * v).addScaledVector(b, Math.sin(q) * v).addScaledVector(d, 6 + Math.random() * 14), d, t: 0, life: 0.7 + Math.random() * 0.6 }); }
   }
   function solved() {
-    const z = st.z; $('#b-undo').classList.remove('pulse'); A.play('saved'); st.wave = 0.001; st.lit.forEach(l => { l.to = Math.max(l.to, 0.42); });
+    const z = st.z; $('#b-undo').classList.remove('pulse'); st.tune = { t: -0.55, i: 0, path: z.line.path.slice() }; st.wave = 0.001; st.lit.forEach(l => { l.to = Math.max(l.to, 0.42); });
     if (!calm()) setTimeout(() => { if (st && st.z === z) { S.shake(1); cities().forEach(c => burst(c, 10)); } }, 350);
-    if (z.stage + 1 < z.def.stages.length) z.pause = calm() ? 1.2 : 2.5; else { z.fin = { t: 0, dur: calm() ? 3 : 7 }; }
+    if (z.stage + 1 < z.def.stages.length) z.pause = calm() ? 1.6 : 3; else { z.fin = { t: 0, dur: calm() ? 4 : 8.6 }; }
   }
   function finale() {
     document.body.classList.add('core-on'); $('#board-bar').classList.add('hidden'); $('#labels').innerHTML = ''; X.hideTip(); X.banner('The Loom remembers', 'Every city, right where it was', 4);
@@ -117,7 +119,9 @@
       const p = g.screen(n.d, 1.02); n.el.style.transform = `translate(${Math.round(p.x + 12)}px, ${Math.round(p.y - 9)}px)`; n.el.style.opacity = !p.front || z.fin ? 0 : here || next ? 1 : 0.62;
     });
     st.bursts = st.bursts.filter(b => { b.t += dt; b.s.position.addScaledVector(b.v, dt); b.v.multiplyScalar(Math.exp(-dt * 1.8)).addScaledVector(b.d, -dt * 16); b.s.material.opacity = 1 - b.t / b.life; if (b.t < b.life) return true; g.root.remove(b.s); return false; });
-    if (z.fin && !z.fin.out && z.fin.t > 0.9) { z.fin.out = true; finale(); }
+    // The whole tune again, quickly, running along the line you drew.
+    if (st.tune && dt) { const q = st.tune; q.t += dt; while (q.i < q.path.length && q.t >= q.i * 0.13) { note(q.i); if (st.nodes[q.path[q.i]]) { st.nodes[q.path[q.i]].pop = 1.5; burst(q.path[q.i], 6); } q.i++; } if (q.i >= q.path.length) { st.tune = null; A.play('saved'); } }
+    if (z.fin && !z.fin.out && z.fin.t > (st.tune ? 9 : 2.2)) { z.fin.out = true; finale(); }
     if (z.pause > 0 && dt) { z.pause -= dt; if (z.pause <= 0) { z.pause = 0; build(z.stage + 1); } }
     if (z.fin && dt && !z.done) { z.fin.t += dt; if (z.fin.t >= z.fin.dur) winPuzzle(); }
   }

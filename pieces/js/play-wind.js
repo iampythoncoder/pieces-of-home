@@ -32,7 +32,7 @@
     close(); if (!hooked) { hooked = true; S.onFrame(frame); }
     const z = G.pz, g = SG.Globe.make(X, def.at), T = g.T;
     Object.assign(z, { stage: 0, moves: 0, unit: 'flips', par: def.stages.reduce((a, s) => a + W.left(s, W.start(s)), 0) + def.extra, fin: null, sel: 0 });
-    st = { z, g, T, t: 0, storms: [], hist: [], marks: [], greens: [0, 0, 0], calm: { value: 1 } }; g.U.uClouds.value = 0.3;
+    st = { z, g, T, t: 0, storms: [], hist: [], marks: [], greens: [0, 0, 0], calm: { value: 1 }, rung: [] }; g.U.uClouds.value = 0.3;
     // The wind itself: short streaks whose tails trail behind their heads.
     const P = st.P = { pos: new Float32Array(NP * 6), col: new Float32Array(NP * 8), h: [], tl: new Float32Array(NP * 3), age: new Float32Array(NP), life: new Float32Array(NP), kind: new Int8Array(NP), lift: new Float32Array(NP) };
     const geo = g.keep(new T.BufferGeometry()); geo.setAttribute('position', new T.BufferAttribute(P.pos, 3)); geo.setAttribute('color', new T.BufferAttribute(P.col, 4));
@@ -89,8 +89,8 @@
   const busy = () => !st || st.z.done || st.z.fin || st.z.pause > 0 || G.paused;
   function flip(k, back) {
     if (busy()) return false; const z = st.z; endBriefing(); if (!back) { st.hist.push(k); z.moves++; }
-    z.spins[k] = -z.spins[k]; z.sel = k; const q = st.storms[k]; q.pop = 1; st.show = -1; A.play('whoosh'); A.play('gate', z.spins[k] > 0 ? 0.7 : 0.3); if (!calm()) S.shake(0.8);
-    const was = st.tr.map(t => t.hit); trace(); stats(); st.tr.forEach((t, i) => { if (t.hit && !was[i]) A.play('spark', 3 + i * 2); }); return true;
+    z.spins[k] = -z.spins[k]; z.sel = k; const q = st.storms[k]; q.pop = 1; st.show = -1; A.play('whoosh'); A.play('thunder'); if (!calm()) S.shake(0.8);
+    const was = st.tr.map(t => t.hit); trace(); stats(); st.tr.forEach((t, i) => { if (t.hit && !was[i]) A.play('spark', 1); }); return true;
   }
   function undo() { if (busy() || !st.hist.length) return; const k = st.hist.pop(); st.z.moves = Math.max(st.z.from, st.z.moves - 1); flip(k, true); }
   function reset() { if (busy()) return; const z = st.z; z.spins = W.start(z.s); z.moves = z.from; st.hist = []; A.play('ui'); trace(); stats(); }
@@ -143,6 +143,7 @@
     if (dt) blow(dt, s, 1);
     s.streams.forEach((_, i) => {
       const hit = st.tr[i].hit, f = st.fill[i] = clamp(st.fill[i] + dt * (hit ? 0.42 : -0.7) * (hit && !busy() || z.fin || z.pause ? 1 : hit ? 0.42 : 1), 0, 1), m = st.marks[i];
+      const step = Math.floor(f * 5); if (step > (st.rung[i] || 0) && !z.fin) A.play('note', [62, 66, 69, 74, 78, 81][step] + i * 5); st.rung[i] = step;
       m.ring.material.uniforms.uF.value = f; st.greens[i] = f; g.U.uGreen.value[i] = f; m.src.scale.setScalar(26 + 3 * Math.sin(t * 2.4 + i)); m.src.material.opacity = 0.5; st.path[i].material.opacity = (0.22 + 0.08 * Math.sin(t * 3)) * (z.fin ? Math.max(0, 1 - z.fin.t) : 1);
     });
     st.tags.forEach(q => { const p = g.screen(q.d, 1.02); q.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%)`; q.el.style.opacity = p.front ? 1 : 0; });

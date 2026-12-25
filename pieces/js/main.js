@@ -194,7 +194,7 @@
   function hideAll() {
     dip(); clearTimeout(G.cardA); clearTimeout(G.cardB);
     if (G.cut) {   // leaving in the middle of a cutscene: it must not carry on over the next screen
-      const c = G.cut; G.cut = null; V.stop(); S.asteroid(null); $('#letterbox').classList.add('hidden'); $('#dialogue').classList.remove('cine');
+      const c = G.cut; G.cut = null; V.stop(); S.asteroid(null); SG.Impact.stop(); $('#letterbox').classList.add('hidden'); $('#dialogue').classList.remove('cine');
       if (c.film) { if (c.film.stop) c.film.stop(X); S.clear(); }
     }
     ['#hud', '#map', '#ark', '#hangar', '#dialogue', '#ending', '#chapter-card', '#title-screen'].forEach(q => $(q).classList.add('hidden'));
@@ -932,7 +932,8 @@
       else S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 1.9, pitch: 0.16, fov: 52, ease: 1.2, lx: 220, lz: -260, snap: t - dt < 3.4 }, dt);
     },
     ark: (t, dt) => S.camOrbit({ x: Wd.ark.x, z: Wd.ark.z, y: 22, dist: 250 - t * 4, yaw: 0.5 + t * 0.06, pitch: 0.16, fov: 48, ease: 1.4, lookY: 22 }, dt),
-    impact: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 360 + t * 6, yaw: 0.6 + t * 0.03, pitch: 0.2, fov: 50, ease: 2 }, dt),
+    impact: (t, dt) => SG.Impact.shot(dt),
+    broken: (t, dt) => SG.Impact.shot(dt),
     loom: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 240, yaw: 1.4 + t * 0.06, pitch: 0.36, fov: 48, ease: 1.2 }, dt),
     tug: (t, dt) => {
       const a = 0.9 + t * 0.16, r = 250, x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -968,10 +969,12 @@
     c.i++; c.t = 0; c.wait = 0;
     if (c.i >= c.lines.length) { endCutscene(); return; }
     const ln = c.lines[c.i], who = C.people[ln.who] || C.people.ark, el = $('#dialogue');
-    if (ln.shot === 'impact') { S.asteroid(null); S.earthPieces(earthAll(0), true); S.shake(10); G.flash = 1; A.play('mayday'); A.play('bump'); }
+    if (ln.shot === 'impact') SG.Impact.start(X, () => S.earthPieces(earthAll(0), true, 3.2));
+    else if (ln.shot === 'broken') SG.Impact.settle();
+    else SG.Impact.stop();
     if (ln.shot !== 'hammer') S.asteroid(null);
     if (ln.shot !== 'tug') S.ship({ visible: false });
-    if (c.i === 0 || c.lines[c.i - 1].shot !== ln.shot) S.snapCamera();
+    if (c.i === 0 || (c.lines[c.i - 1].shot !== ln.shot && ln.shot !== 'broken')) S.snapCamera();
     // A line with no text is a silent shot: it lasts `hold` seconds.
     el.classList.toggle('hidden', !ln.text);
     if (!ln.text) { V.stop(); c.wait = ln.hold || 2; return; }
@@ -992,7 +995,7 @@
     if (c.wait > 0) { c.wait -= dt; if (c.wait <= 0) nextCutLine(); }
   }
   function endCutscene() {
-    const c = G.cut; G.cut = null; V.stop();
+    const c = G.cut; G.cut = null; V.stop(); SG.Impact.stop();
     if (c && c.film) { if (c.film.stop) c.film.stop(X); S.clear(); S.snapCamera(); }
     $('#letterbox').classList.add('hidden'); const el = $('#dialogue'); el.classList.add('hidden'); el.classList.remove('cine');
     S.asteroid(null); S.ship({ visible: false }); refreshEarth(false);

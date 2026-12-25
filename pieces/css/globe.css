@@ -5,3 +5,5 @@ body.large-text .city { font-size: 17px; }
 @media (max-width: 720px) { .city { font-size: 12px; } .city.big { font-size: 15px; } }
 /* Eight items on the title menu: keep the name and the whole list on short screens. */
 @media (max-height: 820px) { .logo { font-size: min(7.6vw, 11.4vh, 104px); } .tagline { margin: 8px 0 12px; } .menu button { min-height: 40px; padding: 5px 0; font-size: 19px; } }
+/* Briefings sit over the board on some puzzles: keep the words readable and on top of pad numbers. */
+#dialogue.brief { background: linear-gradient(90deg, rgba(6, 7, 8, 0.86) 55%, rgba(6, 7, 8, 0)); z-index: 6; }

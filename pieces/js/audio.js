@@ -132,10 +132,16 @@
     misfit() { tone(233, { type: 'square', lp: 1100, vol: 0.06, d: 0.16 }); tone(247, { type: 'square', lp: 1100, vol: 0.06, d: 0.16 }); tone(185, { at: 0.12, type: 'square', lp: 900, vol: 0.05, d: 0.2 }); },
     land(p) { tone(midi(74 + Math.round((p || 0) * 3)), { type: 'triangle', vol: 0.045, d: 0.18, echo: 0.3 }); noise({ filter: 'lowpass', freq: 600, vol: 0.12, d: 0.1 }); },
     lift() { tone(110, { to: 880, glide: 1.4, type: 'sawtooth', lp: 1800, vol: 0.07, a: 0.2, d: 1.4, s: 0.5, dur: 1.4 }); noise({ filter: 'bandpass', freq: 300, to: 5000, glide: 1.6, q: 0.8, vol: 0.12, a: 0.3, d: 1.6 }); chord([62, 69, 74, 78, 81, 86], 0.12, { type: 'triangle', vol: 0.06, d: 1.0, echo: 0.5, at: 0.3 }); },
+    /* One bell note (p = midi). City Lights plays its tune one city at a time. */
+    note(p) { const f = midi(p || 74); tone(f, { type: 'triangle', vol: 0.13, d: 0.9, echo: 0.5 }); tone(f * 2, { vol: 0.045, d: 0.6, echo: 0.4 }); tone(f * 3.01, { vol: 0.014, d: 0.22 }); },
+    bass(p) { tone(midi(p || 38), { type: 'triangle', lp: 700, vol: 0.16, a: 0.03, d: 1.6, s: 0.3 }); },
+    thunder() { noise({ filter: 'lowpass', freq: 420, to: 70, glide: 1.1, vol: 0.34, a: 0.03, d: 1.2 }); noise({ filter: 'lowpass', freq: 180, vol: 0.2, a: 0.25, d: 1.1, at: 0.15 }); },
+    impact() { noise({ filter: 'highpass', freq: 1800, vol: 0.28, d: 0.12 }); noise({ filter: 'lowpass', freq: 1600, to: 60, glide: 2.2, vol: 0.55, a: 0.005, d: 2.8, r: 0.6 }); tone(96, { to: 26, glide: 1.4, vol: 0.55, a: 0.005, d: 2.6, r: 0.6 }); noise({ filter: 'bandpass', freq: 140, to: 900, glide: 2.6, q: 1.5, vol: 0.16, a: 1.4, d: 1.4, at: 0.3 }); },
+    shatter() { for (let i = 0; i < 7; i++) noise({ filter: 'bandpass', freq: 500 + Math.random() * 1400, q: 3, vol: 0.16, d: 0.12, at: i * 0.055 + Math.random() * 0.04 }); noise({ filter: 'lowpass', freq: 900, to: 50, glide: 2.6, vol: 0.5, a: 0.01, d: 3, r: 0.8 }); tone(70, { to: 24, glide: 2, vol: 0.5, a: 0.01, d: 3, r: 0.8 }); chord([38, 45, 50, 53], 0.05, { type: 'sawtooth', lp: 420, vol: 0.07, a: 0.6, d: 3.2, echo: 0.3 }); },
     streak() { noise({ filter: 'bandpass', freq: 5000, to: 400, glide: 0.8, q: 1.4, vol: 0.2, a: 0.02, d: 0.9 }); },
   };
   /* Measured with tools/sound.html so that every sound sits where it should against the music. */
-  const TRIM = { boot: 1.4, win: 0.85, lift: 1.05, weld: 1.05, levelUp: 1.4, saved: 1.2, finish: 1.5, medal: 1.2, dock: 1.35, finalLap: 1.25, sling3: 1.2, go: 0.65,
+  const TRIM = { thunder: 2.4, note: 1.1, bass: 0.9, boot: 1.4, win: 0.85, lift: 1.05, weld: 1.05, levelUp: 1.4, saved: 1.2, finish: 1.5, medal: 1.2, dock: 1.35, finalLap: 1.25, sling3: 1.2, go: 0.65,
     bump: 1.5, boost: 1.3, sling1: 1.5, sling2: 1.4, clamp: 1.8, mayday: 1.8, streak: 1.3, whoosh: 2.6, lap: 1.25, misfit: 2.2,
     knock: 1.7, rock: 2.3, nudge: 2.4, clunk: 2.8, burn: 2.8, spark: 1.2, count: 1.3, lose: 1.3, gate: 1.8, land: 2.3, tow: 1.6, warn: 2.4,
     fence: 1.4, xp: 1.8, cellFull: 2.4, blocked: 2.5, choice: 1.7, ui: 2.2, blip: 2.2, hover: 2.6 };

@@ -54,7 +54,7 @@
       intro: ["reyes", "These are pieces of the core itself. Solid iron, and far too heavy to tow. So we'll throw them. Earth's gravity will swing them round, and your beacons do the steering. One beacon first, then two, then three."], aim: 'Swing each shard round Earth, through the chips, into the catcher',
       launch: { x: -430, z: -132, vx: 36.7, vz: -10.62 }, maxBeacons: 1, beaconGM: 42000, chipR: 24, time: 34, shard: 'core', big: 2.1,
       pads: [{ x: -286, z: 206 }, { x: -269, z: 81 }, { x: 129, z: -197 }, { x: -360, z: -7 }], chips: [{ x: 146, z: -147 }], catcher: { x: -51, z: 329, r: 34 },
-      view: { x: 0, z: 0, yaw: -PI / 2, h: 640 }, tall: { x: 0, z: 0, yaw: 0, h: 1720 },
+      view: { x: -95, z: 0, yaw: -PI / 2, h: 710 }, tall: { x: 0, z: 0, yaw: 0, h: 1720 },
       stages: [
         { title: 'One beacon' },
         { title: 'Two beacons', say: 'Two beacons and two chips. Plan the first half of the swing, then the second.', launch: { x: -430, z: 186, vx: 38.53, vz: 9.88 }, maxBeacons: 2,

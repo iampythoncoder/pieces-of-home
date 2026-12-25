@@ -586,8 +586,8 @@
     return { mesh, mat, haze, embers, emat };
   }
   /* 0 = missing (floating nearby), 1 = restored, 2 = patched (skipped) */
-  S.earthPieces = function (states, animate) {
-    if (!earth) return;
+  S.earthPieces = function (states, animate, outTime) {
+    if (!earth) return; earth.outTime = outTime || 1.3;
     let done = 0;
     earth.pieces.forEach((p, i) => {
       const s = states[i] || 0;
@@ -681,7 +681,7 @@
       const out = earth.R * (0.26 + 0.22 * p.drift) + 6 * Math.sin(clock * 0.3 + p.phase);
       let kk;
       if (p.state && p.anim > 0) { p.anim = Math.min(1, p.anim + dt / (p.animDur || 1.8)); kk = 1 - p.anim; kk = kk * kk * (3 - 2 * kk); if (p.anim >= 1) p.anim = 0; }
-      else if (!p.state && p.out > 0) { p.out = Math.min(1, p.out + dt / 1.3); kk = 1 - Math.pow(1 - p.out, 3); if (p.out >= 1) p.out = 0; }
+      else if (!p.state && p.out > 0) { p.out = Math.min(1, p.out + dt / (earth.outTime || 1.3)); kk = 1 - Math.pow(1 - p.out, 3); if (p.out >= 1) p.out = 0; }
       else kk = p.state ? 0 : 1;
       p.grp.position.copy(p.n).multiplyScalar(out * kk);
       const a = kk * (0.32 + 0.14 * Math.sin(clock * 0.2 * p.drift + p.phase));
