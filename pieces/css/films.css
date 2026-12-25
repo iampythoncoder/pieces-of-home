@@ -27,3 +27,22 @@
 /* Bare */
 #film-card small, #film-card.boss small { font: 400 18px var(--sans); color: var(--ink-dim); } #film-card span { font: 400 18px var(--sans); }
 #film-skip { border: 0; border-radius: 0; }
+
+/* The opening. Words as a plain subtitle in the black bar, so nothing covers the picture. */
+#dialogue.cine.sub { left: 0; right: 0; width: auto; max-width: none; transform: none; bottom: 0; height: 11vh; min-height: 0; padding: 0 20px; display: flex; align-items: center; justify-content: center; background: none; text-align: center; }
+#dialogue.cine.sub { animation: none; }
+#dialogue.cine.sub.hidden { display: none; }
+#dialogue.cine.sub :is(.portrait, .next, .choices) { display: none; }
+#dialogue.cine.sub .who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#dialogue.cine.sub .text { font: 400 clamp(18px, 2.1vw, 27px)/1.25 var(--sans); color: #fff; min-height: 0; margin: 0; animation: subIn .5s ease-out; }
+@keyframes subIn { from { opacity: 0; } }
+/* Pressing New game blows the menu off the screen, towards you. */
+#title-screen.launch { pointer-events: none; animation: titleOff .95s .1s cubic-bezier(.6, 0, .9, .4) forwards; }
+#title-screen.launch .logo span { opacity: 1; }
+@keyframes titleOff { 25% { opacity: 1; transform: scale(0.97); } 70% { opacity: 0; } to { opacity: 0; transform: scale(3.4); filter: blur(14px); } }
+#op-title { position: absolute; inset: 0; display: none; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 0 0.26em; padding: 0 4vw; pointer-events: none; font: 300 min(11.6vw, 21vh)/1.02 var(--display); color: #fff; }
+#op-title .w { display: inline-block; white-space: nowrap; } #op-title .l { position: relative; display: inline-block; color: transparent; text-shadow: none; }
+#op-title i { position: absolute; left: 0; top: 0; font-style: normal; color: #fff; will-change: transform, opacity; opacity: 0; }
+@media (orientation: portrait) { #op-title { flex-direction: column; font-size: min(23vw, 13vh); } }
+
+@media (max-width: 760px) { #dialogue.cine .who { flex-wrap: wrap; gap: 0 10px; } #dialogue.cine .who b { white-space: nowrap; font-size: 21px; } #dialogue.cine .who span { margin: 0; } }

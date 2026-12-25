@@ -301,5 +301,73 @@
   A.raceIntensity = l => { if (race.on) race.level = Math.max(race.level < 0 ? -1 : 0, l); };
   A.stopRace = function () { if (race.timer) clearInterval(race.timer); race.on = false; race.timer = null; };
 
+  /* ---------- the film score ----------
+   * The opening is cut to this. It has its own channel with a big-hall echo, so a cue can be cut dead
+   * (A.score.cut) for real silence, or faded when the player skips. The notes ride the music volume. */
+  let hall = null, sc = null;
+  const Q = A.score = {
+    on() {
+      if (!A.ready) return; A.stopMusic(); Q.cut();
+      if (!hall) {
+        hall = ac.createConvolver(); const n = Math.floor(ac.sampleRate * 3.2), b = ac.createBuffer(2, n, ac.sampleRate);
+        for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.55 - 0.45 * k); d[i] = lp * Math.pow(1 - k, 2.6); } }
+        hall.buffer = b; const w = ac.createGain(); w.gain.value = 0.42; hall.connect(w); w.connect(musicBus);
+      }
+    },
+    /* Everything still ringing or yet to come stops now. secs: how quickly. */
+    cut(secs) {
+      if (!A.ready) return; const old = sc, t = ac.currentTime, k = secs || 0.03;
+      if (old) { old.gain.cancelScheduledValues(t); old.gain.setTargetAtTime(0.0001, t, k); setTimeout(() => old.disconnect(), k * 6000 + 60); }
+      sc = ac.createGain(); sc.gain.value = 1.45; sc.connect(musicBus); if (hall) sc.connect(hall);
+    },
+    off() { if (!A.ready || !sc) return; Q.cut(0.35); sc = null; },
+    play(name, a, b) { if (!A.ready || A.muted || !sc) return; try { cues[name](a, b); } catch (e) { /* ignore audio hiccups */ } },
+  };
+  /* Low brass: stacked saws through a filter that opens and shuts, like a horn section leaning in. */
+  function brass(n, at, dur, vol, bright) {
+    const t = ac.currentTime + at, f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.Q.value = 1.1;
+    f.frequency.setValueAtTime(160, t); f.frequency.exponentialRampToValueAtTime(bright || 1500, t + Math.min(0.22, dur * 0.3)); f.frequency.exponentialRampToValueAtTime(190, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05); g.gain.exponentialRampToValueAtTime(vol * 0.55, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const [k, d] of [[0, -11], [0, 9], [0, 2], [7, -5], [12, 6]]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midi(n + k); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + dur + 0.05); }
+    f.connect(g); g.connect(sc);
+  }
+  /* A choir-like chord that swells and lets go. */
+  function swell(notes, at, dur, vol, lp) {
+    const t = ac.currentTime + at, f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(lp || 2200, t + dur * 0.6); f.frequency.linearRampToValueAtTime(700, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * 0.35); g.gain.setValueAtTime(vol, t + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.12);
+    for (const n of notes) for (const d of [-9, 0, 8]) { const o = ac.createOscillator(); o.type = d ? 'sawtooth' : 'triangle'; o.frequency.value = midi(n); o.detune.value = d; const v = ac.createGain(); v.gain.value = d ? 0.3 : 0.8; o.connect(v); v.connect(f); o.start(t); o.stop(t + dur * 1.15); }
+    f.connect(g); g.connect(sc);
+  }
+  const N = o => noise(Object.assign({ bus: sc }, o)), B = (f, o) => tone(f, Object.assign({ bus: sc }, o));
+  const boom = (at, v, len) => { B(150, { at, to: 27, glide: 0.5 + 0.3 * (len || 1), vol: 0.56 * v, a: 0.004, d: 1.2 * (len || 1), r: 0.6 }); B(62, { at, to: 40, glide: 0.4, type: 'triangle', vol: 0.4 * v, a: 0.004, d: 0.7 * (len || 1), r: 0.3 }); N({ at, filter: 'lowpass', freq: 3400, to: 110, glide: 1.0, vol: 0.62 * v, a: 0.003, d: 1.0 * (len || 1), r: 0.4 }); N({ at, filter: 'bandpass', freq: 900, to: 330, glide: 1.1, q: 0.7, vol: 1.5 * v, a: 0.004, d: 1.2 * (len || 1), r: 0.5 }); B(330, { at, to: 88, glide: 0.35, type: 'sawtooth', lp: 1500, vol: 0.2 * v, a: 0.003, d: 0.45, r: 0.2 }); };
+  const cues = {
+    heart(v) { v = v || 1; B(74, { to: 42, glide: 0.12, vol: 0.8 * v, a: 0.006, d: 0.17 }); B(330, { to: 120, glide: 0.07, type: 'triangle', vol: 0.62 * v, a: 0.003, d: 0.1 }); N({ filter: 'bandpass', freq: 520, q: 1.2, vol: 0.4 * v, d: 0.07 }); B(290, { at: 0.24, to: 110, glide: 0.07, type: 'triangle', vol: 0.4 * v, a: 0.003, d: 0.1 }); N({ at: 0.24, filter: 'bandpass', freq: 430, q: 1.2, vol: 0.26 * v, d: 0.08 }); B(66, { at: 0.24, to: 38, glide: 0.12, vol: 0.55 * v, a: 0.006, d: 0.2 }); },
+    /* A rush that climbs for `secs` and is gone. */
+    riser(secs, v) { v = v || 1; N({ filter: 'bandpass', freq: 180, to: 5200, glide: secs, q: 0.8, vol: 0.34 * v, a: secs * 0.96, d: 0.03, r: 0.05 }); B(48, { to: 392, glide: secs, type: 'sawtooth', lp: 1500, vol: 0.15 * v, a: secs * 0.95, d: 0.03, r: 0.05 }); B(48.6, { to: 588, glide: secs, type: 'sawtooth', lp: 1900, vol: 0.09 * v, a: secs * 0.95, d: 0.03, r: 0.05 }); },
+    pass(v) { v = v || 1; N({ filter: 'bandpass', freq: 2600, to: 190, glide: 0.5, q: 0.9, vol: 0.6 * v, a: 0.09, d: 0.55, r: 0.2 }); B(210, { to: 58, glide: 0.45, type: 'sawtooth', lp: 700, vol: 0.2 * v, a: 0.07, d: 0.5 }); },
+    drop() { boom(0, 1, 1.6); },
+    boom(v) { boom(0, v || 1, 1); },
+    hit(v) { v = v || 1; N({ filter: 'highpass', freq: 2400, vol: 0.22 * v, d: 0.06 }); N({ filter: 'bandpass', freq: 1300, to: 380, glide: 0.3, q: 0.7, vol: 0.95 * v, d: 0.34, r: 0.2 }); N({ filter: 'lowpass', freq: 1500, to: 120, glide: 0.35, vol: 0.42 * v, d: 0.4, r: 0.2 }); B(120, { to: 38, glide: 0.25, vol: 0.4 * v, d: 0.35, r: 0.15 }); },
+    /* A mountain going over your head: rumble, groaning iron, spitting fire. */
+    over(secs) {
+      N({ filter: 'lowpass', freq: 70, to: 620, glide: secs * 0.42, q: 0.7, vol: 0.85, a: secs * 0.42, d: secs * 0.5, r: 0.8 }); N({ filter: 'bandpass', freq: 300, to: 1500, glide: secs * 0.45, q: 0.6, vol: 0.26, a: secs * 0.45, d: secs * 0.45, r: 0.6 });
+      B(31, { type: 'sawtooth', lp: 170, vol: 0.5, a: secs * 0.4, d: secs * 0.5, r: 0.8 }); B(32.4, { type: 'sawtooth', lp: 210, vol: 0.4, a: secs * 0.42, d: secs * 0.5, r: 0.8 });
+      for (let i = 0; i < 3; i++) B([92, 71, 58][i], { at: secs * (0.2 + i * 0.17), to: [66, 88, 41][i], glide: 1.1, type: 'sawtooth', lp: 420, q: 9, vol: 0.13, a: 0.35, d: 0.9, r: 0.4 });
+      for (let i = 0; i < 16; i++) N({ at: secs * (0.32 + Math.random() * 0.45), filter: 'bandpass', freq: 900 + Math.random() * 2600, q: 4, vol: 0.1 + Math.random() * 0.12, d: 0.05 });
+    },
+    braam(n, dur) { brass(n || 26, 0, dur || 2.6, 0.22, 2300); brass((n || 26) + 12, 0.01, (dur || 2.6) * 0.8, 0.13, 3400); boom(0, 0.7, 1); },
+    /* A clock with a drum behind it, louder and louder. */
+    drive(secs, k) { const st = 0.144, n = Math.floor(secs / st); for (let i = 0; i < n; i++) { const g = (k || 1) * (0.45 + 0.55 * i / n), b = i % 8; N({ at: i * st, filter: 'highpass', freq: 5200, vol: (i % 2 ? 0.07 : 0.15) * g, d: 0.035 }); B(midi([38, 38, 38, 41, 38, 38, 36, 37][b]), { at: i * st, type: 'sawtooth', lp: 700 + 1300 * g, q: 3, vol: 0.26 * g, a: 0.004, d: 0.12 }); if (b === 0 || b === 3 || b === 6) { B(118, { at: i * st, to: 44, glide: 0.12, vol: 0.55 * g, d: 0.2 }); N({ at: i * st, filter: 'bandpass', freq: 780, q: 0.8, vol: 0.85 * g, d: 0.09 }); } } },
+    /* Everybody leaves: four chords that keep climbing. */
+    exodus(secs) {
+      const ch = [[38, 50, 57, 62, 65], [34, 50, 58, 62, 65], [41, 53, 57, 65, 69], [36, 52, 60, 67, 72]], d = secs / 4;
+      ch.forEach((c, i) => { swell(c.slice(1), i * d, d * 1.05, 0.085 + i * 0.016, 1800 + i * 700); B(midi(c[0]), { at: i * d, vol: 0.17, a: 0.12, d: d * 0.95, s: 0.3, r: 0.4 }); for (let j = 0; j < 8; j++) B(midi(c[1 + [0, 2, 3, 1, 2, 3, 1, 3][j]] + 12), { at: i * d + j * d / 8, type: 'triangle', vol: 0.075 + i * 0.016, a: 0.01, d: 0.5, r: 0.3 }); });
+    },
+    /* The title: one huge open chord. */
+    title() { boom(0, 1, 1.8); brass(26, 0, 4.2, 0.2, 2200); brass(33, 0.02, 4, 0.12, 2400); swell([50, 57, 62, 66, 69, 74], 0, 4.8, 0.12, 3400); [74, 78, 81, 86, 90, 93].forEach((n, i) => B(midi(n), { at: 0.1 + i * 0.13, type: 'triangle', vol: 0.09, a: 0.008, d: 1.6, r: 0.9 })); N({ filter: 'highpass', freq: 6000, vol: 0.09, a: 0.02, d: 2.2, r: 0.8 }); },
+    shard(i) { B(midi([74, 78, 81, 83, 86, 90][(i || 0) % 6]), { type: 'triangle', vol: 0.17, a: 0.003, d: 0.45, r: 0.3 }); N({ filter: 'highpass', freq: 4800, vol: 0.13, d: 0.035 }); B(170, { to: 80, glide: 0.06, vol: 0.2, d: 0.09 }); },
+    air(secs) { N({ filter: 'bandpass', freq: 420, to: 260, glide: secs, q: 0.5, vol: 0.12, a: secs * 0.4, d: secs * 0.6, r: 0.4 }); },
+  };
+
   SG.Audio = A;
 })();

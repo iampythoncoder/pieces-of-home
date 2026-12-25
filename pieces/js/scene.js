@@ -359,7 +359,13 @@
   /* City lights: k = how much of the world is lit. */
   let cityTo = 0;
   S.earthCity = (k, snap) => { cityTo = k; if (snap) air.uCity.value = k; };
-  S.earthNight = c => { if (!earth || !c) return; const x = new T.CanvasTexture(c); x.wrapS = T.RepeatWrapping; x.anisotropy = 4; air.uLights.value = x; };
+  let glowMap = null;
+  /* How bright the cities are around a world direction, 0..1 (the opening looks for a good place to film). */
+  S.cityGlow = d => {
+    if (!glowMap || !earth) return 0; const v = new T.Vector3(d[0], d[1], d[2]).applyQuaternion(earth.group.quaternion.clone().invert()), u = (Math.atan2(v.z, -v.x) / Math.PI + 1) * 32, w = (0.5 - Math.asin(Math.max(-1, Math.min(1, v.y))) / Math.PI) * 32; let s = 0;
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) s += glowMap[(Math.max(0, Math.min(31, Math.floor(w + y))) * 64 + ((Math.floor(u + x) % 64) + 64) % 64) * 4]; return Math.min(1, s / 25 / 60);
+  };
+  S.earthNight = c => { if (!earth || !c) return; { const q = document.createElement('canvas'); q.width = 64; q.height = 32; const g = q.getContext('2d'); g.drawImage(c, 0, 0, 64, 32); glowMap = g.getImageData(0, 0, 64, 32).data; } const x = new T.CanvasTexture(c); x.wrapS = T.RepeatWrapping; x.anisotropy = 4; air.uLights.value = x; };
   /* A sharper map, painted in the background while the title is up. */
   S.earthSharp = c => { if (!earth || !c || earth.sharp) return; earth.sharp = true; const x = new T.CanvasTexture(c); x.encoding = T.sRGBEncoding; x.wrapS = T.RepeatWrapping; x.anisotropy = 8; [earth.surfMat, earth.patchMat, earth.hiMat].forEach(m => { m.map = x; }); };
   function buildEarth() {
@@ -773,9 +779,11 @@
       fragmentShader: 'uniform float a, b; varying vec2 vP; void main(){ float t = clamp((length(vP) - a) / (b - a), 0.0, 1.0), k = 0.22 * pow(t, 3.0) + 0.05 * smoothstep(0.03, 0.0, abs(fract(t * 4.0) - 0.5)); gl_FragColor = vec4(vec3(0.37, 0.94, 1.0) * k, k); }' }));
     band.rotation.x = -Math.PI / 2; g.add(band);
     const edge = new T.Mesh(new T.RingGeometry(b.R + b.band - 0.8, b.R + b.band, 128, 1), new T.MeshBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, toneMapped: false }));
-    edge.rotation.x = -Math.PI / 2; g.add(edge);
+    edge.rotation.x = -Math.PI / 2; g.add(edge); guides.push(band, edge);
     scene.add(g);
   }
+  /* The flying puzzles' guide rings around the Moon and Pallas, and the Ark: films can put them away. */
+  const guides = []; S.guides = on => guides.forEach(m => { m.visible = on; }); S.arkShow = on => { if (ark) ark.g.visible = on; }; S.loomShow = on => { if (loom) loom.visible = on; };
   function buildArk() {
     const a = Wd.ark;
     // The detailed model (js/arkmodel.js). The simple one below stays as a fallback.
@@ -906,14 +914,49 @@
   /* ---------- the asteroid Hammer (intro cutscene) ---------- */
   let hammer = null;
   const hammerT = { value: 0 };
+  /* A battered iron mountain. The big shapes are real geometry; the grit is worked out per pixel, so it holds up
+   * with the camera right against it. Whatever side leads is white hot, with fire showing through the cracks. */
+  function hammerRock() {
+    const g = new T.SphereGeometry(1, 200, 140), p = g.attributes.position, c = new Float32Array(p.count * 3), R = P.rng(91), v = new T.Vector3(), pits = [];
+    for (let i = 0; i < 26; i++) { const u = R() * 2 - 1, a = R() * 6.283, r = Math.sqrt(1 - u * u); pits.push([r * Math.cos(a), u, r * Math.sin(a), 0.10 + Math.pow(R(), 2) * 0.42]); }
+    const hs = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return q - Math.floor(q); }, mixf = (a, b, k) => a + (b - a) * k;
+    const vn = (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = q => q * q * (3 - 2 * q), a = s(x - i), b = s(y - j), e = s(z - k); return mixf(mixf(mixf(hs(i, j, k), hs(i + 1, j, k), a), mixf(hs(i, j + 1, k), hs(i + 1, j + 1, k), a), b), mixf(mixf(hs(i, j, k + 1), hs(i + 1, j, k + 1), a), mixf(hs(i, j + 1, k + 1), hs(i + 1, j + 1, k + 1), a), b), e); };
+    const n3 = (x, y, z) => vn(x, y, z) * 0.55 + vn(x * 2.1 + 5, y * 2.1, z * 2.1) * 0.28 + vn(x * 4.3, y * 4.3 + 7, z * 4.3) * 0.17;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).normalize(); const x = v.x, y = v.y, z = v.z;
+      const big = n3(x * 1.2 + 3, y * 1.2 + 8, z * 1.2 + 1) - 0.5, rid = 1 - Math.abs(2 * n3(x * 2.4 + 9, y * 2.4 + 2, z * 2.4 + 5) - 1), fine = n3(x * 7 + 4, y * 7, z * 7 + 6) - 0.5;
+      let r = 1 + big * 0.62 + (rid - 0.6) * 0.30 + fine * 0.13, dark = 0;
+      for (const q of pits) { const d = Math.acos(Math.max(-1, Math.min(1, x * q[0] + y * q[1] + z * q[2]))) / q[3]; if (d < 1.35) { const k = d < 1 ? (d * d - 1) * 0.42 : 0.10 * (1.35 - d) / 0.35; r += k * q[3]; if (d < 1) dark = Math.max(dark, (1 - d) * 0.5); } }
+      v.multiplyScalar(r * 18.5); p.setXYZ(i, v.x * 1.12, v.y * 0.92, v.z); const s = 0.55 + rid * 0.5 - dark * 0.5; c[i * 3] = s; c[i * 3 + 1] = s * (0.86 + 0.1 * fine); c[i * 3 + 2] = s * (0.76 + 0.2 * big);
+    }
+    // Close the seam where the sphere's two edges meet, so no line shows down one side.
+    const W1 = 201; for (let y = 0; y <= 140; y++) { const a = y * W1, b = a + 200; p.setXYZ(b, p.getX(a), p.getY(a), p.getZ(a)); }
+    g.setAttribute('color', new T.BufferAttribute(c, 3)); g.computeVertexNormals(); const N = g.attributes.normal; for (let y = 0; y <= 140; y++) { const a = y * W1, b = a + 200; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); }
+    const m = new T.MeshStandardMaterial({ color: 0x1d1a18, vertexColors: true, roughness: 0.94, metalness: 0.12 }), u = m.userData.u = { dir: { value: new T.Vector3(1, 0, 0) }, ht: hammerT };
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uDir: u.dir, uHt: u.ht });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHp; varying vec3 vHn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHp = position / 18.5; vHn = mat3(modelMatrix) * normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform vec3 uDir; uniform float uHt; varying vec3 vHp; varying vec3 vHn; float hh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float hn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(hh(i), hh(i+vec3(1,0,0)), f.x), mix(hh(i+vec3(0,1,0)), hh(i+vec3(1,1,0)), f.x), f.y), mix(mix(hh(i+vec3(0,0,1)), hh(i+vec3(1,0,1)), f.x), mix(hh(i+vec3(0,1,1)), hh(i+vec3(1,1,1)), f.x), f.y), f.z); }
+        float grit(vec3 p){ float a = 1.0 - abs(2.0 * hn(p * 7.0) - 1.0); return a * 0.60 + hn(p * 15.0) * 0.28 + hn(p * 31.0) * 0.12; }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float g0 = grit(vHp); { vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1), bx = dFdx(g0) * 1.3, by = dFdy(g0) * 1.3; vec3 gr = sign(det) * (bx * r1 + by * r2); normal = normalize(abs(det) * normal - gr); }
+        diffuseColor.rgb *= 0.45 + 0.85 * g0;`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 q = vHp * 2.6 + 0.35 * vec3(hn(vHp * 5.0), hn(vHp * 5.0 + 4.0), hn(vHp * 5.0 + 8.0)); float lead = dot(normalize(vHn), uDir), a = abs(hn(q) - 0.5), b = abs(hn(q * 2.3 + 11.0) - 0.5), open = smoothstep(0.30, 0.72, hn(vHp * 1.7 + 3.0) + 0.30 * lead), w = 0.020 + 0.022 * max(lead, 0.0);
+          float line = max(1.0 - smoothstep(0.0, w, a), 0.7 * (1.0 - smoothstep(0.0, w * 1.2, b))) * open, halo = (1.0 - smoothstep(0.0, 0.13, a)) * open, pulse = 0.75 + 0.25 * sin(uHt * 5.0 + vHp.x * 6.0);
+          float hot = smoothstep(0.05, 1.10, lead + 0.45 * (hn(vHp * 3.0 + vec3(0.0, uHt * 0.5, 0.0)) - 0.5)), gap = 1.0 - smoothstep(0.0, 0.05 + 0.05 * hot, min(a, b * 1.6)), heat = hot * gap * gap * gap;   // black crust, with fire only down in the gaps
+          totalEmissiveRadiance += (vec3(0.42, 0.045, 0.004) * halo * 0.6 + mix(vec3(1.0, 0.20, 0.02), vec3(1.0, 0.74, 0.34), line * line) * line * 1.7) * pulse + mix(vec3(0.75, 0.06, 0.004), vec3(1.25, 0.52, 0.12), heat) * heat * 1.5 + vec3(0.075, 0.008, 0.001) * hot * hot * (0.3 + 1.2 * g0); }`);
+    };
+    return new T.Mesh(g, m);
+  }
   S.asteroid = function (o) {
     if (!o) { if (hammer) hammer.visible = false; return; }
     if (!hammer) {
       hammer = new T.Group();
       // A battered iron mountain, cracked and glowing, with a hot shell on its leading side and a long torn tail.
-      const g = PR ? PR.chunk('mantle', 19, 66) : null, rock = g || new T.Mesh(rockGeometry(66, 2), new T.MeshStandardMaterial({ color: 0x3a3330, roughness: 0.9, emissive: 0x401000 }));
-      if (!g) rock.scale.setScalar(18); hammer.add(rock); hammer.userData.rock = g ? g.userData.mesh : rock;
-      if (g) { g.userData.mesh.material = PR.hammerMat; g.remove(g.children[1]); }
+      const rock = hammerRock(); hammer.add(rock); hammer.userData.rock = rock;
       hammer.add(glowSprite(0xff7a2a, 84));
       const tail = new T.Group(); hammer.add(tail); hammer.userData.tail = tail;
       const flow = (rad, len, col, k, sp) => {
@@ -927,17 +970,22 @@
         tail.add(m);
       };
       flow(19, 300, 0xff6a1e, 0.8, 5); flow(24, 220, 0xff3a10, 0.55, 3.4); flow(12, 360, 0xff9040, 0.7, 7);
-      const shell = new T.Mesh(new T.SphereGeometry(21, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5), fresnel(0xff8030, 2.4, 0.7)); tail.add(shell);
-      const R = P.rng(5), bits = new T.InstancedMesh(rockGeometry(9, 0), PR ? PR.rockFlat : rock.material, 36), M4 = new T.Matrix4(), q = new T.Quaternion();
+      // The air of its own burning: a loose, streaming cap on the leading side.
+      const shell = new T.Mesh(new T.SphereGeometry(24.5, 64, 40, 0, Math.PI * 2, 0, Math.PI * 0.62), new T.ShaderMaterial({ uniforms: { t: hammerT }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
+        vertexShader: 'varying vec3 vP; varying float vF; void main(){ vP = position / 24.5; vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: `uniform float t; varying vec3 vP; varying float vF; float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+          float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h(i), h(i+vec3(1,0,0)), f.x), mix(h(i+vec3(0,1,0)), h(i+vec3(1,1,0)), f.x), f.y), mix(mix(h(i+vec3(0,0,1)), h(i+vec3(1,0,1)), f.x), mix(h(i+vec3(0,1,1)), h(i+vec3(1,1,1)), f.x), f.y), f.z); }
+          void main(){ vec3 q = vec3(normalize(vP.xz + 1e-4) * 4.0, vP.y * 3.0 + t * 2.6); float s = n(q) * 0.55 + n(q * vec3(2.6, 2.6, 1.4) + 7.0) * 0.45, front = smoothstep(-0.35, 1.0, vP.y), a = smoothstep(0.30, 0.95, s) * (0.25 + 0.75 * front) * smoothstep(0.0, 0.55, vF) * smoothstep(-0.36, 0.05, vP.y); gl_FragColor = vec4(mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.75, 0.42), a * front) * a * 0.62, 1.0); }` })); tail.add(shell);
+      const R = P.rng(5), bits = new T.InstancedMesh(rockGeometry(9, 0), PR ? PR.rockFlat : new T.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 }), 36), M4 = new T.Matrix4(), q = new T.Quaternion();
       for (let i = 0; i < 36; i++) { const a = R() * 6.28, d = 8 + R() * 20, s = 0.6 + Math.pow(R(), 3) * 3.4; bits.setMatrixAt(i, M4.compose(new T.Vector3(Math.cos(a) * d, -14 - R() * 150, Math.sin(a) * d), q.setFromEuler(new T.Euler(R() * 6, R() * 6, 0)), new T.Vector3(s, s, s))); bits.setColorAt(i, new T.Color(0.75, 0.6, 0.5)); }   // rockFlat is shared with the belt, whose rocks are tinted, so these need a tint too
       tail.add(bits);
       scene.add(hammer);
     }
     hammer.visible = true;
-    hammer.position.set(o.x, o.y, o.z);
+    hammer.position.set(o.x, o.y, o.z); hammer.scale.setScalar(o.s || 1);
     const d = new T.Vector3(o.dx, o.dy, o.dz).normalize();
     hammer.userData.tail.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d);
-    hammer.userData.rock.rotation.x += 0.012; hammer.userData.rock.rotation.y += 0.008; hammerT.value = clock;
+    const w = clock * 0.42 / Math.sqrt(o.s || 1); hammer.userData.rock.rotation.set(w, w * 0.7, 0.4); hammer.userData.rock.material.userData.u.dir.value.copy(d); hammerT.value = clock;
   };
 
   /* ---------- the player's tug ---------- */
@@ -1385,15 +1433,16 @@
     cam.snap = false; dust.vx = dust.vz = 0;
     applyCam(dt, reduce, 0, sn);
   };
-  /* Free camera: o = {px, py, pz, lx, ly, lz, fov, ease, snap, reduce}. Shakes unless reduce. */
+  /* Free camera: o = {px, py, pz, lx, ly, lz, fov, ease, snap, reduce}. Shakes unless reduce.
+   * hard: the lens changes at once; roll: tilt in radians; up: which way is up, for shots over a horizon. */
   S.camLook = function (o, dt) {
     const desired = cam.tmpA.set(o.px, o.py, o.pz), e = Math.min(1, dt * (o.ease || 3)), sn = cam.snap || o.snap;
     if (cam.snap || o.snap) cam.pos.copy(desired); else cam.pos.lerp(desired, e);
     const look = cam.tmpB.set(o.lx, o.ly || 0, o.lz);
     if (cam.snap || o.snap) cam.look.copy(look); else cam.look.lerp(look, e);
-    cam.fov += ((o.fov || 50) - cam.fov) * Math.min(1, dt * 2);
-    cam.snap = false; dust.vx = dust.vz = 0;
-    applyCam(dt, o.reduce, 0, sn);
+    if (o.hard) cam.fov = o.fov; else cam.fov += ((o.fov || 50) - cam.fov) * Math.min(1, dt * 2);
+    cam.snap = false; dust.vx = dust.vz = 0; cam.roll = o.roll || 0; cam.up = o.up || null;
+    applyCam(dt, o.reduce, 0, sn); cam.roll = 0; cam.up = null;
   };
   /* Orbit a point. o.vy (pixels) moves the look point up the screen without tilting the
    * view, so a subject can sit centred in the part of the screen the UI leaves free. */
@@ -1415,7 +1464,8 @@
     camera.position.copy(cam.pos);
     if (cam.shake > 0.001 && !reduce) { camera.position.x += (Math.random() - 0.5) * cam.shake; camera.position.y += (Math.random() - 0.5) * cam.shake; camera.position.z += (Math.random() - 0.5) * cam.shake; }
     cam.shake *= Math.exp(-dt * 7);
-    camera.lookAt(cam.look);
+    if (cam.up) camera.up.set(cam.up[0], cam.up[1], cam.up[2]); else camera.up.set(0, 1, 0);
+    camera.lookAt(cam.look); if (cam.roll) camera.rotateZ(cam.roll);
     const fovMoved = Math.abs(camera.fov - cam.fov) > 0.01; if (fovMoved) camera.fov = cam.fov;
     if (cam.vy) camera.setViewOffset(W, H, 0, cam.vy, W, H);
     else if (camera.view && camera.view.enabled) camera.clearViewOffset();

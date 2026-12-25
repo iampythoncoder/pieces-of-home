@@ -19,11 +19,12 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 
 | File name | Where | Line |
 |---|---|---|
-| `oduya-1r0c1vx` | Cutscene: intro | This is Earth. Our home. Two years ago, our telescopes spotted something heading straight for it. |
-| `oduya-1k0nsbo` | Cutscene: intro | An asteroid. We called it Hammer. We tried to nudge it off course, the way NASA’s DART mission did. It wasn’t enough. |
-| `oduya-r9ugbn` | Cutscene: intro | So we built the Ark, a ring of space stations, and we evacuated. Every single person made it up here in time. |
+| `oduya-14sd7tf` | Cutscene: intro | Two years ago, we saw it coming. |
+| `oduya-1gbc3dj` | Cutscene: intro | We threw everything we had at it. |
+| `oduya-loxk9x` | Cutscene: intro | It didn’t even slow down. |
+| `oduya-hcmtfx` | Cutscene: intro | So we got everybody off. |
+| `oduya-1oifoee` | Cutscene: intro | Eight billion people. Not one left behind. |
 | `oduya-ps5mj1` | Cutscene: intro | Every piece out there is stuck in a puzzle. Bring our planet back, Wren. |
-| `oduya-1050aqr` | Cutscene: l1_start | Level one: Low Orbit. The islands broke off first, so they’re still drifting close to home. |
 | `oduya-1nlo794` | Cutscene: l1_end | Then that’s where you’re going next. |
 | `oduya-vwftl` | Cutscene: l2_start | And watch out for the lunar ice miners. They don’t take orders from the Ark. |
 | `oduya-2aqbky` | Cutscene: l2_end | And a salvage crew is already out there, tagging them. |
@@ -63,9 +64,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 
 | File name | Where | Line |
 |---|---|---|
-| `reyes-qukg0u` | Cutscene: intro | Then Hammer hit. Earth cracked into thirty giant pieces. |
-| `reyes-xcma2w` | Cutscene: intro | But the core is still warm. That glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home, like a jigsaw piece clicking into place. |
-| `reyes-16jmj8g` | Cutscene: l1_start | But the Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up. |
+| `reyes-dax8pj` | Cutscene: intro | Thirty giant pieces. But the core is still warm, and that glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home. |
+| `reyes-iyvfcm` | Cutscene: l1_start | One problem. The Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up. |
 | `reyes-6s7bgp` | Cutscene: l1_end | Low orbit is clear. But the impact threw other pieces all the way out to the Moon. |
 | `reyes-vmu1ql` | Cutscene: l2_start | Level two: the Moon. Out here, gravity, sunlight and magnets are your tools. |
 | `reyes-11jjqdk` | Cutscene: l2_end | The biggest pieces flew farthest: all the way out to the asteroid belt. |

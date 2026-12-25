@@ -192,10 +192,10 @@
   /* Every change of screen comes up from black, so scenes never just snap. */
   function dip() { const el = $('#fade'); if (!el) return; el.style.transition = 'none'; el.style.opacity = 1; void el.offsetWidth; el.style.transition = 'opacity .6s ease-out'; el.style.opacity = 0; }
   function hideAll() {
-    dip(); clearTimeout(G.cardA); clearTimeout(G.cardB);
+    blastDone(); dip(); clearTimeout(G.cardA); clearTimeout(G.cardB);
     if (G.ret) { G.ret = null; SG.Home.stop(); $('#skip-ret').classList.add('hidden'); pinLabel(null); }
     if (G.cut) {   // leaving in the middle of a cutscene: it must not carry on over the next screen
-      const c = G.cut; G.cut = null; V.stop(); S.asteroid(null); SG.Impact.stop(); $('#letterbox').classList.add('hidden'); $('#dialogue').classList.remove('cine');
+      const c = G.cut; G.cut = null; V.stop(); S.asteroid(null); SG.Impact.stop(); $('#letterbox').classList.add('hidden'); $('#dialogue').classList.remove('cine', 'sub');
       if (c.film) { if (c.film.stop) c.film.stop(X); S.clear(); }
     }
     ['#hud', '#map', '#ark', '#hangar', '#dialogue', '#ending', '#chapter-card', '#title-screen'].forEach(q => $(q).classList.add('hidden'));
@@ -205,10 +205,16 @@
   }
 
   /* ================= STORY ================= */
+  /* The opening starts from the title picture itself: no fade, and the menu is blown off the screen. */
+  function blastOff() {
+    const el = $('#title-screen'), on = G.scene === 'title'; hideAll(); G.scene = 'story'; S.clear(); S.ship({ visible: false });
+    if (!on || settings.reduce) return; const d = $('#fade'); d.style.transition = 'none'; d.style.opacity = 0;
+    el.classList.remove('hidden'); el.classList.add('launch'); el.inert = true; G.cardA = setTimeout(blastDone, 1000);
+  }
+  function blastDone() { const el = $('#title-screen'); if (el.classList.contains('launch')) { el.classList.remove('launch'); el.classList.add('hidden'); el.inert = false; } }
   function newGame() {
     save = freshSave(); K.ensure(save); save.started = true; persist();
-    hideAll(); G.scene = 'story'; S.clear(); S.ship({ visible: false }); A.startMusic('calm');
-    playCutscene('intro', () => startLevel(1));
+    blastOff(); playCutscene('intro', () => startLevel(1));
   }
   function backgroundPicker(done) {
     const m = openModal(`<h2>What did you do before the impact?</h2><p class="dim">This sets your first skill. You’ll earn more as you level up.</p>
@@ -236,8 +242,8 @@
   }
   function levelCard(n, done) {
     const lv = Wd.levels[n - 1], el = $('#chapter-card');
-    el.innerHTML = `<small>Level ${n}</small><h2>${esc(lv.title)}</h2><p>${esc(lv.blurb)}</p><p class="lvskill">${lv.puzzles.length} puzzles${lv.bonus ? ' + 1 bonus' : ''} · ${esc(lv.where)}</p>${levelStrip(n)}`;
-    el.classList.remove('hidden', 'out'); A.play('whoosh');
+    el.innerHTML = `<small>Level ${n}</small><h2 aria-label="${esc(lv.title)}">${[...lv.title].map((ch, i) => `<i aria-hidden="true" style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('')}</h2><hr><p>${esc(lv.blurb)}</p><p class="lvskill">${lv.puzzles.length} puzzles${lv.bonus ? ' + 1 bonus' : ''} · ${esc(lv.where)}</p>${levelStrip(n)}`;
+    el.classList.remove('hidden', 'out'); A.play('whoosh'); if (!settings.reduce) S.burst = Math.max(S.burst || 0, 0.3);
     G.cardA = setTimeout(() => el.classList.add('out'), 3300);
     G.cardB = setTimeout(() => { el.classList.add('hidden'); done(); }, 3900);
   }
@@ -254,6 +260,7 @@
   }
   function startTour(i) {
     if (!tour) { tour = { save, won: 0, stars: 0 }; save = freshSave(); K.ensure(save); Object.assign(save, { started: true, unlocked: 4, flown: true, bg: 'docker', stats: { thrusters: 2, tractor: 2, scanner: 2, comms: 2 } }); }
+    if (i === 0 && !G.trailer) { G.trailer = true; closeModal(true); blastOff(); playCutscene('trailer', () => startPuzzle(Wd.tour[0])); return; }   // a short version of the opening, once
     hideTitle(); startPuzzle(Wd.tour[i]);
   }
   function tourNext(id) {
@@ -959,12 +966,13 @@
     playCutscene(id, done, film);
   }
   function playCutscene(id, done, film) {
+    if (G.cut && G.cut.film && G.cut.film.stop) { G.cut.film.stop(X); G.cut = null; }
     if (!film && SG.Films && SG.Films[id]) { film = SG.Films[id]; endPuzzle(); S.clear(); S.snapCamera(); film.start(X); }   // the story scenes are staged in story.js
     const src = film ? film.lines : C.cutscenes[id], lines = typeof src === 'function' ? src(save) : src; if (!lines || !lines.length) { done && done(); return; }
     endBriefing(); hideTip(); G.scene = 'story';
     G.cut = { id, lines, i: -1, t: 0, T: 0, done, wait: 0, film };
-    if (id === 'intro') { S.earthPieces(earthAll(1), false); S.earthCity(1, true); }
-    $('#letterbox').classList.remove('hidden');
+    if (id === 'intro' || id === 'trailer') { S.earthPieces(earthAll(1), false); S.earthCity(1, true); }
+    $('#letterbox').classList.remove('hidden'); $('#cine-skip').textContent = id === 'intro' || id === 'trailer' ? 'Esc: skip' : 'Click or Space: next line · Esc: skip';
     const el = $('#dialogue'); el.classList.add('cine'); el.classList.remove('brief', 'hidden');
     const lvl = film && PZ[id] ? PZ[id].level : +(/^l(\d)/.exec(id) || [0, 1])[1]; A.setScene({ level: lvl, layer: 'film' }); S.skyMood(lvl); S.shipPaint(paintNow().hex, paintNow().aurora);
     A.stopRace(); A.engine(false); A.startMusic('calm');
@@ -978,18 +986,18 @@
     if (ln.shot === 'impact') SG.Impact.start(X, () => { S.earthPieces(earthAll(0), true, 3.2); S.earthCity(0); });
     else if (ln.shot === 'broken') SG.Impact.settle();
     else SG.Impact.stop();
-    if (ln.shot !== 'hammer') S.asteroid(null);
+    S.asteroid(null);
     if (ln.shot !== 'tug') S.ship({ visible: false });
     if (c.i === 0 || (c.lines[c.i - 1].shot !== ln.shot && ln.shot !== 'broken')) S.snapCamera();
     // A line with no text is a silent shot: it lasts `hold` seconds.
-    el.classList.toggle('hidden', !ln.text);
+    el.classList.toggle('hidden', !ln.text); el.classList.toggle('sub', !!ln.sub); c.said = false;
     if (!ln.text) { V.stop(); c.wait = ln.hold || 2; return; }
-    showPerson(el.querySelector('.portrait'), ln.who);
+    if (!ln.sub) showPerson(el.querySelector('.portrait'), ln.who);
     el.querySelector('.who').innerHTML = `<b style="color:${who.color}">${esc(who.name)}</b><span>${esc(who.role)}</span>`;
     el.querySelector('.text').textContent = ln.text;
     el.querySelector('.choices').innerHTML = '';
     el.querySelector('.next').classList.remove('hidden'); el.querySelector('.next').textContent = c.i < c.lines.length - 1 ? 'Click or Space' : 'Click or Space to continue';
-    speak(el.querySelector('.portrait'), ln.who, ln.text, () => { if (G.cut === c && c.lines[c.i] === ln) c.wait = Math.max(0.9, readTime(ln.text) - c.t); });
+    speak(el.querySelector('.portrait'), ln.who, ln.text, () => { if (G.cut !== c || c.lines[c.i] !== ln) return; if (ln.cut) c.said = true; else c.wait = Math.max(0.9, readTime(ln.text) - c.t); });
   }
   /* Seconds a line stays up at least. If a computer's speech fails, lines end at once: people still need to read them. */
   const readTime = text => 1.4 + text.split(/\s+/).length * 0.3;
@@ -999,11 +1007,12 @@
     // Shots get (seconds in this line, dt, X, c). c.T is the seconds since the film began.
     ((c.film && c.film.shots && c.film.shots[ln.shot]) || SHOTS[ln.shot] || SHOTS.earth)(c.t, dt, X, c);
     if (c.wait > 0) { c.wait -= dt; if (c.wait <= 0) nextCutLine(); }
+    else if (ln.cut && c.t >= ln.cut && (c.said || c.t > ln.cut + 2.5)) nextCutLine();   // cut to the beat, but never over someone's words
   }
   function endCutscene() {
     const c = G.cut; G.cut = null; V.stop(); SG.Impact.stop();
     if (c && c.film) { if (c.film.stop) c.film.stop(X); S.clear(); S.snapCamera(); }
-    $('#letterbox').classList.add('hidden'); const el = $('#dialogue'); el.classList.add('hidden'); el.classList.remove('cine');
+    $('#letterbox').classList.add('hidden'); const el = $('#dialogue'); el.classList.add('hidden'); el.classList.remove('cine', 'sub');
     S.asteroid(null); S.ship({ visible: false }); refreshEarth(false);
     if (c && c.done) c.done();
   }

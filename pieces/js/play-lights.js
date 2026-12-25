@@ -16,7 +16,7 @@
     f: `uniform float uT, uP, uRev, uOne, uPick, uDead, uLen; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
       void main(){ float x = mix(vUv.x, 1.0 - vUv.x, uRev), on = step(x, uP) * step(0.0001, uP), rim = 0.45 + 0.55 * abs(dot(vN, vV));
         float ar = smoothstep(0.55, 0.95, fract(vUv.x * uLen - uT * 1.1)) * uOne;
-        vec3 off = mix(vec3(0.24, 0.48, 0.74), vec3(0.80, 0.97, 1.0), max(ar, uPick * (0.6 + 0.4 * sin(uT * 7.0)))) * (0.75 + ar + uPick) * rim;
+        vec3 off = mix(vec3(0.24, 0.48, 0.74), vec3(0.80, 0.97, 1.0), max(ar, uPick * (0.6 + 0.4 * sin(uT * 7.0)))) * (0.75 + ar + uPick) * rim; off += vec3(0.42, 0.86, 1.0) * pow(0.5 + 0.5 * sin(vUv.x * uLen * 2.0 - uT * 1.7 * (uOne > 0.5 ? 1.0 : sign(sin(uLen * 9.0)))), 22.0) * 0.9 * (1.0 - uOne);
         float beat = pow(0.5 + 0.5 * sin(vUv.x * uLen * 3.0 * (uRev > 0.5 ? 1.0 : -1.0) * -1.0 - uT * 6.0), 6.0), head = exp(-abs(x - uP) * 26.0) * step(uP, 0.999);
         vec3 gold = mix(vec3(1.0, 0.56, 0.14), vec3(1.0, 0.93, 0.72), beat * 0.8 + head) * (0.95 + beat * 0.6 + head * 2.0);
         gl_FragColor = vec4(mix(off, gold, on), 1.0); }` };
@@ -116,7 +116,7 @@
       n.on += ((n.lit ? 1 : 0) - n.on) * k; n.pop = Math.max(0, (n.pop || 0) - dt * 1.6);
       n.halo.material.opacity = n.on * (0.4 + 0.1 * Math.sin(t * 3 + i)) + (n.pop || 0) * 0.5; n.halo.scale.setScalar(20 + (n.pop || 0) * 26); n.dot.scale.setScalar(5.5 + (hot ? 2.6 + Math.sin(t * 6) * 1.2 : 0) + (n.pop || 0) * 4);
       const q = hot ? 1.45 + 0.18 * Math.sin(t * 6) : next || !at && !busy() ? 1.1 + 0.14 * Math.sin(t * 3 + i) : 0.8; n.ring.scale.setScalar(n.ring.scale.x + (q - n.ring.scale.x) * k); n.ring.material.color.setHex(here ? 0xffd166 : 0xffffff); n.ring.material.opacity = here || hot ? 1 : next || !at ? 0.75 : 0.22;
-      const p = g.screen(n.d, 1.02); n.el.style.transform = `translate(${Math.round(p.x + 12)}px, ${Math.round(p.y - 9)}px)`; n.el.style.opacity = !p.front || z.fin ? 0 : here || next ? 1 : 0.62;
+      const p = g.screen(n.d, 1.02); n.el.style.transform = `translate(${Math.round(p.x + 21)}px, ${Math.round(p.y - 9)}px)`; n.el.style.opacity = !p.front || z.fin ? 0 : here || next ? 1 : 0.62;
     });
     st.bursts = st.bursts.filter(b => { b.t += dt; b.s.position.addScaledVector(b.v, dt); b.v.multiplyScalar(Math.exp(-dt * 1.8)).addScaledVector(b.d, -dt * 16); b.s.material.opacity = 1 - b.t / b.life; if (b.t < b.life) return true; g.root.remove(b.s); return false; });
     // The whole tune again, quickly, running along the line you drew.

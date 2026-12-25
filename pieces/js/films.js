@@ -360,7 +360,7 @@
     const f = now; if (!f) return;
     const c = X.G.cut; if (!c || !c.film || c.film !== SG.Films[f.id]) { end(); return; }   // the player left for another screen
     const ln = c.lines[c.i]; if (!ln) return;
-    if (ln.shot !== f.shot) { f.shot = ln.shot; f.t = 0; f.fired = []; f.p.v.fill(null); f.p.size.fill(0); for (const k in f.sets) f.sets[k].visible = k === ln.shot; } else f.t += dt;
+    if (ln.shot !== f.shot) { f.first = f.shot === null; f.black = f.fadeOut = 0; f.shot = ln.shot; f.t = 0; f.fired = []; f.p.v.fill(null); f.p.size.fill(0); for (const k in f.sets) f.sets[k].visible = k === ln.shot; } else f.t += dt;
     f.line = ln; f.dt = dt; f.T += dt; f.cueI = 0;
     if (plough) plough.shown = false;
     f.clearRocks(f.shot !== 'land');
@@ -368,7 +368,8 @@
     if (plough) plough.g.visible = plough.shown;
     drawTug(f, dt); stepParticles(f, dt);
     if (!spec1(f)) { f.fade.style.opacity = 0; if (!f.ship) return; }
-    f.fade.style.opacity = (1 - io(f.t / (f.reduce ? 0.7 : 0.28))).toFixed(3);
+    // Shots fade up from black, unless they are listed as hard cuts; a shot can also hold black (f.black) or fade itself out (f.fadeOut).
+    const hard = f.spec.hard && f.spec.hard[f.shot] && !f.reduce; f.fade.style.opacity = Math.max(f.black || 0, f.fadeOut || 0, hard ? 0 : f.first && f.spec.hard ? 0 : 1 - io(f.t / (f.reduce ? 0.7 : 0.28))).toFixed(3);
     const cs = f.spec.card || c.lines[0].shot, show = f.shot === cs && f.t > 0.45 && f.t < (f.spec.cardFor || 3.9); if (show !== f.cardOn) { f.cardOn = show; f.card.classList.toggle('on', show); }
   }
   function end() {

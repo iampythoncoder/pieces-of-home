@@ -67,8 +67,13 @@
       float cl = texture2D(uCloud, vUv + vec2(uT * 0.0006, 0.0)).r * uClouds, sh = texture2D(uCloud, vUv + vec2(uT * 0.0006 + 0.0022, 0.0016)).r * uClouds;
       vec3 dayC = base * (0.05 + 1.5 * max(nl, 0.0)) * (1.0 - sh * 0.5); vec3 hv = normalize(uSun + v); dayC += sea * vec3(1.0, 0.86, 0.62) * (pow(max(dot(n, hv), 0.0), 90.0) * 0.55 + pow(max(dot(n, hv), 0.0), 14.0) * 0.07) * step(0.0, nl);
       dayC = mix(dayC, vec3(0.96, 0.98, 1.0) * (0.08 + 1.0 * max(nl, 0.0)), cl * 0.9);
-      vec3 nightC = base * vec3(0.045, 0.085, 0.16) + vec3(0.0010, 0.0028, 0.0085) + (1.0 - sea) * vec3(0.0035, 0.0065, 0.0115);
-      nightC = mix(nightC, vec3(0.012, 0.020, 0.036), cl * 0.55);
+      // Night is lit by the Moon, over the viewer's left shoulder: blue land, a sheen on the sea, silver cloud, and a faint line round every coast.
+      vec3 e0 = normalize(uEye), mr = normalize(cross(vec3(0.0, 1.0, 0.0), e0)), md = normalize(e0 * 0.62 - mr * 0.62 + vec3(0.0, 0.55, 0.0)); float ml = pow(max(dot(n, md), 0.0), 1.4);
+      float lum2 = dot(pow(texture2D(uMap, vUv + vec2(0.0011, -0.0011)).rgb, vec3(2.1)), vec3(0.3, 0.5, 0.2)), relief = clamp(1.0 + (lum - lum2) * 9.0, 0.45, 1.8) * (1.0 - sea) + sea;
+      vec3 nightC = base * vec3(0.10, 0.19, 0.36) * (0.18 + 1.25 * ml) * relief + vec3(0.0010, 0.0030, 0.0090) + (1.0 - sea) * vec3(0.0050, 0.0110, 0.0200) * (0.3 + 1.2 * ml);
+      float mh = max(dot(n, normalize(md + v)), 0.0); nightC += sea * vec3(0.30, 0.48, 0.80) * (pow(mh, 220.0) * 0.16 + pow(mh, 26.0) * 0.030) * (1.0 - cl);
+      nightC = mix(nightC * (1.0 - sh * 0.35), vec3(0.060, 0.088, 0.135) * (0.10 + 1.15 * ml), cl * 0.72);
+      nightC += vec3(0.05, 0.22, 0.42) * 4.0 * sea * (1.0 - sea) * (0.07 + 0.10 * ml);
       float lit = uAll, ring = 0.0;
       for (int i = 0; i < 24; i++) { float r = uLit[i].w; if (r <= 0.0) continue; float a = acos(clamp(dot(n, uLit[i].xyz), -1.0, 1.0)); lit = max(lit, smoothstep(r, r * 0.45, a)); float k = (a - r) * 34.0; ring += exp(-k * k) * smoothstep(0.24, 0.05, r); }
       float l = texture2D(uLights, vUv).r; l = l * (0.86 + 0.14 * sin(uT * 3.0 + n.x * 90.0 + n.y * 130.0));
@@ -81,7 +86,7 @@
       c = c / (1.0 + max(max(c.r, c.g), c.b) * 0.22); gl_FragColor = vec4(pow(max(c, 0.0), vec3(0.4545)), 1.0);
     }`;
   const VERT = 'varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-  const AIR = 'uniform vec3 uSun, uEye; varying vec3 vP; void main(){ vec3 n = normalize(vP), v = normalize(uEye - vP); float d = -dot(n, v), s = smoothstep(-0.45, 0.5, dot(n, uSun)); float a = pow(clamp(d * 2.6, 0.0, 1.0), 2.6); gl_FragColor = vec4(mix(vec3(0.05, 0.14, 0.42), vec3(0.32, 0.62, 1.0), s) * a * (0.35 + 0.9 * s), 1.0); }';
+  const AIR = 'uniform vec3 uSun, uEye; varying vec3 vP; void main(){ vec3 n = normalize(vP), v = normalize(uEye - vP); float d = -dot(n, v), s = smoothstep(-0.45, 0.5, dot(n, uSun)); float a = pow(clamp(d * 2.6, 0.0, 1.0), 2.6); gl_FragColor = vec4(mix(vec3(0.05, 0.14, 0.42), vec3(0.32, 0.62, 1.0), s) * a * (0.62 + 0.75 * s), 1.0); }';
 
   G.make = function (X, at) {
     const S = X.S, K = S.kit(), T = K.T, g = {}, root = g.root = new T.Group(); root.position.set(at.x, at.y, at.z); K.scene.add(root);

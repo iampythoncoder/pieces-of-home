@@ -164,21 +164,30 @@
   };
 
   /* ---------- cutscenes: voiced, with a camera shot per line ----------
-   * shots are staged in story.js (the intro's hammer, impact and broken are in main.js and impact.js). */
+   * shots are staged in story.js, and the opening's in opening.js. */
   C.cutscenes = {
+    // `cut` is how long a line's picture lasts, to the beat; `sub` shows the words as a plain subtitle.
     intro: [
-      { who: 'oduya', shot: 'earth', text: 'This is Earth. Our home. Two years ago, our telescopes spotted something heading straight for it.' },
-      { who: 'oduya', shot: 'hammer', text: 'An asteroid. We called it Hammer. We tried to nudge it off course, the way NASA’s DART mission did. It wasn’t enough.' },
-      { who: 'oduya', shot: 'ark', text: 'So we built the Ark, a ring of space stations, and we evacuated. Every single person made it up here in time.' },
-      { shot: 'impact', hold: 8.2 },
-      { who: 'reyes', shot: 'broken', text: 'Then Hammer hit. Earth cracked into thirty giant pieces.' },
-      { who: 'reyes', shot: 'loom', text: 'But the core is still warm. That glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home, like a jigsaw piece clicking into place.' },
+      { shot: 'launch', hold: 4.1 },
+      { who: 'oduya', shot: 'over', cut: 6.6, sub: true, text: 'Two years ago, we saw it coming.' },
+      { who: 'oduya', shot: 'strike', cut: 4.3, sub: true, text: 'We threw everything we had at it.' },
+      { who: 'oduya', shot: 'strike', cut: 2.9, sub: true, text: 'It didn’t even slow down.' },
+      { who: 'oduya', shot: 'exodus', cut: 4.1, sub: true, text: 'So we got everybody off.' },
+      { who: 'oduya', shot: 'exodus', cut: 3.9, sub: true, text: 'Eight billion people. Not one left behind.' },
+      { shot: 'rush', hold: 1.05 }, { shot: 'near', hold: 1.0 }, { shot: 'sky', hold: 1.65 }, { shot: 'hush', hold: 0.7 },
+      { shot: 'impact', hold: 9 },
+      { shot: 'title', hold: 6.6 },
+      { who: 'reyes', shot: 'loom', text: 'Thirty giant pieces. But the core is still warm, and that glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home.' },
       { who: 'pip', shot: 'tug', text: 'And that’s your tug, Wren! No weapons. Just a clamp, a tractor beam and a scanner.' },
       { who: 'oduya', shot: 'go', text: 'Every piece out there is stuck in a puzzle. Bring our planet back, Wren.' },
     ],
+    // The same opening without a word, for Highlights.
+    trailer: [
+      { shot: 'launch', hold: 4.1 }, { shot: 'over', hold: 5.4 }, { shot: 'rush', hold: 1.05 }, { shot: 'near', hold: 1.0 }, { shot: 'sky', hold: 1.65 }, { shot: 'hush', hold: 0.7 },
+      { shot: 'impact', hold: 9 }, { shot: 'title', hold: 6.6 },
+    ],
     l1_start: [
-      { who: 'oduya', shot: 'drift', text: 'Level one: Low Orbit. The islands broke off first, so they’re still drifting close to home.' },
-      { who: 'reyes', shot: 'dead', text: 'But the Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up.' },
+      { who: 'reyes', shot: 'dead', text: 'One problem. The Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up.' },
     ],
     l1_end: [
       { who: 'pip', shot: 'home', text: 'Look! Japan, Iceland, Madagascar, they’re all back where they belong!' },

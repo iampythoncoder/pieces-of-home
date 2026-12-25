@@ -890,7 +890,7 @@ body.ark-looking.dragging #scene { cursor: grabbing; }
 .stars i { text-shadow: none; } .stars .spk { border-radius: 50%; }
 .xpline, .piece-home { font: 500 17px var(--display); }
 #chapter-card { padding: 0; border: 0; background: none; box-shadow: none; text-align: center; }
-#chapter-card::before { content: ""; position: fixed; inset: -100vh -100vw; z-index: -1; background: radial-gradient(closest-side, rgba(6, 7, 8, 0.93) 25%, rgba(6, 7, 8, 0)); }
+#chapter-card::before { content: ""; position: fixed; inset: -100vh -100vw; z-index: -1; background: radial-gradient(closest-side, rgba(6, 7, 8, 0.80) 18%, rgba(6, 7, 8, 0.52) 60%, rgba(6, 7, 8, 0.25)); }
 #chapter-card small { font: 400 18px var(--sans); color: var(--ink-dim); }
 #chapter-card h2 { font: 400 clamp(44px, 8vw, 96px)/1.02 var(--display); text-shadow: none; }
 .end-wrap h2 { font: 400 clamp(40px, 7vw, 84px)/1.05 var(--display); }
@@ -979,7 +979,7 @@ kbd, #obj-keys kbd, #coach kbd, .learned kbd { border: 1px solid rgba(255, 255, 
 /* Films: the foot of the picture darkens edge to edge while someone speaks. */
 #dialogue.cine { background: none; }
 #letterbox { transition: background .4s; }
-#ui:has(#dialogue.cine:not(.hidden)) #letterbox { background: linear-gradient(0deg, rgba(6, 7, 8, 0.94) 14%, rgba(6, 7, 8, 0.72) 32%, rgba(6, 7, 8, 0) 52%); }
+#ui:has(#dialogue.cine:not(.hidden):not(.sub)) #letterbox { background: linear-gradient(0deg, rgba(6, 7, 8, 0.94) 14%, rgba(6, 7, 8, 0.72) 32%, rgba(6, 7, 8, 0) 52%); }
 #cine-skip, #skip-ret { color: #fff; font: 400 15px var(--sans); text-shadow: 0 0 3px #000, 0 1px 8px #000; }
 @media (min-width: 761px) { #dialogue.brief { width: min(600px, calc(100vw - 32px)); } }
 @media (max-width: 760px) {
@@ -1030,3 +1030,19 @@ html.large #ui:has(#dialogue.brief:not(.hidden)) :is(#obj-keys, #obj-stars, #men
 #ending .end-wrap h2 { font-size: clamp(40px, 5.4vw, 72px); line-height: 1.05; margin: 0 0 6px; text-wrap: balance; }
 #ending .big-earth { font-size: clamp(44px, 4.6vw, 60px); line-height: 1.1; }
 @media (max-height: 760px) and (min-width: 700px) { #ending .end-wrap { padding-top: 22px; padding-bottom: 22px; } #ending .end-wrap p { margin-top: 6px; margin-bottom: 6px; } #ending .end-cols { margin-top: 12px; } #ending .end-cols p { margin: 3px 0; } #ending .row { margin-top: 14px; } }
+
+/* The level card: the name comes out of the dark letter by letter, over a line that draws itself. */
+#chapter-card { animation-duration: .25s; width: min(900px, calc(100vw - 32px)); }
+#chapter-card h2 { font-weight: 300; letter-spacing: 0; white-space: nowrap; }
+#chapter-card h2 i { display: inline-block; font-style: normal; animation: cardLetter 1.05s calc(var(--i) * 55ms + 80ms) cubic-bezier(.16, 1, .3, 1) both; }
+#chapter-card hr { width: min(420px, 60vw); height: 1px; margin: 18px auto 16px; border: 0; background: rgba(255, 255, 255, 0.55); animation: cardLine 1.3s .35s cubic-bezier(.16, 1, .3, 1) both; }
+#chapter-card :is(small, p, .lvstrip) { animation: cardRise .8s .7s ease-out both; } #chapter-card small { animation-delay: .1s; } #chapter-card .lvstrip { animation-delay: 1s; }
+@keyframes cardLetter { from { opacity: 0; transform: translate(calc((var(--i) - 4) * 16px), 0) scale(1.5); filter: blur(12px); } }
+@keyframes cardLine { from { transform: scaleX(0); } }
+@keyframes cardRise { from { opacity: 0; transform: translateY(8px); } }
+
+/* Results: the words sit on the left in the dark, and the planet you're mending stays in view on the right. */
+@media (min-width: 900px) {
+  #modal-layer:has(.modal.results-modal) { place-items: center start; padding-left: 7vw; background: linear-gradient(90deg, rgba(6, 7, 8, 0.95) 0 42%, rgba(6, 7, 8, 0.70) 62%, rgba(6, 7, 8, 0.10)); }
+  .results-modal > .row:last-child { background: linear-gradient(90deg, #08090a 50%, rgba(8, 9, 10, 0)); }
+}

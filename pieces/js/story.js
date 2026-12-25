@@ -1,7 +1,6 @@
 /* PIECES OF HOME — the big story scenes between levels, and the films for the two globe puzzles.
  * Built with the same stage as the puzzle films (films.js). The words are in content.js (C.cutscenes);
- * this file only decides what you see while they are said. The intro's 'hammer', 'impact' and 'broken'
- * shots are in main.js and impact.js.
+ * this file only decides what you see while they are said. The opening has its own file, opening.js.
  * World coordinates: Earth sits at (0, 0, 0) with a radius of 110. */
 (function () {
   'use strict';
@@ -52,39 +51,7 @@
 
   const story = (id, spec) => film(id, Object.assign({ dim: 1, fill: 0, card: 'none', story: true, origin: { x: 0, y: 0, z: 0 }, lines: () => X().C.cutscenes[id] }, spec));
 
-  /* ================= THE INTRO ================= */
-  story('intro', {
-    build(f) {
-      f.in('ark', () => { f.fl = f.fleet({ from: [40, 60, -70], to: add(ARK, [0, -6, 0]), arc: [60, 70, 30], n: 90, wide: 60, secs: 11, tail: 26 }); });
-      f.in('loom', () => { f.threads = [0, 1, 2, 3, 4].map(() => f.beam(0x18b8ff, 4, 0x8ff0ff)); f.spark = f.glow(0xbff6ff, 26, 0, 0, 0, 0); });
-      f.in('tug', () => { f.ray = f.beam(0x5ef0ff, 0.5); f.scan = f.wave(0x7dffb2, 0, 0, 0); f.rk = f.chunk('crust', 4.6, 9, 0, 0, 0); });
-    },
-    shots: {
-      earth(f, t) { f.sunrise({ dur: 10 }); f.sfx(0.3, 'lift'); },
-      ark(f, t) {   // every ship on Earth, all going the same way
-        f.fl.go(t + 6); f.sfx(0.2, 'whoosh');
-        f.cam({ at: [add(ARK, [-90, 20, 60]), add(ARK, [0, 4, 0])], dist: [205, 235], yaw: [2.3, 1.35], pitch: [0.3, 0.12], dur: 9 });
-      },
-      loom(f, t) {   // the net pulses, throws its threads, and one piece comes home
-        f.cue(0, () => { const y = 0.2, c = unit([Math.cos(y) * 0.5 + Math.sin(y) * 0.8, 0.4, Math.sin(y) * 0.5 - Math.cos(y) * 0.8]); let b = 0, bd = -9; for (let i = 0; i < W.pieceCount; i++) { const d = S().earthPieceDir(i), q = d ? d.x * c[0] + d.y * c[1] + d.z * c[2] : -9; if (q > bd) { bd = q; b = i; } } f.pick = b; f.mates = []; for (let i = 0; i < W.pieceCount && f.mates.length < 4; i++) { const d = S().earthPieceDir(i); if (i !== b && d && d.x * c[0] + d.y * c[1] + d.z * c[2] > -0.1) f.mates.push(i); } });
-        f.sfx(0.6, 'lift'); f.cue(3.4, () => { const a = zero(); a[f.pick] = 1; S().earthPieceSpeed(f.pick, 2.6); S().earthPieces(a, true); kit.A.play('tow'); }); f.cue(6.05, () => { S().earthFlash(f.pick); kit.A.play('dock'); if (!f.reduce) S().shake(1.5); });
-        [f.pick].concat(f.mates || []).forEach((i, n) => { const b = f.threads[n]; if (!b || i === undefined) return; const p = S().earthPiecePos(i), d = unit([p.x, p.y, p.z]), on = n ? 0.4 * bump(t, 1 + n * 0.5, 2.6) : io(seg(t, 1.8, 2.8)) * (1 - seg(t, 6, 6.8)); b.aim([d[0] * 84, d[1] * 84, d[2] * 84], [p.x, p.y, p.z], on * (0.8 + 0.2 * Math.sin(t * 18 + n))); if (!n) { f.spark.position.set(p.x, p.y, p.z); f.spark.material.opacity = on * 0.6; } });
-        f.cam({ at: [0, 0, 0], dist: [480, 400], yaw: [0.6, 0.2], pitch: [0.36, 0.2], dur: 8 });
-      },
-      tug(f, t) {   // close on the tug: the clamp, the beam, the scanner
-        f.cue(0, () => S().earthPieces(zero(), false));
-        const x = 236, z = 176, y = 26, c = [x + 20, y + 1, z - 6]; f.tug({ x, y, z, h: -0.2, thrust: 0.25 + 0.15 * Math.sin(t), clamp: bump(t, 1.6, 1.2), pull: t > 2.8 && t < 4.4, trail: false, scale: 1.9 });
-        const pull = seg(t, 2.8, 4.4); f.rk.position.set(lerp(c[0] + 12, c[0], io(pull)), c[1] + Math.sin(t) * 0.5, c[2]); f.rk.rotation.set(t * 0.3, t * 0.4, 0); f.ray.aim([x + 7, y + 0.6, z - 1.5], [f.rk.position.x, f.rk.position.y, f.rk.position.z], bump(t, 2.7, 1.9));
-        f.scan.position.set(x, y, z); f.scan.go(seg(t, 4.4, 6), 4, 62); f.sfx(1.6, 'clamp'); f.sfx(2.8, 'tow'); f.sfx(4.4, 'blip');
-        f.cam({ at: [[x, y, z], [x + 10, y + 1, z - 2]], dist: [34, 62], yaw: [0.1, 0.95], pitch: [0.06, 0.2], dur: 7 });
-      },
-      go(f, t) {   // and away, toward the broken Earth
-        const k = inn(seg(t, 0.8, 5.5)), p = u => { const q = inn(seg(u, 0.8, 5.5)); return [lerp(268, 120, q), lerp(34, 60, q), lerp(200, 175, q) - 40 * Math.sin(q * PI)]; };
-        f.fly(p, t, { h: 3.5, thrust: 0.4 + 0.6 * k, boost: t > 1 ? 1 : 0, scale: 1.9, trail: true }); f.sfx(0.9, 'boost'); f.sfx(0.2, 'lift');
-        f.cam({ at: [[250, 30, 190], [60, 20, 60]], dist: [66, 250], yaw: [0.35, 0.72], pitch: [0.12, 0.2], dur: 6 });
-      },
-    },
-  });
+  Object.assign(kit, { story, unit, add, mix, yawOf, zero, SUN, ARK, MOON });   // for the opening (opening.js)
 
   /* ================= LEVEL 1 ================= */
   story('l1_start', {

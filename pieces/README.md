@@ -13,7 +13,12 @@ touches your own save.
 
 ## How to play
 
-A voiced intro tells the story. At the start of every level, and every puzzle,
+Pressing **New game** goes straight into the opening film (`js/opening.js`, about a minute; `Esc` skips
+it): the camera is torn away from the title picture, the asteroid arrives, everyone gets out, and Earth
+breaks. Highlights plays a shorter cut without words. The film has its own music, written in code to match
+each shot (`A.score` in `js/audio.js`), and with reduced motion on it has no shake and only faint flashes.
+
+At the start of every level, and every puzzle,
 a character explains what to do. The goal is always shown at the top left.
 
 | Puzzle | Controls |
@@ -115,7 +120,7 @@ Every line can be voiced three ways; the game uses the best one it finds for eac
 
 Open `tools/listen.html` (through the local server) to hear every line. `tools/people.html` shows the
 crew (their faces change with what they're saying; `js/feelings.js` picks the expression), and
-`tools/sound.html` measures how loud every sound is.
+`tools/sound.html` measures how loud every sound is, including the whole opening film.
 
 ## Running and hosting
 
