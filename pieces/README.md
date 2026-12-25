@@ -37,8 +37,8 @@ before the first flight. A flight never starts until you press a key, and a mist
 the last checkpoint, not the start. Sliding boards warn you when a position can no longer be won.
 Many puzzles also have an optional bonus or gold goal.
 
-A short film plays before most puzzles the first time (watch it again from the pause menu). City Lights and
-The Long Wind open with a camera flight over the Earth instead. Stars
+A short film plays before every puzzle the first time (watch it again from the pause menu), and each level
+opens and closes with a longer scene (`js/story.js`). Stars
 unlock paint for the tug in the hangar, reached from the Ark or the map; it only changes the look.
 
 ## Levels (judges score the first three)

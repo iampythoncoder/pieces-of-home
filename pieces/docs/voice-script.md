@@ -110,6 +110,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `reyes-1ob6p08` | Film: newzealand | Two plates are grinding past each other, right down the middle of the country. It’s stuck, until it isn’t. |
 | `reyes-1sydkam` | Film: coreshard | Throw it, and let Earth do the pulling. It’s been catching things for four billion years. |
 | `reyes-bcekfs` | Film: dynamo | This is the middle of the world, Wren. It turned for four billion years. And then Hammer hit, and it stopped. |
+| `reyes-1srd2vt` | Film: lights | The Loom never forgot us. This is Earth at night, just the way it was. |
+| `reyes-1qpnl32` | Film: wind | The Sahara. Nothing grows here. But watch what the wind does with it. |
 | `reyes-yvhxzh` | Conversation: council | An edge that touches something we’ve restored. |
 | `reyes-a5m40o` | Conversation: council | It has to share an edge with a piece we’ve restored. Those are blue on the map. Anything else just drifts off. |
 | `reyes-1l38l0b` | Conversation: council | Right. It doesn’t touch a single blue piece. The Loom would lose it. |
@@ -146,6 +148,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `pip-ix4nkd` | Film: twinsuns | Two sunrises! At the same time! |
 | `pip-r7m2lh` | Film: hawaii | So Hawaii is still being made? That’s the best thing I’ve ever heard. |
 | `pip-1cen8ky` | Film: dynamo | Everybody’s watching, Wren. All of us. No pressure! Well. Some pressure. |
+| `pip-3khho` | Film: lights | It’s all gone dark! No, wait. There’s one light left. Down there! |
+| `pip-ngpel6` | Film: wind | Um. Doctor Reyes? What are THOSE? |
 | `pip-eaqo16` | Conversation: council | Five! I have two. |
 | `pip-15zf2di` | Conversation: council | A big river! |
 | `pip-5ko0xu` | Conversation: council | I WIN! |

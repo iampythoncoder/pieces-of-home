@@ -193,6 +193,7 @@
   function dip() { const el = $('#fade'); if (!el) return; el.style.transition = 'none'; el.style.opacity = 1; void el.offsetWidth; el.style.transition = 'opacity .6s ease-out'; el.style.opacity = 0; }
   function hideAll() {
     dip(); clearTimeout(G.cardA); clearTimeout(G.cardB);
+    if (G.ret) { G.ret = null; SG.Home.stop(); $('#skip-ret').classList.add('hidden'); pinLabel(null); }
     if (G.cut) {   // leaving in the middle of a cutscene: it must not carry on over the next screen
       const c = G.cut; G.cut = null; V.stop(); S.asteroid(null); SG.Impact.stop(); $('#letterbox').classList.add('hidden'); $('#dialogue').classList.remove('cine');
       if (c.film) { if (c.film.stop) c.film.stop(X); S.clear(); }
@@ -719,7 +720,7 @@
     MV.close(); S.clear(); S.ship({ visible: false }); endBriefing(); hideTip(); setWarn('');
     $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
     S.mapPins([Object.assign(pinFor(id), { state: 'fresh' })]); S.pinFresh(id); S.earthFace(id, true); S.earthHighlight(i);
-    S.earthPieceSpeed(i, reduce ? 0.45 : 1.5);
+    S.earthPieceSpeed(i, reduce ? 0.45 : 1.7); SG.Home.start(X, i, reduce);
     G.ret = { id, i, t: 0, done, landed: false, flying: false, reduce, pitch: pitchFor(id) };
     G.freshHome = id;
     S.snapCamera();
@@ -742,18 +743,21 @@
   function stepReturn(dt) {
     const r = G.ret; r.t += dt;
     const k = r.reduce ? 1 : Math.min(1, r.t / 2.6), e = k * k * (3 - 2 * k);
-    S.camOrbit({ x: 0, z: 0, dist: fitDist(400 - 70 * e), yaw: 0.9, pitch: r.pitch, fov: 44, ease: 3 }, dt);
+    // Pull in as the piece flies, a little closer still as it lands, then ease back to show the whole planet.
+    const a = r.landed ? r.t - r.landT : 0, near = r.reduce ? 0 : 34 * Math.sin(Math.min(1, a / 1.7) * Math.PI);
+    S.camOrbit({ x: 0, z: 0, dist: fitDist(430 - 100 * e - near), yaw: r.reduce ? 0.9 : 0.9 + 0.32 * (1 - e), pitch: r.pitch + (r.reduce ? 0 : 0.12 * (1 - e)), fov: 44, ease: 5 }, dt);
+    SG.Home.step(dt);
     if (!r.flying && r.t >= (r.reduce ? 0.05 : 0.45)) { r.flying = true; refreshEarth(true); A.play('whoosh'); }
     if (r.flying && !r.landed && !S.earthPieceBusy(r.i)) {
-      r.landed = true; r.landT = r.t; S.earthFlash(r.i); A.play('dock');
+      r.landed = true; r.landT = r.t; S.earthFlash(r.i); SG.Home.land(); A.play('dock');
       if (!r.reduce) S.shake(1.2);
-      pinLabel(PZ[r.id].name, `Home ✓ · ${countHome()} of 28`, r.id);
+      pinLabel(PZ[r.id].name, `Home ✓ · ${countHome()} of ${Wd.pieceCount}`, r.id);
     }
-    if (r.landed && r.t - r.landT >= (r.reduce ? 0.6 : 1.2)) endReturn();
+    if (r.landed && r.t - r.landT >= (r.reduce ? 0.8 : 1.7)) endReturn();
   }
   function endReturn() {
     const r = G.ret; if (!r) return;
-    G.ret = null; $('#skip-ret').classList.add('hidden');
+    G.ret = null; SG.Home.stop(); $('#skip-ret').classList.add('hidden');
     if (!r.landed) { refreshEarth(false); S.earthFlash(r.i); A.play('dock'); }
     S.earthFace(null); pinLabel(null);
     r.done();
@@ -954,6 +958,7 @@
     playCutscene(id, done, film);
   }
   function playCutscene(id, done, film) {
+    if (!film && SG.Films && SG.Films[id]) { film = SG.Films[id]; endPuzzle(); S.clear(); S.snapCamera(); film.start(X); }   // the story scenes are staged in story.js
     const src = film ? film.lines : C.cutscenes[id], lines = typeof src === 'function' ? src(save) : src; if (!lines || !lines.length) { done && done(); return; }
     endBriefing(); hideTip(); G.scene = 'story';
     G.cut = { id, lines, i: -1, t: 0, T: 0, done, wait: 0, film };

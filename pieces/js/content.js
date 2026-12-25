@@ -164,7 +164,7 @@
   };
 
   /* ---------- cutscenes: voiced, with a camera shot per line ----------
-   * shot names are handled in main.js (earth, hammer, ark, impact, loom, tug, lv1 to lv4, alive). */
+   * shots are staged in story.js (the intro's hammer, impact and broken are in main.js and impact.js). */
   C.cutscenes = {
     intro: [
       { who: 'oduya', shot: 'earth', text: 'This is Earth. Our home. Two years ago, our telescopes spotted something heading straight for it.' },
@@ -174,49 +174,49 @@
       { who: 'reyes', shot: 'broken', text: 'Then Hammer hit. Earth cracked into thirty giant pieces.' },
       { who: 'reyes', shot: 'loom', text: 'But the core is still warm. That glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home, like a jigsaw piece clicking into place.' },
       { who: 'pip', shot: 'tug', text: 'And that’s your tug, Wren! No weapons. Just a clamp, a tractor beam and a scanner.' },
-      { who: 'oduya', shot: 'tug', text: 'Every piece out there is stuck in a puzzle. Bring our planet back, Wren.' },
+      { who: 'oduya', shot: 'go', text: 'Every piece out there is stuck in a puzzle. Bring our planet back, Wren.' },
     ],
     l1_start: [
-      { who: 'oduya', shot: 'lv1', text: 'Level one: Low Orbit. The islands broke off first, so they’re still drifting close to home.' },
-      { who: 'reyes', shot: 'lv1', text: 'But the Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up.' },
+      { who: 'oduya', shot: 'drift', text: 'Level one: Low Orbit. The islands broke off first, so they’re still drifting close to home.' },
+      { who: 'reyes', shot: 'dead', text: 'But the Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up.' },
     ],
     l1_end: [
-      { who: 'pip', shot: 'earth', text: 'Look! Japan, Iceland, Madagascar, they’re all back where they belong!' },
-      { who: 'reyes', shot: 'earth', text: 'Low orbit is clear. But the impact threw other pieces all the way out to the Moon.' },
+      { who: 'pip', shot: 'home', text: 'Look! Japan, Iceland, Madagascar, they’re all back where they belong!' },
+      { who: 'reyes', shot: 'fling', text: 'Low orbit is clear. But the impact threw other pieces all the way out to the Moon.' },
       { who: 'oduya', shot: 'lv2', text: 'Then that’s where you’re going next.' },
     ],
     l2_start: [
-      { who: 'reyes', shot: 'lv2', text: 'Level two: the Moon. Out here, gravity, sunlight and magnets are your tools.' },
-      { who: 'oduya', shot: 'lv2', text: 'And watch out for the lunar ice miners. They don’t take orders from the Ark.' },
+      { who: 'reyes', shot: 'rise', text: 'Level two: the Moon. Out here, gravity, sunlight and magnets are your tools.' },
+      { who: 'oduya', shot: 'miners', text: 'And watch out for the lunar ice miners. They don’t take orders from the Ark.' },
     ],
     l2_end: [
-      { who: 'bram', shot: 'lv2', text: 'Tug pilot! Your Earth is starting to look like a planet again.' },
-      { who: 'reyes', shot: 'earth', text: 'The biggest pieces flew farthest: all the way out to the asteroid belt.' },
-      { who: 'oduya', shot: 'lv3', text: 'And a salvage crew is already out there, tagging them.' },
+      { who: 'bram', shot: 'hail', text: 'Tug pilot! Your Earth is starting to look like a planet again.' },
+      { who: 'reyes', shot: 'fling', text: 'The biggest pieces flew farthest: all the way out to the asteroid belt.' },
+      { who: 'oduya', shot: 'tagged', text: 'And a salvage crew is already out there, tagging them.' },
     ],
     l3_start: [
-      { who: 'oduya', shot: 'lv3', text: 'Level three: the asteroid belt. Falling rock, solar flares, and the biggest pieces of all.' },
-      { who: 'marlo', shot: 'lv3', text: 'This is Magpie Salvage. Anything with our tag on it is ours, tug pilot. Keep your distance.' },
-      { who: 'reyes', shot: 'lv3', text: 'Ignore her, Wren. For now.' },
+      { who: 'oduya', shot: 'belt', text: 'Level three: the asteroid belt. Falling rock, solar flares, and the biggest pieces of all.' },
+      { who: 'marlo', shot: 'mag', text: 'This is Magpie Salvage. Anything with our tag on it is ours, tug pilot. Keep your distance.' },
+      { who: 'reyes', shot: 'ignore', text: 'Ignore her, Wren. For now.' },
     ],
     l3_end: [
-      { who: 'reyes', shot: 'earth', text: 'So many pieces home. Earth’s shell is almost whole.' },
-      { who: 'reyes', shot: 'loom', text: 'But the core has gone quiet. Without it, Earth has no magnetic field, and the Sun will blow the new air away.' },
-      { who: 'oduya', shot: 'earth', text: 'So the last job is the hardest one. We restart the heart of the world.' },
-      { who: 'pip', shot: 'earth', text: 'You can do it, Wren. I know you can.' },
+      { who: 'reyes', shot: 'whole', text: 'So many pieces home. Earth’s shell is almost whole.' },
+      { who: 'reyes', shot: 'quiet', text: 'But the core has gone quiet. Without it, Earth has no magnetic field, and the Sun will blow the new air away.' },
+      { who: 'oduya', shot: 'heart', text: 'So the last job is the hardest one. We restart the heart of the world.' },
+      { who: 'pip', shot: 'pip', text: 'You can do it, Wren. I know you can.' },
     ],
     l4_start: [
       { who: 'oduya', shot: 'lv4', text: 'Level four: the Core. This is the last one, Wren.' },
-      { who: 'reyes', shot: 'lv4', text: 'The last islands are still missing, and the shards of the core itself. Then we go to the middle, and start it turning.' },
-      { who: 'kessa', shot: 'ark', text: 'Every engineer I have checked your tug last night. Twice. Bring it back with some paint on it.' },
+      { who: 'reyes', shot: 'shards', text: 'The last islands are still missing, and the shards of the core itself. Then we go to the middle, and start it turning.' },
+      { who: 'kessa', shot: 'check', text: 'Every engineer I have checked your tug last night. Twice. Bring it back with some paint on it.' },
     ],
     l4_end: [
       { who: 'reyes', shot: 'alive', text: 'It’s turning. The iron is moving! Wren, look at the poles!' },
       { who: 'pip', shot: 'alive', text: 'There are lights! Green ones! Is it supposed to do that?' },
       { who: 'reyes', shot: 'alive', text: 'Yes. That’s an aurora. It’s what a planet looks like when it can look after itself.' },
-      { who: 'marlo', shot: 'ark', text: 'Magpie Salvage here. For the record, we’re taking our tag off it. It was never ours.' },
-      { who: 'oduya', shot: 'ark', text: 'Two years ago I told everyone on this ship that we’d go home. I wasn’t sure it was true. Thank you, Wren.' },
-      { who: 'pip', shot: 'earth', text: 'So who’s going to be first out of the door? Because I’m small. I could just squeeze past.' },
+      { who: 'marlo', shot: 'tagoff', text: 'Magpie Salvage here. For the record, we’re taking our tag off it. It was never ours.' },
+      { who: 'oduya', shot: 'homeward', text: 'Two years ago I told everyone on this ship that we’d go home. I wasn’t sure it was true. Thank you, Wren.' },
+      { who: 'pip', shot: 'descent', text: 'So who’s going to be first out of the door? Because I’m small. I could just squeeze past.' },
     ],
   };
 

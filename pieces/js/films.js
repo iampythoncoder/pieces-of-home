@@ -37,7 +37,7 @@
   const P_FS = 'varying vec4 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.0, d); gl_FragColor = vec4(vC.rgb * a * a * vC.a, 1.0); }';
 
   function Stage(id, spec) {
-    const def = SG.World.puzzles[id], at = spec.origin || def.at;
+    const def = SG.World.puzzles[id] || { level: 1, name: '' }, at = spec.origin || def.at;
     this.id = id; this.def = def; this.spec = spec; this.reduce = !!X.settings.reduce;
     this.o = { x: at.x, y: at.y || 0, z: at.z };
     this.root = new T.Group(); this.root.position.set(this.o.x, this.o.y, this.o.z); K.scene.add(this.root);
@@ -354,6 +354,7 @@
     // Compile and upload now, behind the black, so no shot stutters when it first appears.
     now.owned.forEach(x => { if (x.isTexture) K.renderer.initTexture(x); }); K.renderer.compile(K.scene, K.camera);
   }
+  const spec1 = f => !!f.spec.shots[f.shot];   // the intro borrows a few shots from main.js; leave those alone
   /* Runs inside S.frame, just before drawing, so the first frame of every line is already staged. */
   function frame(dt) {
     const f = now; if (!f) return;
@@ -366,6 +367,7 @@
     try { const s = f.spec.shots[f.shot]; if (s) s(f, f.t, dt); for (const k of f.ticks) k(dt); } catch (e) { if (!f.bad) { f.bad = e; console.warn('film ' + f.id + ' ' + f.shot, e); } }
     if (plough) plough.g.visible = plough.shown;
     drawTug(f, dt); stepParticles(f, dt);
+    if (!spec1(f)) { f.fade.style.opacity = 0; if (!f.ship) return; }
     f.fade.style.opacity = (1 - io(f.t / (f.reduce ? 0.7 : 0.28))).toFixed(3);
     const cs = f.spec.card || c.lines[0].shot, show = f.shot === cs && f.t > 0.45 && f.t < (f.spec.cardFor || 3.9); if (show !== f.cardOn) { f.cardOn = show; f.card.classList.toggle('on', show); }
   }
@@ -1245,4 +1247,6 @@
       land(f, t) { f.wall.forEach(m => { m.visible = false; }); f.ball.visible = f.ball2.visible = f.core.visible = true; f.turn(0, 0.15 + 0.1 * Math.sin(t * 3)); f.fly(u => [lerp(70, 0, out(u / 3)), 16, lerp(80, 104, out(u / 3))], t, { scale: 1.6, thrust: 0.3, trail: false }); f.land({ dist: [190, 210], pitch: [0.3, 1.05] }); },
     },
   });
+  /* story.js builds the scenes between levels with the same tools. */
+  SG.FilmKit = { F, film, seg, io, out, inn, lerp, clamp, rnd, bump, rgb, Q, L, get X() { return X; }, get S() { return S; }, get A() { return A; }, get K() { return K; }, get T() { return T; } };
 })();

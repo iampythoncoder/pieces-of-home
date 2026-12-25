@@ -27,6 +27,7 @@
       float m = fract((a - uA * 0.5) * 12.0 / 6.28318), ar = abs(r - 0.90) * 16.0, chev = uS >= 0.0 ? m + ar * 0.45 : 1.0 - m + ar * 0.45; float mark = smoothstep(0.50, 0.58, chev) * smoothstep(0.98, 0.90, chev) * smoothstep(1.0, 0.75, ar);
       float k = mark * (0.55 + 0.45 * uHot) * uOpen; c = mix(c, mix(tint, vec3(1.0), 0.5), k); al = max(al, k); float rim = smoothstep(0.03, 0.0, abs(r - 0.965)) * uHot * uOpen; c = mix(c, vec3(1.0), rim); al = max(al, rim * 0.9);
       gl_FragColor = vec4(c, al); }`;
+  SG.StormShader = STORM;   // the film before this puzzle uses the same storms (story.js)
 
   function startWind(def) {
     close(); if (!hooked) { hooked = true; S.onFrame(frame); }
