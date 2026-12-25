@@ -426,6 +426,7 @@
   /* Where on Earth the pieces without a map of their own belong (puzzle id → lon, lat).
    * Spread out at mid-latitudes, so every pin can be turned to face the camera. */
   const PLACES = {
+    lights: { name: 'The Nile Valley', lon: 31, lat: 24 }, wind: { name: 'The Sahara', lon: 2, lat: 25 },
     council: { name: 'Lake Chad', lon: 18, lat: 12 }, aroundback: { name: 'Great Plains', lon: -100, lat: 40 }, bendit: { name: 'Amazon', lon: -62, lat: -8 },
     mirror: { name: 'Carpathians', lon: 25, lat: 47 }, letgo: { name: 'Philippines', lon: 122, lat: 13 }, pushpull: { name: 'Mongolia', lon: 102, lat: 47 },
     miners: { name: 'Uluru', lon: 131, lat: -25 }, ocean: { name: 'South Atlantic', lon: -22, lat: -30 }, tractortest: { name: 'Tibet', lon: 88, lat: 32 },

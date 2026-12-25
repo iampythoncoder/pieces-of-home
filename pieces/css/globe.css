@@ -1,0 +1,7 @@
+/* PIECES OF HOME — names on the close-up globe (City Lights, The Long Wind). */
+.city { position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 400; color: #fff; text-shadow: 0 0 6px #000, 0 1px 3px #000, 0 0 14px rgba(0, 0, 0, .8); white-space: nowrap; pointer-events: none; transition: opacity .3s; will-change: transform; }
+.city.big { font-size: 19px; font-weight: 500; }
+body.large-text .city { font-size: 17px; }
+@media (max-width: 720px) { .city { font-size: 12px; } .city.big { font-size: 15px; } }
+/* Eight items on the title menu: keep the name and the whole list on short screens. */
+@media (max-height: 820px) { .logo { font-size: min(7.6vw, 11.4vh, 104px); } .tagline { margin: 8px 0 12px; } .menu button { min-height: 40px; padding: 5px 0; font-size: 19px; } }

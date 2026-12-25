@@ -282,6 +282,28 @@ if (want('dynamo')) {
   });
   console.log(`      ★★★ in ${D.par(p) + p.extra} turns (best ${D.par(p)})`);
 }
+if (want('lights')) {
+  const { L } = require('../js/globerules.js'), p = W.puzzles.lights;
+  p.stages.forEach((s, i) => {
+    const name = `City Lights, stage ${i + 1}`, st = L.starts(s), ids = Object.keys(s.cities);
+    ok(st.length >= 1 && st.length < ids.length, `${name}: ${s.wires.length} cables, winnable from ${st.length} of ${ids.length} cities`);
+    let q = L.start(), n = 0, h; while (!L.won(s, q) && n++ < 60) { h = L.hint(s, q); q = h.start ? { path: [h.start], used: [] } : L.draw(q, h); }
+    ok(L.won(s, q) && n === s.wires.length + 1, `${name}: following the hints lights every cable once`);
+    let seed = 9; const d = n => { seed = seed * 16807 % 2147483647; return seed % n; };
+    let w = 0, back = true; for (let k = 0; k < 2000; k++) { let r = { path: [ids[d(ids.length)]], used: [] }, m; while ((m = L.moves(s, r)).length) r = L.draw(r, m[d(m.length)]); if (L.won(s, r)) w++; else if (k < 60) { const g = L.hint(s, r); if (!g.back && !g.restart) back = false; } }
+    ok(w / 2000 < [0.5, 0.25, 0.1][i] && back, `${name}: random drawing wins ${(w / 20).toFixed(0)}% of the time, and a dead end always gets a way back`);
+  });
+}
+if (want('wind')) {
+  const G = require('../js/globerules.js'), p = W.puzzles.wind;
+  p.stages.forEach((s, i) => {
+    const name = `The Long Wind, stage ${i + 1}`, a = G.W.wins(s), n0 = G.W.left(s, G.W.start(s), a);
+    ok(a.length === 1 && n0 >= 2, `${name}: 1 of ${1 << s.storms.length} settings works, ${n0} flips from the start`);
+    ok(a[0] && a[0].every((v, k) => !G.W.won(s, a[0].map((x, j) => j === k ? -x : x))), `${name}: every storm matters`);
+    ok(a[0] && s.streams.every((m, k) => G.W.trace(Object.assign({}, s, { streams: s.streams.map(q => Object.assign({}, q, { r: q.r * 0.6 })) }), a[0], k).hit), `${name}: the winning stream lands well inside its target`);
+    let v = G.W.start(s), k = 0, h; while ((h = G.W.hint(s, v, a)) && k++ < 20) v[h.storm] *= -1; ok(G.W.won(s, v) && k === n0, `${name}: following the hints wins in ${k} flips`);
+  });
+}
 if (want('letgo')) {
   const p = W.puzzles.letgo;
   p.stages.forEach((st, i) => {
@@ -453,14 +475,18 @@ if (C && C.dialogues) {
 /* ---------- the campaign: choices, replays and old saves ---------- */
 if (!only) {
   console.log('\nCAMPAIGN');
-  const fresh = () => ({ done: {}, stats: Object.assign({}, rookie) });
+  ok(!K.pending({ done: {} }, 1), 'City Lights comes before the first choice on the Ark');
+  ok(W.order.length === W.pieceCount && new Set(W.order).size === W.pieceCount, `every one of the ${W.pieceCount} pieces has its own puzzle`);
+  ok(W.levels[0].puzzles.slice(0, 4).every((id, i, l) => !i || W.puzzles[id].type !== W.puzzles[l[i - 1]].type), 'no two of the first four puzzles in a row are the same kind');
+  ok(new Set(W.tour.map(id => W.puzzles[id].type)).size === W.tour.length, `Highlights: ${W.tour.length} puzzles, all different kinds`);
+  const fresh = () => ({ done: { lights: { stars: 3 } }, stats: Object.assign({}, rookie) });
   for (const pick of ['iceland', 'srilanka']) {
     const sv = fresh(), other = pick === 'iceland' ? 'srilanka' : 'iceland', dept = pick === 'iceland' ? 'eng' : 'agri', odept = pick === 'iceland' ? 'agri' : 'eng';
     K.ensure(sv);
     ok(K.pending(sv, 1) === 'c1' && K.lockedWhy(sv, 'iceland') && K.lockedWhy(sv, 'madagascar'), `${pick}: Level 1 waits for the Ark decision`);
     ok(K.commit(sv, 'c1', pick) && !K.commit(sv, 'c1', other) && sv.camp.choices.c1 === pick, `${pick}: commit sticks; a second commit is refused`);
     const ord = K.order(sv, 1, W.levels[0].puzzles);
-    ok(ord[0] === pick && ord[1] === other && ord[2] === 'madagascar' && ord.length === 7, `${pick}: order ${ord.slice(0, 3).join(' → ')} → …`);
+    ok(ord[0] === 'lights' && ord[1] === pick && ord[2] === 'wind' && ord[3] === other && ord[4] === 'madagascar' && ord.length === 7, `${pick}: order ${ord.slice(0, 5).join(' → ')} → …`);
     ok(sv.camp.trust[dept] === 2 && sv.camp.trust[odept] === 1 && K.isDeferred(sv, other), `${pick}: ${dept} trust up, ${other} deferred`);
     const t = K.mendTools(sv, 'madagascar', W.puzzles.madagascar);
     ok(pick === 'iceland' ? t.brakes === 1 && !t.brace.length : t.brakes === 0 && t.brace[0] === 'A', `${pick}: Madagascar tools ${JSON.stringify(t)}`);

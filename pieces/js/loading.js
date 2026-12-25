@@ -3,7 +3,7 @@
  * A short film that is also the loading bar:
  *   1. black, then stars and a nebula
  *   2. Earth, whole and turning (day and night, clouds, a rim of air)
- *   3. Hammer streaks in; the impact cracks Earth into 28 shards around its hot core
+ *   3. Hammer streaks in; the impact cracks Earth into 30 shards around its hot core
  *   4. as the game loads, the Loom pulls the shards home one by one and its ring assembles
  *   5. ring flash, Earth whole again, then the canvas fades into the 3D title screen
  * After the first visit (localStorage 'pieces-loader-seen') it starts at step 4.
@@ -18,7 +18,7 @@
   const SG = window.SG = window.SG || {};
   const L = { progress: 0, status: 'Waking the Ark', storyTime: 0 };   // storyTime: read-only, for testing
 
-  const N = 28, TAU = Math.PI * 2, SEEN_KEY = 'pieces-loader-seen';
+  const N = 30, TAU = Math.PI * 2, SEEN_KEY = 'pieces-loader-seen';
   const TW = 1024, TH = 512, TWM = TW - 1, CW = 512, CH = 256, CWM = CW - 1;
   const DISPLAY = 'Jost, Futura, "Helvetica Neue", Arial, sans-serif';
   const MONO = DISPLAY;
@@ -36,7 +36,7 @@
   const SHORT = { full: false, re0: 0.45, reDur: 2.9, fly: 0.8, out0: 0.45, out1: 1.35 };
   const CAPTIONS = [
     [0.8, 2.95, ['They saw Hammer coming.', 'Everyone made it to the Ark.']],
-    [3.95, 5.1, ['Earth broke into 28 pieces.']],
+    [3.95, 5.1, ['Earth broke into 30 pieces.']],
     [5.3, 7.4, ['Now the Loom pulls them home.']],
   ];
 
@@ -318,7 +318,7 @@
     g.putImageData(img, 0, 0); atmoCv = c;
   }
 
-  /* Cut the disc into 28 shards: a warped Voronoi pattern, with smaller pieces near the
+  /* Cut the disc into 30 shards: a warped Voronoi pattern, with smaller pieces near the
    * impact. Labels are per pixel, so the shards tile exactly. For each shard: its bounding
    * box, distance to its broken edges, a heat-glow sprite, a side-wall sprite and a bevel. */
   function* jobShards() {

@@ -35,7 +35,7 @@
       level: 1, shared: 'madagascar',
       title: 'Which island first?',
       who: 'oduya',
-      text: 'A storm is closing in, so you can only reach one island right now. The other one opens right after. Who gets help first?',
+      text: 'A storm is closing in, so you can only reach one island right now. The other one opens once the storm is dealt with. Who gets help first?',
       options: {
         iceland: {
           label: 'Iceland first', region: 'Iceland', dept: 'eng',
@@ -121,16 +121,18 @@
   /* ---------- order and gates ---------- */
   /* The level's puzzles in the order this campaign plays them. */
   K.order = function (save, level, base) {
-    const camp = K.ensure(save), list = base.slice();
+    const camp = K.ensure(save), list = base.slice(), lead = ['lights', 'wind'].filter(id => list.includes(id));
     if (level === 1 && camp.choices.c1) {
-      const first = camp.choices.c1, other = otherOf('c1', first), rest = list.filter(id => id !== first && id !== other && id !== 'madagascar');
-      return [first, other, 'madagascar'].concat(rest);   // the shared board comes third, once both ideas are taught
+      const first = camp.choices.c1, other = otherOf('c1', first), rest = list.filter(id => ![first, other, 'madagascar'].concat(lead).includes(id));
+      // The storm (The Long Wind) sits between the two islands; the shared board comes once both ideas are taught.
+      return lead.slice(0, 1).concat(first, lead.slice(1), other, 'madagascar', rest);
     }
     return list;
   };
   /* A choice that has to be made on the Ark before this level can go on (or null). */
   K.pending = function (save, level) {
     const camp = K.ensure(save);
+    if (level === 1 && !(save.done && save.done.lights)) return null;   // first the Loom has to wake up
     for (const cid of K.choiceIds) { const ch = K.choices[cid]; if (ch.level === level && !camp.choices[cid]) return cid; }
     return null;
   };
@@ -174,6 +176,10 @@
   };
   /* A crew member's reaction after a region comes home for the first time (or null). */
   const LATER = {
+    lights: ['pip', 'I can see my street! Well, I can see the light where my street was. Same thing.'],
+    wind: ['sol', 'You just steered a hurricane by poking it. The storm’s moving off. Both islands are clear now.'],
+    britain: ['tomas', 'My grandmother was from Leeds. She’d have made you a cup of tea and told you to sit down.'],
+    cuba: ['oduya', 'The Gulf Stream has something to push against again. Well done, Wren.'],
     aroundback: ['sol', 'You went round the Moon and came out faster than you went in. I had to check that reading twice.'],
     bendit: ['reyes', 'You bent that path without touching it. I’m putting it in the textbook.'],
     miners: ['bram', 'Fair’s fair. You looked at the evidence. Most people just shout at us.'],
@@ -190,8 +196,8 @@
   K.reaction = function (save, id) {
     const camp = K.ensure(save), c1 = camp.choices.c1; if (LATER[id]) return LATER[id]; if (!c1) return null;
     const lines = {
-      iceland: c1 === 'iceland' ? ['kessa', 'The archive’s intact. I’m building a brake for your tug. It’ll be ready for Madagascar. Now go get Tomas’s seeds.'] : ['kessa', 'Calibration tables, at last. Lights to full. You kept your word, and my crew noticed.'],
-      srilanka: c1 === 'srilanka' ? ['tomas', 'Seed stock’s in the beds already. The Plough will fly with you to Madagascar. Now go get Kessa’s archive.'] : ['tomas', 'You came back for us. The children are planting the first tray right now.'],
+      iceland: c1 === 'iceland' ? ['kessa', 'The archive’s intact. I’m building a brake for your tug. It’ll be ready for Madagascar. But there’s still a storm between you and Tomas’s seeds.'] : ['kessa', 'Calibration tables, at last. Lights to full. You kept your word, and my crew noticed.'],
+      srilanka: c1 === 'srilanka' ? ['tomas', 'Seed stock’s in the beds already. The Plough will fly with you to Madagascar. But there’s still a storm between you and Kessa’s archive.'] : ['tomas', 'You came back for us. The children are planting the first tray right now.'],
       madagascar: c1 === 'iceland' ? ['kessa', 'One brake burn, right where it counted. Told you it would work.'] : ['tomas', 'The Plough held that piece like a fence post. Her crew won’t stop talking about it.'],
     };
     return lines[id] || null;
@@ -233,7 +239,7 @@
       return [L('You came back, like you said. The Plough’s crew is planting with everyone else.'), L('Waiting was hard. But it wasn’t for nothing: the lights you brought keep the beds warm.')];
     }
     if (who === 'sol') {
-      if (!c1) return [L('Sol Amari, navigation. I don’t take sides; I take readings.'), L('The storm front crosses low orbit in one window. Either island is flyable inside it. The other one opens right after.'), L('Then it’s on to Madagascar, with whatever tool your first pick earns you. Whatever you choose, it’s a delay, not a loss.')];
+      if (!c1) return [L('Sol Amari, navigation. I don’t take sides; I take readings.'), L('The storm front crosses low orbit in one window. Either island is flyable inside it. The other one has to wait for the storm.'), L('Then it’s on to Madagascar, with whatever tool your first pick earns you. Whatever you choose, it’s a delay, not a loss.')];
       if (!d.madagascar) return [L('Window’s holding. Two islands first, then Madagascar.'), L(c1 === 'iceland' ? 'Kessa’s brake burn will matter there: open space, no walls to stop you where you need to be.' : 'The Plough’s brace will matter there: the cape is loose, and loose pieces fly off when you knock them.')];
       return [L('Storm’s gone. Every route is clear now.'), L('I’ve started logging every recovery. Later, the Moon run will need beacons, and beacons need someone the Navigation crew trusts.', 'sol')];
     }

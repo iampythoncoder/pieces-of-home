@@ -27,6 +27,8 @@
     relay: svg('M3 18h6V6h6v12h6'),
     mirror: svg('M5 19L19 5M3 9h7M10 9V3M14 21v-6h7'),
     fit: svg('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15 15h5v5h-5z'),
+    lights: svg('M4 17l6-9 5 5 5-8M4 17h.01M10 8h.01M15 13h.01M20 5h.01M3 21h18'),
+    wind: svg('M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2'),
     dynamo: svg('M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M12 5.500a6.500 6.500 0 1 0 6.500 6.500M12 2a10 10 0 1 1-10 10'),
     talk: svg('M4 5h16v11H11l-5 4v-4H4z'),
     lock: svg('M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'),
@@ -99,6 +101,10 @@
 
   /* ---------- field notes: the real science, one per puzzle ---------- */
   C.notes = {
+    euler: { title: 'The seven bridges', text: 'In 1736 people in the city of Königsberg wondered if they could cross all seven of its bridges once each. Leonhard Euler proved they couldn’t: too many places had an odd number of bridges. His idea started graph theory, which now plans power grids, delivery routes and the internet.',
+      q: { ask: 'You want to draw a shape without lifting your pen or repeating a line. How many corners can have an odd number of lines?', opts: ['Any number', 'None or two', 'Exactly one'], a: 1, why: 'Every time you pass through a corner you use two lines. Only the start and the end can have one left over.' } },
+    dustwind: { title: 'The desert that feeds a forest', text: 'Every year the wind carries millions of tonnes of dust from the Sahara across the Atlantic. Some of it lands on the Amazon. It holds phosphorus, which plants need, and which heavy rain keeps washing out of the soil there.',
+      q: { ask: 'What does Saharan dust bring to the Amazon rainforest?', opts: ['Water', 'Seeds', 'Phosphorus, a plant food'], a: 2, why: 'Rain washes phosphorus out of the Amazon’s soil. Dust from an old, dry lake bed in the Sahara helps replace it.' } },
     newton: { title: 'No brakes in space', text: 'Newton’s first law: a moving thing keeps moving unless a force changes that. Space has no air or road to slow you, so spacecraft turn round and fire their engines to stop.',
       q: { ask: 'You’re drifting toward a piece too fast. What slows you down?', opts: ['Letting go of the throttle', 'Thrust pushing the other way', 'Friction with space'], a: 1, why: 'Nothing in space slows you on its own. Only a force pushing the other way does.' } },
     momentum: { title: 'Passing momentum on', text: 'When a moving object hits an equal one head-on, it can stop dead and hand all its momentum to the other. That’s why Newton’s cradle works, and why your tug stops while the chunk slides on.',
@@ -164,19 +170,17 @@
       { who: 'oduya', shot: 'earth', text: 'This is Earth. Our home. Two years ago, our telescopes spotted something heading straight for it.' },
       { who: 'oduya', shot: 'hammer', text: 'An asteroid. We called it Hammer. We tried to nudge it off course, the way NASA’s DART mission did. It wasn’t enough.' },
       { who: 'oduya', shot: 'ark', text: 'So we built the Ark, a ring of space stations, and we evacuated. Every single person made it up here in time.' },
-      { who: 'reyes', shot: 'impact', text: 'Then Hammer hit. Earth cracked into twenty-eight giant pieces.' },
+      { who: 'reyes', shot: 'impact', text: 'Then Hammer hit. Earth cracked into thirty giant pieces.' },
       { who: 'reyes', shot: 'loom', text: 'But the core is still warm. That glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home, like a jigsaw piece clicking into place.' },
       { who: 'pip', shot: 'tug', text: 'And that’s your tug, Wren! No weapons. Just a clamp, a tractor beam and a scanner.' },
-      { who: 'oduya', shot: 'tug', text: 'Every piece out there is stuck in a puzzle. Solve each one and it flies home. Bring our planet back, Wren.' },
-      { who: 'pip', shot: 'earth', text: 'Wait! Before you go: what did you do before all this?' },
+      { who: 'oduya', shot: 'tug', text: 'Every piece out there is stuck in a puzzle. Bring our planet back, Wren.' },
     ],
     l1_start: [
-      { who: 'oduya', shot: 'lv1', text: 'Level one: Low Orbit. The islands broke off first. Six of them are drifting close to Earth, and one more is hidden.' },
-      { who: 'reyes', shot: 'lv1', text: 'Each island is broken into pieces. Knock them together until their coastlines match, and the Loom welds them back into one. I’ll explain the tricks as you go.' },
-      { who: 'pip', shot: 'lv1', text: 'Stuck? Press H for a hint! And three stars means you did it perfectly.' },
+      { who: 'oduya', shot: 'lv1', text: 'Level one: Low Orbit. The islands broke off first, so they’re still drifting close to home.' },
+      { who: 'reyes', shot: 'lv1', text: 'But the Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up.' },
     ],
     l1_end: [
-      { who: 'pip', shot: 'earth', text: 'Look! Japan, Cuba, Iceland, they’re all back where they belong!' },
+      { who: 'pip', shot: 'earth', text: 'Look! Japan, Iceland, Madagascar, they’re all back where they belong!' },
       { who: 'reyes', shot: 'earth', text: 'Low orbit is clear. But the impact threw other pieces all the way out to the Moon.' },
       { who: 'oduya', shot: 'lv2', text: 'Then that’s where you’re going next.' },
     ],
@@ -202,7 +206,7 @@
     ],
     l4_start: [
       { who: 'oduya', shot: 'lv4', text: 'Level four: the Core. This is the last one, Wren.' },
-      { who: 'reyes', shot: 'lv4', text: 'Two island chains are still missing, and the shards of the core itself. Then we go to the middle, and start it turning.' },
+      { who: 'reyes', shot: 'lv4', text: 'The last islands are still missing, and the shards of the core itself. Then we go to the middle, and start it turning.' },
       { who: 'kessa', shot: 'ark', text: 'Every engineer I have checked your tug last night. Twice. Bring it back with some paint on it.' },
     ],
     l4_end: [

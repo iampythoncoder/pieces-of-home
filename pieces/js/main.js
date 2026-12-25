@@ -24,7 +24,8 @@
   // A level opens once the boss before it is beaten (this also opens Level 4 for saves from before it existed).
   Wd.levels.forEach((l, i) => { if (i < Wd.levels.length - 1 && save.done[l.boss] && save.seen['l' + l.id + '_end']) save.unlocked = Math.max(save.unlocked, l.id + 1); });
   K.ensure(save);   // campaign state; old saves are migrated from what they had done
-  const persist = () => store(SAVE_KEY, save);
+  const persist = () => { if (!tour) store(SAVE_KEY, save); };   // Highlights plays on a borrowed save
+  let tour = null;
   const settings = Object.assign({ sfx: 0.8, music: 0.5, muted: false, assist: true, reduce: false, large: false, quality: 'high', tips: true, voices: true }, load(SET_KEY) || {});
   const saveSettings = () => store(SET_KEY, settings);
   function applySettings() {
@@ -119,7 +120,7 @@
       L.progress = 0.35; await fonts; L.progress = 0.45;
       L.status = 'Painting the oceans'; await wait(30);
       await S.makeCanvases(k => { L.progress = 0.45 + 0.25 * k; }); L.progress = 0.7;
-      L.status = 'Cracking Earth into 28 pieces'; await wait(30);
+      L.status = 'Cracking Earth into 30 pieces'; await wait(30);
       S.init($('#scene'), Wd); applySettings(); titleEarth(); S.arkStatus(K.status(save), true); H3.init(); V.loadRecordings();
       S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 0.7, pitch: 0.32, snap: true }, 0.016); S.frame(0.016); S.warmup(); L.progress = 0.92;
       L.status = 'Charging the Loom'; await wait(30); L.progress = 1; L.status = 'Ready';
@@ -135,6 +136,7 @@
     }
   }
   function toPress() {
+    SG.Globe.prepare();
     G.scene = 'title';
     $('#loader').classList.add('hidden'); $('#skip-hint').classList.add('hidden');
     $('#title-screen').classList.remove('hidden'); $('#title-screen').classList.add('pre');
@@ -151,8 +153,9 @@
   function buildTitleMenu() {
     const items = [];
     const can = save.started;
-    if (can) items.push(['continue', 'Continue', `Level ${save.level}: ${Wd.levels[save.level - 1].title} · ${countHome()}/28 pieces home`, true]);
+    if (can) items.push(['continue', 'Continue', `Level ${save.level}: ${Wd.levels[save.level - 1].title} · ${countHome()}/${Wd.pieceCount} pieces home`, true]);
     items.push(['new', 'New game', 'Start the Mender program', !can]);
+    items.push(['tour', 'Highlights', 'Short on time? The best puzzle of each kind']);
     items.push(['levels', 'Levels', 'Jump to any of the four levels']);
     items.push(['howto', 'How to play', 'Controls for every kind of puzzle']);
     items.push(['notes', 'Field notes', `The real science (${Object.keys(save.notes).length}/${Object.keys(C.notes).length} unlocked)`]);
@@ -168,6 +171,7 @@
     A.play('ui');
     if (act === 'continue') toArk();
     else if (act === 'new') { if (save.started) confirmNew(); else newGame(); }
+    else if (act === 'tour') tourModal();
     else if (act === 'levels') levelsModal();
     else if (act === 'howto') howToModal();
     else if (act === 'notes') notesModal();
@@ -175,12 +179,12 @@
     else if (act === 'about') aboutModal();
   }
   function confirmNew() {
-    openModal(`<h2>Start over?</h2><p>Your progress (${countHome()}/28 pieces, pilot level ${save.plevel}) will be replaced.</p><div class="row"><button class="btn go" id="yes">Start over</button><button class="btn" data-close>Keep my save</button></div>`);
+    openModal(`<h2>Start over?</h2><p>Your progress (${countHome()}/${Wd.pieceCount} pieces, pilot level ${save.plevel}) will be replaced.</p><div class="row"><button class="btn go" id="yes">Start over</button><button class="btn" data-close>Keep my save</button></div>`);
     $('#yes').onclick = () => { closeModal(true); newGame(); };
   }
   function hideTitle() { $('#title-screen').classList.add('hidden'); $('#ending').classList.add('hidden'); closeModal(true); }
   function toTitle() {
-    endPuzzle(); hideAll();
+    endTour(); endPuzzle(); hideAll();
     G.scene = 'title'; G.paused = false; G.showEarth = false; A.setScene({ level: 1, layer: 'menu' }); S.skyMood(1);
     $('#title-screen').classList.remove('hidden', 'pre'); buildTitleMenu();
     A.stopRace(); A.engine(false); A.startMusic('title');
@@ -203,7 +207,7 @@
   function newGame() {
     save = freshSave(); K.ensure(save); save.started = true; persist();
     hideAll(); G.scene = 'story'; S.clear(); S.ship({ visible: false }); A.startMusic('calm');
-    playCutscene('intro', () => backgroundPicker(() => startTraining(() => startLevel(1))));
+    playCutscene('intro', () => startLevel(1));
   }
   function backgroundPicker(done) {
     const m = openModal(`<h2>What did you do before the impact?</h2><p class="dim">This sets your first skill. You’ll earn more as you level up.</p>
@@ -237,9 +241,31 @@
     G.cardB = setTimeout(() => { el.classList.add('hidden'); done(); }, 3900);
   }
 
+  /* ================= HIGHLIGHTS =================
+   * The best puzzle of each kind, back to back, with nothing to unlock. It runs on a borrowed save
+   * (a pilot with a few skills), so your own progress is never touched. */
+  const TOUR = { lights: 'Draw one line of light across a dark planet', wind: 'Flip hurricanes to steer a river of dust', letgo: 'Swing a mountain, and let go at the right moment', iceland: 'Push, pull and weld an island back together', coreshard: 'Throw a shard of iron right round the Earth', mirror: 'Aim sunlight with mirrors to melt the ice', dynamo: 'Turn rings of molten iron to restart the core' };
+  function tourModal() {
+    const m = openModal(`<h2>Highlights</h2><p class="dim">Seven puzzles, seven different ideas. Start with the first, or pick any. Your own save isn’t touched.</p>
+      <div class="chlist tour">${Wd.tour.map((id, i) => `<button class="chap" data-t="${i}"><span class="ic">${TYPE_ICON[PZ[id].type]}</span><b>${esc(PZ[id].name)}</b><span>${esc(TOUR[id])}</span></button>`).join('')}</div>`, { cls: 'wide' });
+    m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { A.play('ui'); closeModal(true); startTour(+b.dataset.t); });
+    const f = m.querySelector('[data-t]'); if (f) f.focus({ preventScroll: true });
+  }
+  function startTour(i) {
+    if (!tour) { tour = { save, won: 0, stars: 0 }; save = freshSave(); K.ensure(save); Object.assign(save, { started: true, unlocked: 4, flown: true, bg: 'docker', stats: { thrusters: 2, tractor: 2, scanner: 2, comms: 2 } }); }
+    hideTitle(); startPuzzle(Wd.tour[i]);
+  }
+  function tourNext(id) {
+    const i = Wd.tour.indexOf(id); if (i >= 0 && i < Wd.tour.length - 1) { startPuzzle(Wd.tour[i + 1]); return; }
+    const won = Wd.tour.filter(k => save.done[k] && !save.done[k].skipped), got = won.reduce((a, k) => a + save.done[k].stars, 0);
+    toTitle(); const m = openModal(`<h2>That’s the highlights</h2><p>You solved ${won.length} of ${Wd.tour.length}, with ${got} stars. There are ${Wd.order.length - Wd.tour.length} more puzzles in the full story, and a planet to put back together.</p><div class="row"><button class="btn go" id="tr-go">${save.started ? 'Continue the story' : 'Start the story'}</button><button class="btn" data-close>Title</button></div>`);
+    m.querySelector('#tr-go').onclick = () => { closeModal(true); if (save.started) toArk(); else newGame(); };
+  }
+  function endTour() { if (!tour) return; save = tour.save; tour = null; if (S.ready()) refreshEarth(false); }
+
   /* ================= THE LEVEL MAP ================= */
   const TYPE_ICON = C.icons;
-  const TYPE_NAME = { mend: 'Mending', flight: 'Flying', scan: 'Scanning', beacon: 'Gravity', slide: 'Sliding', relay: 'Signal', mirror: 'Light', fit: 'Jigsaw', talk: 'Conversation', dynamo: 'The core' };
+  const TYPE_NAME = { mend: 'Mending', flight: 'Flying', scan: 'Scanning', beacon: 'Gravity', slide: 'Sliding', relay: 'Signal', mirror: 'Light', fit: 'Jigsaw', talk: 'Conversation', dynamo: 'The core', lights: 'City lights', wind: 'Wind' };
   function countHome() { return Object.keys(save.done).length; }
   function refreshEarth(animate) {
     const st = new Array(Wd.pieceCount).fill(0);
@@ -262,6 +288,7 @@
   }
   function nextPuzzle(level) { return lvList(level).find(id => !isDone(id) && unlockedIn(level, id)) || null; }
   function toMap(level) {
+    if (tour) { toTitle(); return; }
     endPuzzle(); hideAll();
     level = level || save.level; A.setScene({ level, layer: 'menu' }); S.skyMood(level); G.mapLevel = level; G.scene = 'map'; G.paused = false; G.showEarth = false;
     S.clear(); S.ship({ visible: false });
@@ -280,7 +307,7 @@
     $('#map-list').innerHTML = lvList(n).concat(lv.bonus ? [lv.bonus] : []).map(id => {
       const p = PZ[id], ok = unlockedIn(n, id), d = save.done[id], why = K.lockedWhy(save, id), late = K.isDeferred(save, id);
       const need = p.needs ? Object.keys(p.needs).map(k => `${C.stats[k].name} ${p.needs[k]}`).join(', ') : '';
-      const sub = !ok ? (why || (p.bonus ? `Bonus · needs ${need}` : p.boss ? `Finish the other ${['', 'one', 'two', 'three', 'four', 'five', 'six'][lv.puzzles.length - 1]} to unlock` : late ? 'Storm: opens after your first island' : 'Locked')) : `${TYPE_NAME[p.type]}${p.boss ? ' · boss' : p.bonus ? ' · bonus' : ''}${late && !d ? ' · route reopened' : ''}${d && d.skipped ? ' · skipped' : ''}`;
+      const sub = !ok ? (why || (p.bonus ? `Bonus · needs ${need}` : p.boss ? `Finish the other ${['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][lv.puzzles.length - 1]} to unlock` : late ? 'Storm: opens after The Long Wind' : 'Locked')) : `${TYPE_NAME[p.type]}${p.boss ? ' · boss' : p.bonus ? ' · bonus' : ''}${late && !d ? ' · route reopened' : ''}${d && d.skipped ? ' · skipped' : ''}`;
       const fresh = G.freshHome === id;
       return `<li><button class="node ${p.boss ? 'boss' : ''} ${p.bonus ? 'bonus' : ''} ${id === nxt ? 'next' : ''} ${fresh ? 'fresh' : ''}" data-id="${id}" ${ok ? '' : 'disabled'}><span class="ic">${ok ? TYPE_ICON[p.type] : C.icons.lock}</span><span><b>${esc(p.name)}<span class="tag ${p.kind}">${esc(p.kind)}</span></b><small>${fresh ? 'Just came home' : esc(sub)}</small></span>${d ? stars(d.stars || 0) : ''}</button></li>`;
     }).join('');
@@ -301,6 +328,7 @@
    * council's decision. A choice is compared side by side, then committed: it's saved at once
    * and never rewritten (only New game resets it). */
   function toArk() {
+    if (tour) { toTitle(); return; }
     endPuzzle(); hideAll();
     G.scene = 'ark'; G.paused = false; G.showEarth = false; A.setScene({ level: save.level, layer: 'menu' }); S.skyMood(save.level);
     S.clear(); S.ship({ visible: false });
@@ -394,7 +422,7 @@
   function confirmCommit(cid, oid) {
     const ch = K.choices[cid], o = ch.options[oid], other = Object.keys(ch.options).find(k => k !== oid), ot = ch.options[other];
     const m = openModal(`<p class="kicker">Your choice</p><h2>${esc(o.label)}?</h2>
-      <p>You’ll rescue ${esc(o.region)} now and ${esc(ot.region)} right after. You can’t change this later.</p>
+      <p>You’ll rescue ${esc(o.region)} now and ${esc(ot.region)} once the storm has passed. You can’t change this later.</p>
       <div class="row"><button class="btn go" id="c-yes">Go to ${esc(o.region)}</button><button class="btn" data-close>Go back</button></div>`);
     m.querySelector('#c-yes').onclick = () => {
       if (!K.commit(save, cid, oid)) { closeModal(true); buildArk(); return; }
@@ -456,6 +484,11 @@
       if (Wd.order.some(k => PZ[k].type === 'flight' && isDone(k))) save.flown = true;
       else { G.trainAfter = () => startPuzzle(id, noFilm); startPuzzle('flyschool'); return; }
     }
+    // The first sliding puzzle comes after its lesson, where the computer plays a round first.
+    if (PZ[id].type === 'mend' && !PZ[id].training && !save.trained) {
+      save.trained = true; persist();
+      if (!Wd.order.some(k => PZ[k].type === 'mend' && isDone(k))) { startTraining(() => startPuzzle(id, noFilm)); return; }
+    }
     if (film && !noFilm && !(G.pz && G.pz.id === id) && !save.seen['film_' + id]) { playFilm(id, () => startPuzzle(id, true)); return; }
     endPuzzle(); hideAll();
     if (G.freshHome !== id) G.freshHome = null;
@@ -480,7 +513,7 @@
     $('#b-undo').classList.remove('pulse'); $('#b-rot').classList.remove('pull');
     $('#toasts').innerHTML = '';
     S.clear(); S.snapCamera(); S.magnet(false, true);
-    ({ mend: startMend, flight: startFlight, scan: startFlight, beacon: startBeacon, slide: startSlide, relay: startRelay, mirror: startMirror, fit: startFit, talk: startTalk, dynamo: startDynamo })[def.type](def);
+    ({ mend: startMend, flight: startFlight, scan: startFlight, beacon: startBeacon, slide: startSlide, relay: startRelay, mirror: startMirror, fit: startFit, talk: startTalk, dynamo: startDynamo, lights: startLights, wind: startWind })[def.type](def);
     starLine();
     // A character tells you what to do. Flying puzzles wait until you touch a control.
     if (def.intro && def.type !== 'talk') { G.pz.waiting = def.type === 'flight' || def.type === 'scan'; briefing(def.intro[0], def.intro[1]); }
@@ -494,6 +527,8 @@
     if (def.sling) return k('E', 'let go');
     if (def.type === 'flight' || def.type === 'scan') return k('↑', 'thrust') + k('← →', 'turn') + k('↓', 'brake') + (def.goal && (def.goal.kind === 'touch' || def.goal.kind === 'reach') ? '' : k('E', 'clamp / let go')) + k('Tab', 'zoom');
     if (def.type === 'dynamo') return k('↑ ↓', 'pick a ring') + k('← →', 'turn it') + k('Drag', 'a ring') + k('Z', 'undo') + k('H', 'hint');
+    if (def.type === 'lights') return k('Drag', 'from city to city') + k('← →', 'pick a cable') + k('Space', 'draw') + k('Z', 'undo') + k('H', 'hint');
+    if (def.type === 'wind') return k('Click', 'a storm') + k('← →', 'pick') + k('Space', 'flip') + k('Z', 'undo') + k('H', 'hint');
     if (def.type === 'beacon') return k('Click', 'a pad') + k('Enter', 'launch') + k('H', 'hint');
     return (def.type === 'mend' || def.type === 'slide' ? k('Arrows', 'move') : k('Click', def.type === 'mirror' ? 'a mirror' : def.type === 'relay' ? 'a link' : 'a piece')) + ((def.type === 'mend' || def.type === 'slide') && !def.noPull ? k('E', 'push / pull') : '') + (def.id === 'hidden' ? k('C', 'scan') : '') + k('Z', 'undo') + k('R', 'restart') + k('H', 'hint');
   }
@@ -562,7 +597,7 @@
     const H = z.def.hints || [], h = H[Math.min(z.fails - 1, H.length - 1)];
     const m = openModal(`<p class="kicker">${esc(z.def.name)}</p><h2>Not quite</h2><p>${esc(msg)}</p>
       ${h ? `<div class="note hintnote"><b>Hint ${Math.min(z.fails, H.length)} of ${H.length}</b><p>${esc(h)}</p></div>` : ''}
-      <div class="row"><button class="btn go" id="f-retry">Try again</button>${canSkip() ? '<button class="btn" id="f-skip">Skip this puzzle</button>' : ''}<button class="btn" id="f-map">Map</button></div>
+      <div class="row"><button class="btn go" id="f-retry">Try again</button>${canSkip() ? '<button class="btn" id="f-skip">Skip this puzzle</button>' : ''}<button class="btn" id="f-map">${tour ? 'Title' : 'Map'}</button></div>
       ${canSkip() ? '<p class="dim small">Skipping patches the piece in grey and keeps the story going, with no stars or XP. You can come back any time.</p>' : ''}`, { noClose: true });
     z.hintIdx = Math.max(z.hintIdx, z.fails);
     m.querySelector('#f-retry').onclick = () => { closeModal(true); restartPuzzle(); };
@@ -605,17 +640,17 @@
     const m = openModal(`<p class="kicker">${esc(def.kind)} puzzle solved</p><h2>${esc(def.name)}</h2>
         <div class="stars">${[1, 2, 3].map(i => `<i class="${i <= st ? 'on' : ''}">★</i>`).join('')}</div>
         <p class="res-line">${resultLine()}</p>
-        <p class="piece-home"><span class="tot">★ ${totalStars()} of ${Wd.order.length * 3}</span>${first ? `${esc(homeName(def))} is home · ${countHome()} of 28 pieces` : 'Earth already has this piece'}${gain ? ` · <b class="xpn" data-n="${gain}">+${gain} XP</b>` : ''}</p>
+        <p class="piece-home"><span class="tot">★ ${totalStars()} of ${Wd.order.length * 3}</span>${first ? `${esc(homeName(def))} is home · ${countHome()} of ${Wd.pieceCount} pieces` : 'Earth already has this piece'}${gain ? ` · <b class="xpn" data-n="${gain}">+${gain} XP</b>` : ''}</p>
         ${paintNews(z.starsBefore)}
         ${z.react ? `<div class="crew-say" style="--c:${(C.people[z.react[0]] || {}).color}"><b>${esc((C.people[z.react[0]] || {}).name || '')}</b><p>“${esc(z.react[1])}”</p></div>` : ''}
         ${note ? `<div class="note"><b>Field note: ${esc(note.title)}</b><p>${esc(note.text)}</p>${quizHtml(def.note)}</div>` : ''}
-        <div class="row"><button class="btn go" id="w-next">${PZ[id].boss ? 'Finish the level' : 'Next puzzle'}</button><button class="btn" id="w-ark">The Ark</button><button class="btn" id="w-map">Map</button>${st < 3 ? '<button class="btn" id="w-retry">Try for 3 stars</button>' : ''}</div>`, { noClose: true, cls: 'results-modal' });
+        <div class="row"><button class="btn go" id="w-next">${tour ? (Wd.tour.indexOf(id) < Wd.tour.length - 1 ? 'Next highlight' : 'Finish') : PZ[id].boss ? 'Finish the level' : 'Next puzzle'}</button>${tour ? '' : '<button class="btn" id="w-ark">The Ark</button>'}<button class="btn" id="w-map">${tour ? 'Title' : 'Map'}</button>${st < 3 ? '<button class="btn" id="w-retry">Try for 3 stars</button>' : ''}</div>`, { noClose: true, cls: 'results-modal' });
     bindQuiz(m); cardSparks(m, st);
     // Behind the card: the globe, with the piece already home.
     MV.close(); S.clear(); S.ship({ visible: false }); G.showEarth = true; refreshEarth(false);
     m.querySelector('#w-next').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; afterPuzzle(id, 'next'); };
-    m.querySelector('#w-map').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; afterPuzzle(id, 'map'); };
-    m.querySelector('#w-ark').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; afterPuzzle(id, 'ark'); };
+    m.querySelector('#w-map').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; if (tour) toTitle(); else afterPuzzle(id, 'map'); };
+    if (m.querySelector('#w-ark')) m.querySelector('#w-ark').onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; afterPuzzle(id, 'ark'); };
     const r = m.querySelector('#w-retry'); if (r) r.onclick = () => { A.play('ui'); closeModal(true); G.showEarth = false; startPuzzle(id); };
     const f = m.querySelector('#w-next'); if (f) f.focus({ preventScroll: true });
   }
@@ -752,13 +787,15 @@
     if (s.tries) return `${z.fails + 1} throw${z.fails ? 's' : ''}`;
     if (d.type === 'fit') return z.mistakes ? `${z.mistakes} wrong placement${z.mistakes > 1 ? 's' : ''}` : 'No wrong placements';
     if (z.par === 0) return z.moves ? `${z.moves} ${z.moves === 1 ? 'hit' : z.unit} (★★★ for none)` : `No ${z.unit}`;
-    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || z.type === 'beacon' || z.type === 'dynamo' ? '★★★ in' : 'best possible'} ${z.par}`;
+    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || ['beacon', 'dynamo', 'lights', 'wind'].includes(z.type) ? '★★★ in' : 'best possible'} ${z.par}`;
     return '';
   }
   /* After a puzzle: level ups, then the map, or the end of the level. */
   function afterPuzzle(id, mode) {
     const p = PZ[id], lv = Wd.levels[p.level - 1];
     endPuzzle();
+    if (tour) { tourNext(id); return; }
+    if (id === 'lights' && !save.bg) { hideAll(); G.scene = 'story'; refreshEarth(false); backgroundPicker(() => afterPuzzle(id, mode)); return; }
     checkLevel(() => {
       if (p.boss && !save.seen['l' + lv.id + '_end']) {
         save.seen['l' + lv.id + '_end'] = true;
@@ -781,7 +818,7 @@
     const m = openModal(`<p class="kicker">Level ${n} complete</p><h2>${esc(lv.title)}</h2>${levelStrip(n + 1)}
       <div class="lvsum"><div><small>Puzzles solved</small><b>${solved} of ${ids.length}</b><span>${ids.length - solved ? (ids.length - solved) + ' left to try' : 'all of them'}</span></div>
       <div><small>Stars</small><b>${got} of ${ids.length * 3}</b><span>replay for more</span></div>
-      <div><small>Earth</small><b>${countHome()}/28</b><span>pieces home</span></div>
+      <div><small>Earth</small><b>${countHome()}/${Wd.pieceCount}</b><span>pieces home</span></div>
       <div><small>Your pilot</small><b>Level ${save.plevel}</b><span>${save.xp} XP</span></div></div>
       <div class="next-up"><small>Next · Level ${n + 1}</small><b>${esc(nx.title)}</b><p>${esc(nx.blurb)}</p></div>
       <div class="row"><button class="btn go" id="lv-next">Start Level ${n + 1}</button><button class="btn" id="lv-stay">Stay on Level ${n}</button></div>`, { noClose: true, cls: 'wide' });
@@ -797,7 +834,7 @@
     const names = missing.map(id => PZ[id].name), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
     const el = $('#ending');
     el.innerHTML = `<div class="end-wrap"><p class="kicker">${whole ? 'Every piece is home' : 'The core is turning'}</p><h2>${whole ? 'Welcome home, Wren' : 'Earth is alive again'}</h2>
-      <p style="animation-delay:.4s"><span class="big-earth">${countHome()}/28</span> pieces home.</p>
+      <p style="animation-delay:.4s"><span class="big-earth">${countHome()}/${Wd.pieceCount}</span> pieces home.</p>
       <p style="animation-delay:1.1s">The iron is moving, so the magnetic field is back. It’s catching the solar wind before it reaches the air. Those green lights over the poles are the proof.</p>
       ${whole ? '<p style="animation-delay:1.8s">The Ark is coming down next week. Pip has asked for the window seat.</p>' : `<p style="animation-delay:1.8s">${missing.length === 1 ? 'One piece is' : missing.length + ' pieces are'} still out there: <b>${esc(list)}</b>. ${missing.length === 1 ? 'Bring it back' : 'Bring them back'} to make Earth whole.</p>`}
       <div class="end-cols" style="animation-delay:2.4s"><div><h3>Your pilot</h3><p>Level ${save.plevel} · ${save.xp} XP · ${total} of ${max} stars</p>${C.statOrder.map(k => `<p>${esc(C.stats[k].name)} ${pips(save.stats[k], C.stats[k].color)}</p>`).join('')}</div>
@@ -1286,7 +1323,7 @@
       ${SG.Films && SG.Films[z.id] ? '<button class="btn" id="p-film">Watch the film again</button>' : ''}
       <button class="btn" id="p-how">How to play</button>
       <button class="btn" id="p-opt">Options</button>
-      <button class="btn" id="p-map">Back to the map</button></div>
+      <button class="btn" id="p-map">${tour ? 'Back to the title' : 'Back to the map'}</button></div>
       ${canSkip() ? '' : '<p class="dim small">Stuck? After a couple of tries (or all the hints) you can skip a puzzle.</p>'}`, { onClose: () => { G.paused = false; A.resume(); if (G.pz && (G.pz.type === 'flight' || G.pz.type === 'scan')) A.engine(true); } });
     m.querySelector('#p-res').onclick = () => closeModal();
     m.querySelector('#p-hint').onclick = () => { closeModal(); showHint(); };
@@ -1300,8 +1337,9 @@
   function endDialogueSilently() { G.dlg = null; $('#dialogue').classList.add('hidden'); }
   function howToModal(after) {
     openModal(`<h2>How to play</h2>
-      <p>Earth broke into 28 pieces. Every piece you bring home is a puzzle. Solve puzzles to earn stars and XP, level up your pilot, and pick skills that open new ways through.</p>
+      <p>Earth broke into 30 pieces. Every piece you bring home is a puzzle. Solve puzzles to earn stars and XP, level up your pilot, and pick skills that open new ways through.</p>
       <div class="how">
+        <div><h3>City Lights and The Long Wind</h3><p>Drag from city to city to draw one line through every cable. Click a storm to flip its spin. Or use <kbd>←</kbd> <kbd>→</kbd> to choose and <kbd>Space</kbd> to do it.</p></div>
         <div><h3>Mending puzzles</h3><p>Arrow keys or WASD (or click a cell in line with your tug): you drift until something stops you. Hit a piece and it drifts on. Pieces weld when their coastlines line up. <kbd>E</kbd> switches the tractor between PUSH (cyan) and PULL (amber). Point at a direction to preview the move. <kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint from where you are.</p>${G.pz ? '' : '<button class="btn" id="how-train">Replay flight school</button>'}</div>
         <div><h3>Flying puzzles</h3><p><kbd>W</kbd>/<kbd>↑</kbd> thrust · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> turn · <kbd>S</kbd>/<kbd>↓</kbd> retro thrusters · <kbd>E</kbd> clamp, let go or scan · <kbd>Tab</kbd> zoom out. No brakes in space: to stop, push the other way. The dotted line shows where you’ll drift.</p>${G.pz ? '' : '<button class="btn" id="how-fly">Replay flying lesson</button>'}</div>
         <div><h3>Sliding puzzles</h3><p>Arrow keys or WASD (or click a cell in line): your tug slides until something stops it, and a chunk you hit slides on. Get every chunk into a glowing clamp. <kbd>E</kbd> switches between PUSH and PULL. <kbd>Z</kbd> undo · <kbd>R</kbd> reset.</p></div>
@@ -1343,9 +1381,9 @@
       <p>Pieces of Home is a deep-space puzzle RPG. Every force in the flying puzzles is real Newtonian physics, simulated 120 times a second.</p>
       <h3>How it’s built</h3>
       <ul class="tech">
-        <li><b>Six puzzle engines</b> (mend.js, boards.js, dynamo.js): knocking and welding islands, zero-g sliding, signal relays, light beams, a continent jigsaw and the core’s turning rings. Each has a solver that finds the fewest moves, which sets the three-star target.</li>
+        <li><b>Eight puzzle engines</b> (mend.js, boards.js, dynamo.js, globerules.js): lines of light, steering the wind, knocking and welding islands, zero-g sliding, signal relays, light beams, a continent jigsaw and the core’s turning rings. Each has a solver that finds the fewest moves, which sets the three-star target.</li>
         <li><b>Physics</b> (physics.js, flight.js): a fixed 1/120 s step, inverse-square gravity, tethers that pull only when taut, momentum-sharing collisions, slingshots and solar flares.</li>
-        <li><b>The broken Earth</b> (scene.js): an icosphere split into 28 pieces with rocky edges, around a glowing core. Every texture is painted in code. No image files.</li>
+        <li><b>The broken Earth</b> (scene.js): an icosphere split into 30 pieces with rocky edges, around a glowing core. Every texture is painted in code. No image files.</li>
         <li><b>Sound</b>: synthesized live with the Web Audio API. No audio files.</li>
         <li><b>Testing</b>: tools/verify.js solves every puzzle with the real rules: searches for the grid puzzles, an autopilot for the flying ones.</li>
       </ul>
@@ -1396,6 +1434,8 @@
       else if (z.type === 'relay' || z.type === 'mirror' || z.type === 'fit') stepBoard(dt);
       else if (z.type === 'talk') stepTalk(dt);
       else if (z.type === 'dynamo') stepDynamo(dt);
+      else if (z.type === 'lights') stepLights(dt);
+      else if (z.type === 'wind') stepWind(dt);
       if (!z.done) z.t = z.T ? z.T.t : (z.t + dt);
     } else if (!z) {
       attract += dt;
@@ -1434,7 +1474,7 @@
   /* ================= PARTS =================
    * Each puzzle type's code lives in its own play-*.js file and gets X: everything it may use from here. */
   const X = { get save() { return save; }, on: {}, $, DIRN: ['Up', 'Right', 'Down', 'Left'], playFilm, hook, SG, P, B, M, MV, F, Wd, C, S, A, L, V, H3, K, THREE_CDN, THREE_LOCAL, THREE_URLS, esc, clamp, hyp, fmt, wait, PZ, pieceIndex, SAVE_KEY, SET_KEY, load, store, freshSave, persist, settings, saveSettings, applySettings, G, toast, showTipBox, tip, hideTip, callout, banner, setWarn, setPrompt, avatar, showPerson, speak, stars, pips, openModal, closeModal, modalOpen, isTouch, loadScript, boot, toPress, begin, buildTitleMenu, titleEarth, titleAction, confirmNew, hideTitle, toTitle, hideAll, newGame, backgroundPicker, levelStrip, startLevel, levelCard, TYPE_ICON, TYPE_NAME, countHome, refreshEarth, isDone, lvList, unlockedIn, nextPuzzle, toMap, buildMap, toArk, arkView, arkLook, shipSvg, buildArk, arkTalk, confirmCommit, scrollFresh, mapPins, briefModal, startPuzzle, keysLine, endPuzzle, restartPuzzle, starLine, earnedStars, showHint, canSkip, stepSkip, askSkip, failPuzzle, skipPuzzle, winPuzzle, showResults, pitchFor, pinFor, returnShot, mapFrame, fitDist, stepReturn, endReturn, pinLabel, placePinLabel, resultLine, afterPuzzle, levelComplete, showEnding, addXP, checkLevel, levelUpModal, openDialogue, reqOk, reqText, showLine, stepDialogue, renderChoices, goTo, choose, advanceDialogue, endDialogue, earthAll, MOON, PALLAS, SHOTS, playCutscene, nextCutLine, readTime, stepCutscene, endCutscene, briefing, endBriefing, briefingClosed, startText, stepBriefing, quizHtml, bindQuiz, notesModal, boardOpen, cpos, stepBoard, modeText, setStats, KEY, DIRKEY, readInput, pad, padEdge, readPadBoard, boardDir, boardAction, boardUndo, shown, menuRoot, menuItems, menuMove, padMenu, boardReset, canvasEl, boardCellFromEvent, arkDragEnd, togglePause, endDialogueSilently, howToModal, optionsModal, aboutModal, levelsModal, frame, step, startFlight, schoolStep, schoolWin, stepFlight, label, startBeacon, beaconPreview, toggleBeacon, launchBeacon, stepBeacon, startMend, mendMode, mendBrace, mendMove, mendUndo, mendReset, mendHint, startTraining, demoOn, demoNext, trainEnd, boardInsets, stepMend, startSlide, slideDraw, slideMove, stepSlide, slideUndo, slideCheck, slideHint, startRelay, relayDraw, relayClick, startMirror, mirrorDraw, mirrorClick, startFit, fitDraw, fitPick, fitRotate, fitPlace, fitHover, fitClick, startTalk, stepTalk };
-  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk', 'dynamo']) part[k] = SG.Play[k](X);
+  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk', 'dynamo', 'lights', 'wind']) part[k] = SG.Play[k](X);
   // from play-flight.js
   function startFlight(...a) { return part.flight.startFlight(...a); }
   function schoolStep(...a) { return part.flight.schoolStep(...a); }
@@ -1488,6 +1528,11 @@
   // from play-dynamo.js
   function startDynamo(...a) { return part.dynamo.startDynamo(...a); }
   function stepDynamo(...a) { return part.dynamo.stepDynamo(...a); }
+  // from play-lights.js and play-wind.js
+  function startLights(...a) { return part.lights.startLights(...a); }
+  function stepLights(...a) { return part.lights.stepLights(...a); }
+  function startWind(...a) { return part.wind.startWind(...a); }
+  function stepWind(...a) { return part.wind.stepWind(...a); }
 
   /* ---------- wiring ---------- */
   $('#press-start').addEventListener('click', begin);
@@ -1517,7 +1562,7 @@
   window.addEventListener('resize', () => { S.resize(); L.resize(); if (H3.ready) H3.resize(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && !G.noAutoPause && G.pz && !G.paused && !G.dlg) togglePause(true); });
   // Test hooks for automated checks.
-  Object.assign(window.PIECES, { toHangar, winPuzzle, playCutscene, nextCutLine, endCutscene, startLevel, tick: (n, dt) => { for (let i = 0; i < n; i++) step(dt || 1 / 60); }, startPuzzle: (id, film) => startPuzzle(id, !film), playFilm, toMap, toTitle, newGame, slideMove, mendMove, mendUndo, mendReset, relayClick, mirrorClick, fitClick, fitPick, fitRotate, fitPlace, fitHover, toggleBeacon, launchBeacon, choose, advanceDialogue, winPuzzle, endReturn, showHint, refreshEarth, startTraining, boardAction, mendHint, toArk, mendBrace, setToolTest: t => { G.toolTest = t || null; } });
+  Object.assign(window.PIECES, { X, startTour, toHangar, winPuzzle, playCutscene, nextCutLine, endCutscene, startLevel, tick: (n, dt) => { for (let i = 0; i < n; i++) step(dt || 1 / 60); }, startPuzzle: (id, film) => startPuzzle(id, !film), playFilm, toMap, toTitle, newGame, slideMove, mendMove, mendUndo, mendReset, relayClick, mirrorClick, fitClick, fitPick, fitRotate, fitPlace, fitHover, toggleBeacon, launchBeacon, choose, advanceDialogue, winPuzzle, endReturn, showHint, refreshEarth, startTraining, boardAction, mendHint, toArk, mendBrace, setToolTest: t => { G.toolTest = t || null; } });
   Object.defineProperty(window.PIECES, 'save', { get: () => save, configurable: true });   // tests read the live save
   boot();
 })();

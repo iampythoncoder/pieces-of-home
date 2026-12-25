@@ -22,8 +22,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `oduya-1r0c1vx` | Cutscene: intro | This is Earth. Our home. Two years ago, our telescopes spotted something heading straight for it. |
 | `oduya-1k0nsbo` | Cutscene: intro | An asteroid. We called it Hammer. We tried to nudge it off course, the way NASA’s DART mission did. It wasn’t enough. |
 | `oduya-r9ugbn` | Cutscene: intro | So we built the Ark, a ring of space stations, and we evacuated. Every single person made it up here in time. |
-| `oduya-gawvj7` | Cutscene: intro | Every piece out there is stuck in a puzzle. Solve each one and it flies home. Bring our planet back, Wren. |
-| `oduya-ll6ayv` | Cutscene: l1_start | Level one: Low Orbit. The islands broke off first. Six of them are drifting close to Earth, and one more is hidden. |
+| `oduya-ps5mj1` | Cutscene: intro | Every piece out there is stuck in a puzzle. Bring our planet back, Wren. |
+| `oduya-1050aqr` | Cutscene: l1_start | Level one: Low Orbit. The islands broke off first, so they’re still drifting close to home. |
 | `oduya-1nlo794` | Cutscene: l1_end | Then that’s where you’re going next. |
 | `oduya-vwftl` | Cutscene: l2_start | And watch out for the lunar ice miners. They don’t take orders from the Ark. |
 | `oduya-2aqbky` | Cutscene: l2_end | And a salvage crew is already out there, tagging them. |
@@ -32,10 +32,10 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `oduya-1ubch3e` | Cutscene: l4_start | Level four: the Core. This is the last one, Wren. |
 | `oduya-1ubf3ou` | Cutscene: l4_end | Two years ago I told everyone on this ship that we’d go home. I wasn’t sure it was true. Thank you, Wren. |
 | `oduya-erd7yr` | Puzzle intro: The Council | The council can’t agree which region to restore next. Ask each of us what we need, then cross places off until one is left. |
-| `oduya-1yvnyu8` | Puzzle intro: Cuba | Cuba, in four pieces. The warm current that feeds the Gulf Stream runs right past its north coast. Knock a piece up into it, and it will carry that piece along for you. Just mind the order you send them in. |
 | `oduya-o90ia9` | Puzzle intro: Around the Back | That piece is falling away faster than your engine can go. So steal some speed. Fly into the glowing ring round the Moon, let it swing you behind, then steer out through the gate. |
 | `oduya-1i9ls29` | Puzzle intro: Rock Rhythm | Hear that beat? The rocks step on it. Stop at the lamps, wait for green, then fly straight across. Grab the piece and bring it back. |
 | `oduya-a4hckw` | Puzzle intro: Solar Flare | Solar flares! Clamp the piece, then tow it from rock to rock. When the Sun flashes, stop in the dark shadow behind a rock until the wave has passed. |
+| `oduya-1yvnyu8` | Puzzle intro: Cuba | Cuba, in four pieces. The warm current that feeds the Gulf Stream runs right past its north coast. Knock a piece up into it, and it will carry that piece along for you. Just mind the order you send them in. |
 | `oduya-1n41djy` | Film: council | That’s nine votes today. Nine votes, nine ties. |
 | `oduya-bnmmt4` | Film: council | Somebody find Wren. Please. |
 | `oduya-lk7uhm` | Film: rhythm | That was our last survey drone. It never could dance. |
@@ -63,24 +63,26 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 
 | File name | Where | Line |
 |---|---|---|
-| `reyes-1cdda1v` | Cutscene: intro | Then Hammer hit. Earth cracked into twenty-eight giant pieces. |
+| `reyes-qukg0u` | Cutscene: intro | Then Hammer hit. Earth cracked into thirty giant pieces. |
 | `reyes-xcma2w` | Cutscene: intro | But the core is still warm. That glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home, like a jigsaw piece clicking into place. |
-| `reyes-1vqo6xf` | Cutscene: l1_start | Each island is broken into pieces. Knock them together until their coastlines match, and the Loom welds them back into one. I’ll explain the tricks as you go. |
+| `reyes-16jmj8g` | Cutscene: l1_start | But the Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up. |
 | `reyes-6s7bgp` | Cutscene: l1_end | Low orbit is clear. But the impact threw other pieces all the way out to the Moon. |
 | `reyes-vmu1ql` | Cutscene: l2_start | Level two: the Moon. Out here, gravity, sunlight and magnets are your tools. |
 | `reyes-11jjqdk` | Cutscene: l2_end | The biggest pieces flew farthest: all the way out to the asteroid belt. |
 | `reyes-51icp7` | Cutscene: l3_start | Ignore her, Wren. For now. |
 | `reyes-1p2avk1` | Cutscene: l3_end | So many pieces home. Earth’s shell is almost whole. |
 | `reyes-147b6pk` | Cutscene: l3_end | But the core has gone quiet. Without it, Earth has no magnetic field, and the Sun will blow the new air away. |
-| `reyes-1mt2uhm` | Cutscene: l4_start | Two island chains are still missing, and the shards of the core itself. Then we go to the middle, and start it turning. |
+| `reyes-6a9jxu` | Cutscene: l4_start | The last islands are still missing, and the shards of the core itself. Then we go to the middle, and start it turning. |
 | `reyes-1xt86xw` | Cutscene: l4_end | It’s turning. The iron is moving! Wren, look at the poles! |
 | `reyes-1g27mt4` | Cutscene: l4_end | Yes. That’s an aurora. It’s what a planet looks like when it can look after itself. |
+| `reyes-1qwi7k3` | Puzzle intro: City Lights | This is the Loom’s memory of Earth at night. Wake it up, and it can call the real pieces home. Draw one line of light through every cable. Don’t use any cable twice. |
 | `reyes-3zguc8` | Puzzle intro: Iceland | Iceland, in two pieces, and look: a geyser came along with it! The word geyser even comes from Iceland. Anything that slides over the vent gets blown the way it points. See if you can use that. |
+| `reyes-gd6pbv` | Puzzle intro: The Long Wind | Here’s a true story, Wren. Every year, wind carries dust from the Sahara right across the Atlantic, and it feeds the Amazon rainforest. But these storms are in the way. Tap one to flip its spin, and bend the wind. |
 | `reyes-kkhttx` | Puzzle intro: Sri Lanka | Sri Lanka. A chain of sandbanks and low islands almost joins it to India, like stepping stones. One of those stones is floating here. It slides when you hit it, but it can also stop a piece in just the right place. |
-| `reyes-1tmb61c` | Puzzle intro: Great Britain | Great Britain, from Scotland down to England. It has some of the biggest tides in the world, and one is running through this board. Every second move it shifts the whole blue row one square. First in, then out. Let it help you. |
 | `reyes-13itf7` | Puzzle intro: Japan | Boss puzzle: Japan. Four of Earth's plates meet here, so expect the ground to move. It's quiet now, but every weld wakes it up. Watch the glowing row. The lamps show when it's about to jolt, and which way. |
 | `reyes-unei8o` | Puzzle intro: Tasmania | Tasmania! It gets left off maps so often that people make jokes about it. One of its pieces is only an outline, so you can fly right through it. Press C to scan along your row and column, and it turns solid. Pick your moment. |
 | `reyes-16sh6nc` | Puzzle intro: Bend It | Click a pad to place a gravity beacon. It pulls the piece's path toward it. Bend the line through the gold chip and into the catcher, then press Launch. |
+| `reyes-1vbk4uo` | Puzzle intro: Great Britain | Great Britain, from Scotland down to England. It has some of the biggest tides in the world, and it’s the Moon that pulls them. One is running through this board. Every second move it shifts the whole blue row one square. First in, then out. Let it help you. |
 | `reyes-1hdf3vs` | Puzzle intro: Push and Pull | These chunks are magnets. Opposites attract: N locks into S, and S into N. Matching poles push each other away, so a wrong clamp stops a chunk like a wall. |
 | `reyes-91nntd` | Puzzle intro: Ocean Floor | Boss puzzle: the ocean floor! Every time a plate locks, the ridge makes new seafloor and shoves the loose plates one square outward. The arrows show where they’ll go. |
 | `reyes-1817sc2` | Puzzle intro: Tractor Test | Ever hung a chain of paperclips from a magnet? Same trick here. Pull one iron chunk, and any chunk touching it in that line comes along. |
@@ -123,9 +125,7 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | File name | Where | Line |
 |---|---|---|
 | `pip-1mrvfd7` | Cutscene: intro | And that’s your tug, Wren! No weapons. Just a clamp, a tractor beam and a scanner. |
-| `pip-iyhd94` | Cutscene: intro | Wait! Before you go: what did you do before all this? |
-| `pip-1y0lvbr` | Cutscene: l1_start | Stuck? Press H for a hint! And three stars means you did it perfectly. |
-| `pip-1p9g3fe` | Cutscene: l1_end | Look! Japan, Cuba, Iceland, they’re all back where they belong! |
+| `pip-2r4qoz` | Cutscene: l1_end | Look! Japan, Iceland, Madagascar, they’re all back where they belong! |
 | `pip-1ujwtl0` | Cutscene: l3_end | You can do it, Wren. I know you can. |
 | `pip-165kjvj` | Cutscene: l4_end | There are lights! Green ones! Is it supposed to do that? |
 | `pip-396sg9` | Cutscene: l4_end | So who’s going to be first out of the door? Because I’m small. I could just squeeze past. |

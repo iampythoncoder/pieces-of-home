@@ -71,7 +71,7 @@
     britain: {
       name: 'Great Britain', type: 'mend', kind: 'Logic', map: 'britain', at: { x: 140, z: 250 },
       brief: 'Three pieces, stacked top to bottom. Every second move the tide shifts everything in the blue row one square: in, then out.',
-      intro: ["reyes", "Great Britain, from Scotland down to England. It has some of the biggest tides in the world, and one is running through this board. Every second move it shifts the whole blue row one square. First in, then out. Let it help you."], aim: 'Weld Great Britain. Let the tide move pieces for you',
+      intro: ["reyes", "Great Britain, from Scotland down to England. It has some of the biggest tides in the world, and it’s the Moon that pulls them. One is running through this board. Every second move it shifts the whole blue row one square. First in, then out. Let it help you."], aim: 'Weld Great Britain. Let the tide move pieces for you',
       grid: ['..S...', '......', '......', 'A.....', '...B..', '..#.C.'], region: ['A', 'B', 'C'],
       shift: { kind: 'tide', row: 3, dirs: [1, 3], every: 2 },
       idea: ['Tide', 'Everything in the blue row moves one square on every second move: in, then out.'],
@@ -139,7 +139,7 @@
       note: 'alpine',
       hints: ['You’re in line with the tall piece on your right. PULL it toward you.', 'Fly right, into that pair, and the geyser lifts it up to the top piece. Last of all, get underneath the small piece and pull it down.'],
     },
-    // Flight school: a short, scripted Mend board before Level 1 (not one of the 28 pieces).
+    // Flight school: a short, scripted Mend board before Level 1 (not one of the 30 pieces).
     // The computer plays it first (`watch` before each move, `after` once it lands), then the
     // player repeats the same four moves (`text`). PUSH and PULL are both needed:
     // Left (push), Down, Left, then PULL Up. It's the only four-move answer, and it can't be done without PULL.

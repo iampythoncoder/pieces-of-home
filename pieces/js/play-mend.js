@@ -385,7 +385,7 @@
       const m = openModal(`<p class="kicker">Flight school complete</p><h2>You’re ready, Wren</h2>
         <ul class="learned"><li><b>Drift</b> You slide until something stops you.</li><li><b>Push</b> Hit a piece: you stop, it drifts away.</li><li><b>Pull</b> Press <kbd>E</kbd>, then aim at a piece: it drifts to you.</li><li><b>Weld</b> When two pieces stop with their coastlines lined up, they join.</li></ul>
         <p class="dim"><kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint, any time.</p>
-        <div class="row"><button class="btn go" id="t-go">${G.trainAfter ? 'Start Level 1' : 'Done'}</button></div>`, { noClose: true });
+        <div class="row"><button class="btn go" id="t-go">${G.trainAfter ? 'On to the first island' : 'Done'}</button></div>`, { noClose: true });
       const b = m.querySelector('#t-go'); b.focus({ preventScroll: true });
       b.onclick = () => { A.play('ui'); closeModal(true); trainEnd(true); };
     }, settings.reduce ? 300 : 1300);

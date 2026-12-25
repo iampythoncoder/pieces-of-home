@@ -12,6 +12,8 @@
  *   mirror   flip mirrors to aim sunlight (boards.js)
  *   fit      continent jigsaw (boards.js)
  *   dynamo   turn rings of iron to carry current out of the core (dynamo.js)
+ *   lights   draw one line through every cable on a dark globe (globerules.js)
+ *   wind     spin storms to steer dust and rain across an ocean (globerules.js)
  *   talk     a conversation you have to solve (content.js)
  *
  * Coordinates: x right, z down on the map, in the same units as physics.js. */
@@ -31,22 +33,22 @@
     { id: 'pallas', name: 'Pallas', x: -1900, z: 1500, R: 50, g: 5, band: 22, kind: 'asteroid' },
   ];
   W.ark = { x: 430, z: -290 };
-  W.pieceCount = 28;      // Earth's crust is broken into this many pieces; Levels 1–3 hold 24 and Level 4 the last 4
+  W.pieceCount = 30;      // Earth's crust is broken into this many pieces: one for every puzzle
 
   /* ---------------- LEVELS ---------------- */
   W.levels = [
-    { id: 1, title: 'Low Orbit', where: 'Earth', blurb: 'Islands first. Knock the pieces together until their coastlines meet, and the Loom welds them home.',
+    { id: 1, title: 'Low Orbit', where: 'Earth', blurb: 'Wake the Loom, tame the wind, and bring the first islands home.',
       start: 'l1_start', end: 'l1_end', boss: 'japan', bonus: 'hidden',
-      puzzles: ['iceland', 'srilanka', 'madagascar', 'britain', 'council', 'cuba', 'japan'] },
+      puzzles: ['lights', 'iceland', 'wind', 'srilanka', 'madagascar', 'council', 'japan'] },
     { id: 2, title: 'The Moon', where: 'the Moon', blurb: 'Pieces flung as far as the Moon. Gravity, light and magnets are your tools now.',
       start: 'l2_start', end: 'l2_end', boss: 'ocean', bonus: 'tractortest',
-      puzzles: ['aroundback', 'bendit', 'mirror', 'letgo', 'pushpull', 'miners', 'ocean'] },
+      puzzles: ['aroundback', 'bendit', 'mirror', 'letgo', 'britain', 'pushpull', 'miners', 'ocean'] },
     { id: 3, title: 'The Belt', where: 'the asteroid belt', blurb: 'The biggest pieces, the most danger, and a salvage crew that got there first.',
       start: 'l3_start', end: 'l3_end', boss: 'shell', bonus: 'twinsuns',
       puzzles: ['rhythm', 'salvage', 'beacon', 'heavy', 'flare', 'bigrelay', 'shell'] },
     { id: 4, title: 'The Core', where: 'the heart of Earth', blurb: 'The last islands, the shards of the core, and the engine that keeps a whole planet alive.',
       start: 'l4_start', end: 'l4_end', boss: 'dynamo', bonus: null,
-      puzzles: ['hawaii', 'newzealand', 'coreshard', 'dynamo'] },
+      puzzles: ['cuba', 'hawaii', 'newzealand', 'coreshard', 'dynamo'] },
   ];
   /* Every puzzle in a level, its bonus last (Level 4 has none). */
   W.levels.forEach(L => { L.all = L.puzzles.concat(L.bonus ? [L.bonus] : []); });
@@ -55,9 +57,9 @@
    * Common fields: name, type, kind (environmental / logic / social / spatial),
    * brief (what to do, one line), hints (each failed try or stall shows the next),
    * note (field note unlocked), skill (how a skill opens another way). */
-  // The puzzles themselves: puz-mend.js, puz-flight.js, puz-boards.js, puz-talk.js and puz-core.js.
+  // The puzzles themselves: puz-mend.js, puz-flight.js, puz-boards.js, puz-talk.js, puz-core.js and puz-globe.js.
   const part = k => (typeof module === 'object' && module.exports ? require('./puz-' + k + '.js') : self.SG.PuzzleData[k]);
-  W.puzzles = Object.assign({}, part('mend'), part('flight'), part('boards'), part('talk'), part('core'));
+  W.puzzles = Object.assign({}, part('mend'), part('flight'), part('boards'), part('talk'), part('core'), part('globe'));
   W.puzzles.flyschool.id = 'flyschool'; W.puzzles.flyschool.level = 2; W.puzzles.flyschool.order = -1;
   W.puzzles.training.id = 'training'; W.puzzles.training.level = 1; W.puzzles.training.order = -1;
   // Fill in the level number and order on each puzzle.
@@ -65,5 +67,7 @@
     L.all.forEach((id, i) => { const p = W.puzzles[id]; p.id = id; p.level = L.id; p.order = i; });
   });
   W.order = W.levels.flatMap(L => L.all);
+  /* Highlights, from the title screen: one of the best of each kind, for anyone with ten minutes. */
+  W.tour = ['lights', 'wind', 'letgo', 'iceland', 'coreshard', 'mirror', 'dynamo'];
   return W;
 });
