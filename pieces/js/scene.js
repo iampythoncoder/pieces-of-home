@@ -9,12 +9,12 @@
   const S = {};
   let T, renderer, scene, camera, Wd, W = 1, H = 1;
   const canv = {}, tex = {};
-  let dust, pred, pred2, tether, sunDir, sunLight, flareGlow, earth = null, moonMesh, ark, loom, coreMat, atmMat;
+  let dust, pred, pred2, tether, sunDir, sunLight, flareGlow, earth = null, moonMesh, ark, loom, coreMat, atmMat, airMat;
   let ship = null, flightGroup = null, boardGroup = null, beamPool = [], laneMesh = null, cursor = null, boardLight = null, PR = null, deckObj = null;
   const frameHooks = [];
   const ents = new Map();
   const cam = { pos: null, look: null, fov: 55, shake: 0, snap: true, tmpA: null, tmpB: null, zoom: 0, vy: 0 };
-  let clock = 0;
+  let clock = 0, cinema = null, sunFar = null;
   S.CELL = 12;
 
   /* ---------- procedural canvases ---------- */
@@ -207,7 +207,7 @@
     if (canv.cloud) { tex.cloud = t(canv.cloud); tex.cloud.wrapS = T.RepeatWrapping; }
     tex.strata = t(canv.strata, true); tex.strata.wrapS = T.RepeatWrapping; tex.strataGlow = t(canv.strataGlow, true); tex.strataGlow.wrapS = T.RepeatWrapping;
 
-    sunDir = new T.Vector3(0.55, 0.45, -0.7).normalize();
+    sunDir = new T.Vector3(0.55, 0.45, -0.7).normalize(); sunFar = sunDir.clone().multiplyScalar(7000); cinema = SG.Cinema ? SG.Cinema.make(T, renderer) : null;
     sunLight = new T.DirectionalLight(0xfff0dc, 2.0); sunLight.position.copy(sunDir.clone().multiplyScalar(1000)); scene.add(sunLight);
     scene.add(new T.HemisphereLight(0x5070a0, 0x120c16, 0.5));
     const sunSprite = glowSprite(0xfff1d6, 1600); sunSprite.position.copy(sunDir.clone().multiplyScalar(7000)); scene.add(sunSprite);
@@ -241,10 +241,10 @@
   S.resize = function () {
     if (!renderer) return;
     W = window.innerWidth; H = window.innerHeight;
-    renderer.setSize(W, H, false);
+    if (cinema) cinema.size(W, H); else renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix();
   };
-  S.setQuality = function (q) { if (renderer) { renderer.setPixelRatio(q === 'low' ? Math.min(1, (window.devicePixelRatio || 1) * 0.8) : Math.min(window.devicePixelRatio || 1, 1.75)); S.resize(); } };
+  S.setQuality = function (q) { if (cinema) { cinema.quality(q); return; } if (renderer) { renderer.setPixelRatio(q === 'low' ? Math.min(1, (window.devicePixelRatio || 1) * 0.8) : Math.min(window.devicePixelRatio || 1, 1.75)); S.resize(); } };
 
   function glowSprite(color, size) {
     const s = new T.Sprite(new T.SpriteMaterial({ map: tex.glow, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
@@ -337,7 +337,33 @@
    * rock-layer walls along its cracks and a glowing underside, so a missing piece shows
    * the strata and the hot core. */
   const lonLatDir = (lon, lat) => { const a = lon * Math.PI / 180, b = lat * Math.PI / 180; return new T.Vector3(-Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)); };
+  /* What sunlight does to a planet with air, added to the standard materials: a red band at sunset, blue haze
+   * toward the edge, shadows under the clouds, and city lights after dark (uCity: 0 nobody home .. 1). */
+  const air = { uSunW: { value: null }, uLights: { value: null }, uCloud: { value: null }, uOff: { value: 0 }, uCity: { value: 0 }, uAirK: { value: 1 }, uNow: { value: 0 } };
+  function airy(m, cloud) {
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, air);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN; varying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWN = normalize(mat3(modelMatrix) * normal); vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
+      const day = 'vec3 wn = normalize(vWN), wv = normalize(cameraPosition - vWP); float nl = dot(wn, uSunW), day = smoothstep(-0.10, 0.22, nl), band = exp(-pow((nl - 0.04) * 8.0, 2.0)), limb = pow(1.0 - max(dot(wn, wv), 0.0), 3.0);';
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunW; uniform sampler2D uLights, uCloud; uniform float uOff, uCity, uAirK, uNow; varying vec3 vWN; varying vec3 vWP;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', cloud
+        ? day + 'outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.35, 0.62, 0.36), band * 0.8) + vec3(0.008, 0.013, 0.026) * (1.0 - day) * uAirK; gl_FragColor = vec4( outgoingLight, diffuseColor.a * (1.0 - 0.45 * uCity * (1.0 - day)) );'
+        : day + `{ float hot = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), over = max(hot - 0.42, 0.0); outgoingLight *= (min(hot, 0.42) + 0.30 * (1.0 - exp(-over * 1.1))) / max(hot, 1e-4); outgoingLight += vec3(0.05, 0.02, -0.02) * smoothstep(0.0, 1.5, over); } float cs = texture2D(uCloud, vUv + vec2(uOff + 0.0024, 0.0018)).g; outgoingLight *= (1.0 - 0.45 * cs * day) * mix(1.0 - 0.55 * uAirK, 1.0, day);
+          outgoingLight += vec3(0.75, 0.24, 0.07) * band * 0.16 * uAirK * (0.4 + diffuseColor.rgb * 2.0);
+          if (uCity > 0.002) { float l = texture2D(uLights, vUv).r; l = l * (0.18 + 1.1 * l) * (0.88 + 0.12 * sin(uNow * 3.0 + vUv.x * 900.0 + vUv.y * 700.0)); outgoingLight += mix(vec3(1.0, 0.40, 0.09), vec3(1.0, 0.84, 0.55), clamp(l * 1.2, 0.0, 1.0)) * l * 2.4 * uCity * (1.0 - smoothstep(-0.14, 0.10, nl)); }
+          outgoingLight = mix(outgoingLight, mix(vec3(0.010, 0.030, 0.095), vec3(0.20, 0.44, 0.90), day) + vec3(0.6, 0.2, 0.05) * band * 0.4, limb * (0.30 + 0.40 * day) * uAirK);
+          gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+    };
+    m.customProgramCacheKey = () => cloud ? 'air-cloud' : 'air-land'; return m;
+  }
+  const AIR_FS = 'uniform vec3 uSunW; uniform float uK; varying vec3 vW; varying vec3 vN; void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float d = clamp(-dot(n, v) * 2.45, 0.0, 1.0), nl = dot(n, uSunW), s = smoothstep(-0.42, 0.45, nl); float toward = pow(max(dot(-v, uSunW), 0.0), 5.0); vec3 c = mix(vec3(0.03, 0.09, 0.30), vec3(0.30, 0.60, 1.0), s); c = mix(c, vec3(1.0, 0.50, 0.20), exp(-pow((nl + 0.05) * 3.4, 2.0)) * (0.35 + 0.65 * toward)); float a = pow(d, 2.4) * 0.75 + pow(d, 9.0) * 0.6; gl_FragColor = vec4(c * a * uK * (0.22 + 0.95 * s + 1.5 * toward * s), 1.0); }';
+  /* City lights: k = how much of the world is lit. */
+  let cityTo = 0;
+  S.earthCity = (k, snap) => { cityTo = k; if (snap) air.uCity.value = k; };
+  S.earthNight = c => { if (!earth || !c) return; const x = new T.CanvasTexture(c); x.wrapS = T.RepeatWrapping; x.anisotropy = 4; air.uLights.value = x; };
+  /* A sharper map, painted in the background while the title is up. */
+  S.earthSharp = c => { if (!earth || !c || earth.sharp) return; earth.sharp = true; const x = new T.CanvasTexture(c); x.encoding = T.sRGBEncoding; x.wrapS = T.RepeatWrapping; x.anisotropy = 8; [earth.surfMat, earth.patchMat, earth.hiMat].forEach(m => { m.map = x; }); };
   function buildEarth() {
+    air.uSunW.value = sunDir; air.uLights.value = air.uCloud.value = (() => { const x = new T.DataTexture(new Uint8Array(4), 1, 1, T.RGBAFormat); x.needsUpdate = true; return x; })(); if (tex.cloud) air.uCloud.value = tex.cloud;
     const b = Wd.bodies.find(x => x.id === 'earth'), R = b.R, N = Wd.pieceCount;
     const ico = new T.IcosahedronGeometry(1, 20), pos = ico.attributes.position;
     const verts = [], map = new Map(), faces = [];
@@ -406,10 +432,10 @@
         for (let i = 0; i < nv; i++) if (!onCrack(i)) verts[i].lerp(tmp[i], 0.6).normalize();
       }
     }
-    const surfMat = new T.MeshStandardMaterial({ map: tex.earth, bumpMap: tex.relief || null, bumpScale: 1.2, roughnessMap: tex.rough || null, roughness: 1, metalness: 0, emissive: 0x04070c });
+    const surfMat = airy(new T.MeshStandardMaterial({ map: tex.earth, bumpMap: tex.relief || null, bumpScale: 1.2, roughnessMap: tex.rough || null, roughness: 1, metalness: 0, emissive: 0x04070c }));
     const patchMat = new T.MeshStandardMaterial({ map: tex.earth, bumpMap: tex.relief || null, bumpScale: 1.2, roughness: 0.9, color: 0x6a6f78, emissive: 0x05080c });
     const wallMat = new T.MeshStandardMaterial({ map: tex.strata, emissiveMap: tex.strataGlow, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.95, metalness: 0, side: T.DoubleSide });
-    const cloudMat = tex.cloud ? new T.MeshStandardMaterial({ color: 0xffffff, alphaMap: tex.cloud, transparent: true, opacity: 0.88, depthWrite: false, roughness: 1, metalness: 0 }) : null;
+    const cloudMat = tex.cloud ? airy(new T.MeshStandardMaterial({ color: 0xffffff, alphaMap: tex.cloud, transparent: true, opacity: 0.88, depthWrite: false, roughness: 1, metalness: 0 }), true) : null;
     const group = new T.Group();
     const Ri = 0.86, UVU = 1 / 62;
     const pieces = [];
@@ -467,13 +493,15 @@
     const coreGlow = glowSprite(0xff6a20, R * 3.2); coreGlow.material.opacity = 0.55; group.add(coreGlow);
     atmMat = fresnel(0x6fb6ff, 2.6, 0.25);
     const atm = new T.Mesh(new T.SphereGeometry(R * 1.05, 64, 48), atmMat); group.add(atm);
+    airMat = new T.ShaderMaterial({ uniforms: { uSunW: air.uSunW, uK: { value: 0 } }, vertexShader: 'varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: AIR_FS, side: T.BackSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+    group.add(new T.Mesh(new T.SphereGeometry(R * 1.1, 96, 64), airMat));
     // The Loom: a faint gravity lattice around the core.
     const lat = new T.LineSegments(new T.EdgesGeometry(new T.IcosahedronGeometry(R * 1.42, 1)), new T.LineBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
     scene.add(lat); loom = lat;
     group.position.set(b.x, 0, b.z);
     scene.add(group);
     // The piece that just came home glows warm for a while, so you can see exactly which one it is.
-    const hiMat = surfMat.clone(); hiMat.emissive = new T.Color(0xffb44a); hiMat.emissiveIntensity = 0;
+    const hiMat = airy(surfMat.clone()); hiMat.emissive = new T.Color(0xffb44a); hiMat.emissiveIntensity = 0;
     const hiWall = wallMat.clone(); hiWall.emissive = new T.Color(0xffc45e); hiWall.emissiveMap = null;
     earth = { group, pieces, R, patchMat, surfMat, wallMat, cloudMat, hiMat, hiWall, hi: -1, hiK: 0, hiTo: 0, core, coreGlow, dim: 1, dimTo: 1, owner, cents };
   }
@@ -668,7 +696,8 @@
     ec.emat.uniforms.uTime.value = clock; ec.emat.uniforms.uBright.value = cb * (0.4 + 0.6 * (1 - frac));
     ec.emat.uniforms.uPx.value = renderer.domElement.height * 0.5;
     ec.haze.material.uniforms.intensity.value = 0.7 * cb;
-    atmMat.uniforms.intensity.value = (0.12 + 0.6 * frac) * (0.3 + 0.7 * k);
+    atmMat.uniforms.intensity.value = (0.10 + 0.14 * frac) * (0.3 + 0.7 * k); airMat.uniforms.uK.value = (0.10 + 0.9 * frac) * (0.15 + 0.85 * k * k);
+    air.uAirK.value = (0.35 + 0.65 * frac) * k; air.uNow.value = clock; if (tex.cloud) air.uOff.value = tex.cloud.offset.x; air.uCity.value += (cityTo - air.uCity.value) * Math.min(1, dt * 1.6);
     earth.coreGlow.material.opacity = (0.42 - 0.3 * frac) * k * k;
     loom.material.opacity = 0.12 * k;
     if (earth.hi >= 0) {
@@ -1411,8 +1440,9 @@
     updateBoard(dt);
     for (const f of frameHooks) f(dt, clock);
     updateDust();
-    renderer.render(scene, camera);
+    if (cinema) cinema.render(scene, camera, { dt, cine: S.cine, calm: S.calm, burst: S.burst, sun: sunFar }); else renderer.render(scene, camera);
   };
+  S.cinema = () => cinema;
   const _v = { x: 0, y: 0, on: false, front: true };
   S.project = function (x, y, z) {
     const v = cam.tmpA.set(x, y, z).project(camera);

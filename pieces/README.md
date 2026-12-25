@@ -38,7 +38,9 @@ the last checkpoint, not the start. Sliding boards warn you when a position can 
 Many puzzles also have an optional bonus or gold goal.
 
 A short film plays before every puzzle the first time (watch it again from the pause menu), and each level
-opens and closes with a longer scene (`js/story.js`). Stars
+opens and closes with a longer scene (`js/story.js`). The picture goes through a film-style camera
+(`js/cinema.js`): glow, light streaks, sun shafts, colour and grain. It watches the frame rate and lowers
+its own quality on slower computers; Options > Graphics > Fast turns it off. Stars
 unlock paint for the tug in the hangar, reached from the Ark or the map; it only changes the look.
 
 ## Levels (judges score the first three)

@@ -211,7 +211,7 @@
     },
     shots: {
       alive(f, t) {   // start under the curtains of light, rise until the whole field is in view
-        f.sfx(0.2, 'lift'); f.sfx(2.4, 'finishGood'); f.cam({ at: [[0, 92, 0], [0, 0, 0]], dist: [150, 430], yaw: [1.3, 0.3], pitch: [0.16, 0.4], dur: 13 });
+        f.cue(0, () => S().earthCity(0, true)); f.sfx(0.2, 'lift'); f.sfx(2.4, 'finishGood'); f.cam({ at: [[0, 92, 0], [0, 0, 0]], dist: [150, 430], yaw: [1.3, 0.3], pitch: [0.16, 0.4], dur: 13 });
       },
       tagoff(f, t) {   // the tag tumbles off into space
         const a = 0.2 + t * 0.012, c = [Math.cos(a) * 262, 26, Math.sin(a) * 262], k = seg(t, 1.6, 7); f.mag.position.set(c[0], c[1] + Math.sin(t) * 0.8, c[2]); f.mag.rotation.set(0, -(a + PI / 2), 0); f.mag.lampS.material.opacity = 0.3; f.mag.claw(0.15 + 0.4 * bump(t, 1.1, 1.2));
@@ -219,7 +219,8 @@
         f.cam({ at: c, dist: [96, 140], yaw: [a - 0.35, a + 0.2], pitch: [0.06, 0.16], dur: 8 });
       },
       homeward(f, t) { f.fl.go(t, seg(t, 0, 5)); f.sfx(0.3, 'lift'); f.cam({ at: [add(ARK, [0, 0, 0]), mix(ARK, [0, 0, 0], 0.55)], dist: [170, 400], yaw: [0.25, 1.15], pitch: [0.12, 0.3], dur: 11 }); },
-      descent(f, t) { f.f2.go(t + 4); f.sfx(0.2, 'finishGood'); f.sunrise({ dur: 9, a: 0.3, b: 1.6, dist: [340, 420], pitch: [-0.3, 0.12] }); },
+      descent(f, t) {   // people are home: the lights come back on
+        f.cue(0.6, () => S().earthCity(1)); f.f2.go(t + 4); f.sfx(0.2, 'finishGood'); f.sunrise({ dur: 9, a: 0.3, b: 1.6, dist: [340, 420], pitch: [-0.3, 0.12] }); },
     },
   });
 

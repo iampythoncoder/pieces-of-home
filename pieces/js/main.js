@@ -123,7 +123,7 @@
       L.status = 'Cracking Earth into 30 pieces'; await wait(30);
       S.init($('#scene'), Wd); applySettings(); titleEarth(); S.arkStatus(K.status(save), true); H3.init(); V.loadRecordings();
       S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 0.7, pitch: 0.32, snap: true }, 0.016); S.frame(0.016); S.warmup(); L.progress = 0.92;
-      L.status = 'Charging the Loom'; await wait(30); L.progress = 1; L.status = 'Ready';
+      L.status = 'Charging the Loom'; await wait(30); S.earthNight(SG.Globe.night()); L.progress = 1; L.status = 'Ready';
       const minT = G.skip ? 900 : 4600, el = performance.now() - t0;
       if (el < minT) await wait(minT - el);
       G.loaded = true; L.finish();
@@ -136,7 +136,7 @@
     }
   }
   function toPress() {
-    SG.Globe.prepare();
+    { const p = SG.Globe.prepare(); if (p && p.then && settings.quality !== 'low') p.then(c => S.earthSharp(c)); }
     G.scene = 'title';
     $('#loader').classList.add('hidden'); $('#skip-hint').classList.add('hidden');
     $('#title-screen').classList.remove('hidden'); $('#title-screen').classList.add('pre');
@@ -166,7 +166,7 @@
     titleEarth();
   }
   /* Before a new game Earth is still whole (the intro breaks it); after that, your progress. */
-  function titleEarth() { if (!S.ready()) return; if (save.started) refreshEarth(false); else S.earthPieces(earthAll(1), false); }
+  function titleEarth() { if (!S.ready()) return; if (save.started) refreshEarth(false); else { S.earthPieces(earthAll(1), false); S.earthCity(1, true); } }
   function titleAction(act) {
     A.play('ui');
     if (act === 'continue') toArk();
@@ -271,7 +271,7 @@
   function refreshEarth(animate) {
     const st = new Array(Wd.pieceCount).fill(0);
     for (const id in save.done) { const i = pieceIndex(id); if (i >= 0) st[i] = save.done[id].skipped ? 2 : 1; }
-    S.earthPieces(st, animate);
+    S.earthPieces(st, animate); S.earthCity(save.done.dynamo ? 1 : 0, animate === false);   // the lights come back once people do
     S.magnet(!!save.done.dynamo && !G.pz, animate === false);
     if (S.arkStatus) S.arkStatus(K.status(save));
   }
@@ -631,7 +631,8 @@
     A.play(st === 3 ? 'win' : 'medal');
     // A first solve plays the return shot (the piece flying home) before the card.
     const card = () => { if (G.pz === z) showResults(z, st, first, gain, note); };
-    if (first && pieceIndex(id) >= 0) returnShot(id, card);
+    if (first && pieceIndex(id) >= 0 && S.ready()) { banner('SOLVED!', def.name, 1.1); endBriefing(); hideTip(); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden'); z.beat = 0.0001; z.after = () => returnShot(id, card); }
+    else if (first && pieceIndex(id) >= 0) returnShot(id, card);
     else { banner('SOLVED!', def.name, 1.4); setTimeout(card, 700); }
   }
   /* What came home: the place itself, not the puzzle's title. */
@@ -751,7 +752,7 @@
     if (r.flying && !r.landed && !S.earthPieceBusy(r.i)) {
       r.landed = true; r.landT = r.t; S.earthFlash(r.i); SG.Home.land(); A.play('dock');
       if (!r.reduce) S.shake(1.2);
-      pinLabel(PZ[r.id].name, `Home ✓ · ${countHome()} of ${Wd.pieceCount}`, r.id);
+      pinLabel(homeName(PZ[r.id]), `Home ✓ · ${countHome()} of ${Wd.pieceCount}`, r.id);
     }
     if (r.landed && r.t - r.landT >= (r.reduce ? 0.8 : 1.7)) endReturn();
   }
@@ -962,7 +963,7 @@
     const src = film ? film.lines : C.cutscenes[id], lines = typeof src === 'function' ? src(save) : src; if (!lines || !lines.length) { done && done(); return; }
     endBriefing(); hideTip(); G.scene = 'story';
     G.cut = { id, lines, i: -1, t: 0, T: 0, done, wait: 0, film };
-    if (id === 'intro') S.earthPieces(earthAll(1), false);
+    if (id === 'intro') { S.earthPieces(earthAll(1), false); S.earthCity(1, true); }
     $('#letterbox').classList.remove('hidden');
     const el = $('#dialogue'); el.classList.add('cine'); el.classList.remove('brief', 'hidden');
     const lvl = film && PZ[id] ? PZ[id].level : +(/^l(\d)/.exec(id) || [0, 1])[1]; A.setScene({ level: lvl, layer: 'film' }); S.skyMood(lvl); S.shipPaint(paintNow().hex, paintNow().aurora);
@@ -974,7 +975,7 @@
     c.i++; c.t = 0; c.wait = 0;
     if (c.i >= c.lines.length) { endCutscene(); return; }
     const ln = c.lines[c.i], who = C.people[ln.who] || C.people.ark, el = $('#dialogue');
-    if (ln.shot === 'impact') SG.Impact.start(X, () => S.earthPieces(earthAll(0), true, 3.2));
+    if (ln.shot === 'impact') SG.Impact.start(X, () => { S.earthPieces(earthAll(0), true, 3.2); S.earthCity(0); });
     else if (ln.shot === 'broken') SG.Impact.settle();
     else SG.Impact.stop();
     if (ln.shot !== 'hammer') S.asteroid(null);
@@ -1372,7 +1373,7 @@
       ${tg('o-tips', 'Show tips', settings.tips)}
       ${tg('o-reduce', 'Reduce motion', settings.reduce, 'No camera shake, instant text')}
       ${tg('o-large', 'Larger text', settings.large)}
-      <label class="opt"><span>Graphics</span><select id="o-q"><option value="high">High</option><option value="low">Fast (older computers)</option></select></label>
+      <label class="opt"><span>Graphics</span><select id="o-q"><option value="high">High (adjusts to your computer)</option><option value="low">Fast (older computers)</option></select></label>
       <div class="row"><button class="btn" id="o-wipe">Erase save</button></div></div>`, { onClose: after });
     m.querySelector('#o-q').value = settings.quality;
     const bind = (id, key, f) => { const el = m.querySelector('#' + id); el.addEventListener('input', () => { settings[key] = f ? f(el) : el.value; saveSettings(); applySettings(); }); };
@@ -1427,9 +1428,13 @@
     padMenu();
     const z = G.pz;
     if (z && !G.paused && !G.ret) stepSkip();
+    // The beat after a win: the solved board holds, light swells, and the cut to Earth happens inside the glow.
+    if (z && z.beat && !G.paused) { z.beat += dt; const q = z.beat; S.burst = (settings.reduce ? 0.12 : 1) * (q < 0.5 ? 0.35 * Math.sin(q / 0.5 * Math.PI) : Math.pow(Math.min(1, (q - 0.5) / 0.6), 2)); if (q > 1.1) { const f = z.after; z.beat = 0; z.after = null; f(); } }
+    else if (S.burst) S.burst = Math.max(0, S.burst - dt * 1.5);
     H3.level(V.level()); H3.frame(dt);
     if (G.flash > 0) { G.flash = Math.max(0, G.flash - dt * 0.8); $('#flash').style.opacity = (G.flash * 0.95).toFixed(3); }
     S.earthDim(z && z.type === 'mend' && !z.done && !G.ret ? 0.3 : 1);
+    S.cine = !!(G.cut || G.ret || G.showEarth || (G.pz && (G.pz.fin || G.pz.winning || G.pz.beat))); S.calm = settings.reduce;   // films get the full camera look; puzzles stay crisp
     if (G.ret) { stepReturn(dt); S.frame(dt); placePinLabel(); return; }
     if (G.cut) { stepCutscene(dt); S.frame(dt); return; }
     if (G.brief) stepBriefing(dt);

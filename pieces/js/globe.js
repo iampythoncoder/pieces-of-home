@@ -51,6 +51,8 @@
     return (lights = c);
   }
 
+  G.night = nightCanvas;
+
   const FRAG = `
     uniform sampler2D uMap, uLights, uCloud; uniform vec3 uSun, uEye; uniform float uT, uAll, uClouds, uNight; uniform vec4 uLit[24]; uniform vec4 uDry[3]; uniform float uGreen[3];
     varying vec2 vUv; varying vec3 vP;
