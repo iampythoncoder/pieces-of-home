@@ -16,10 +16,11 @@ It's plain HTML and JavaScript with three.js, so there is no build step.
 
 ```bash
 cd pieces
-python3 -m http.server 8645
+python3 tools/serve.py
 ```
 
-Then open http://localhost:8645. It needs an internet connection for three.js
+Then open http://localhost:8645. Short on time? Choose **Highlights** on the
+title screen for the best puzzle of each kind. It needs an internet connection for three.js
 and the fonts.
 
 To check every puzzle can be solved:
@@ -43,7 +44,8 @@ Home. Each one runs the same way (serve its folder and open `index.html`).
 ## Credits
 
 Code, models, textures, music and sound are generated in code; there are no
-image, model or audio files. three.js r128 is MIT licensed. The fonts (Chakra
-Petch, IBM Plex Sans, IBM Plex Mono) are under the SIL Open Font License 1.1.
+image, model or audio files. three.js r128 is MIT licensed. The fonts (Jost
+in Pieces of Home; Chakra Petch, IBM Plex Sans and IBM Plex Mono in the earlier
+concepts) are under the SIL Open Font License 1.1.
 Much of the code was written with Claude, an AI model, directed and checked by
 the team.
