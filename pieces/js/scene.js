@@ -254,7 +254,7 @@
   /* The sky is painted once into a cube map (nebulae and a Milky Way with dust lanes), then only
    * looked up each frame. uTint leans it toward each level's colour. */
   let skyMat = null;
-  const SKY_TINT = [[0.62, 0.78, 0.9], [0.74, 0.68, 0.92], [0.95, 0.72, 0.62]], skyTo = SKY_TINT[0].slice();
+  const SKY_TINT = [[0.62, 0.78, 0.9], [0.74, 0.68, 0.92], [0.95, 0.72, 0.62], [0.62, 0.92, 0.8]], skyTo = SKY_TINT[0].slice();
   S.skyMood = level => { const t = SKY_TINT[(level || 1) - 1] || SKY_TINT[0]; for (let i = 0; i < 3; i++) skyTo[i] = t[i]; };
   function stepSky(dt) { if (!skyMat) return; const u = skyMat.uniforms.uTint.value, k = Math.min(1, dt * 0.8); u.x += (skyTo[0] - u.x) * k; u.y += (skyTo[1] - u.y) * k; u.z += (skyTo[2] - u.z) * k; }
   function buildSky() {
@@ -694,6 +694,36 @@
       p.ring.scale.setScalar(1 + p.focus * 0.6 + fr * 0.9);
       p.obj.visible = k > 0.6;
     }
+  }
+  /* Earth's magnetic field, once the core is running again: loops of light from pole to pole, and
+   * aurora curtains round both poles. on: fade in; false: gone. now = no fade. */
+  let magnet = null;
+  S.magnet = function (on, now) {
+    if (!earth) return; if (!magnet && on) buildMagnet();
+    if (magnet) { magnet.to = on ? 1 : 0; if (now) magnet.k = magnet.to; magnet.g.visible = magnet.k > 0.001 || on; }
+  };
+  function buildMagnet() {
+    const R = earth.R, g = new T.Group(); scene.add(g);
+    const line = new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uK: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false,
+      vertexShader: 'attribute float aS; attribute float aU; varying float vS; varying float vU; void main(){ vS = aS; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float uT, uK; varying float vS; varying float vU; void main(){ float shell = fract(vS), p = fract(vU * 1.5 - uT * 0.10 + vS * 7.3); float pulse = smoothstep(0.0, 0.5, p) * smoothstep(1.0, 0.55, p); float grow = smoothstep(vU - 0.08, vU, uK * 1.1); vec3 c = mix(vec3(0.16, 1.0, 0.55), vec3(0.4, 0.45, 1.0), shell); gl_FragColor = vec4(c * (0.10 + 0.42 * pulse) * grow * uK * sin(vU * 3.14159), 1.0); }' });
+    const pos = [], aS = [], aU = [], N = 64;
+    [1.75, 2.5, 3.5].forEach((L, sh) => { for (let i = 0; i < 14; i++) { const a = (i + sh * 0.33) / 14 * Math.PI * 2, t0 = Math.asin(Math.sqrt(1 / L)); let pv = null; for (let k = 0; k <= N; k++) { const u = k / N, th = t0 + (Math.PI - 2 * t0) * u, r = R * L * Math.sin(th) * Math.sin(th), v = [Math.cos(a) * r * Math.sin(th), r * Math.cos(th), Math.sin(a) * r * Math.sin(th), u]; if (pv) { pos.push(pv[0], pv[1], pv[2], v[0], v[1], v[2]); aU.push(pv[3], v[3]); aS.push(i + sh * 0.45, i + sh * 0.45); } pv = v; } } });
+    const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); lg.setAttribute('aS', new T.Float32BufferAttribute(aS, 1)); lg.setAttribute('aU', new T.Float32BufferAttribute(aU, 1)); g.add(new T.LineSegments(lg, line));
+    // A curtain is an open cone standing on a circle near the pole; the shader folds and tears it.
+    const cur = new T.ShaderMaterial({ uniforms: { uT: line.uniforms.uT, uK: line.uniforms.uK }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, toneMapped: false,
+      vertexShader: 'uniform float uT; varying vec2 vU; void main(){ vU = uv; vec3 p = position; float a = uv.x * 6.28318; float w = 0.055 * sin(a * 5.0 + uT * 0.5) + 0.035 * sin(a * 11.0 - uT * 0.8); p.xz *= 1.0 + w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: 'uniform float uT, uK; varying vec2 vU; float h(float x){ return fract(sin(x * 91.7) * 4375.85); } float n(float x){ float i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(h(i), h(i + 1.0), f); } void main(){ float a = vU.x; float ray = 0.45 + 0.55 * n(a * 150.0 + uT * 0.9) * (0.5 + n(a * 47.0 - uT * 0.4)); float band = smoothstep(0.25, 0.75, n(a * 9.0 + uT * 0.12) * 0.6 + n(a * 21.0 - uT * 0.17) * 0.4); float y = vU.y; float v = smoothstep(0.0, 0.10, y) * pow(1.0 - y, 1.7); vec3 c = mix(vec3(0.12, 1.0, 0.45), vec3(0.65, 0.22, 1.0), smoothstep(0.25, 0.95, y)); gl_FragColor = vec4(c * ray * (0.25 + band) * v * uK * 1.25, 1.0); }' });
+    for (const s of [1, -1]) for (const [lat, h] of [[66, 0.17], [71, 0.12]]) {
+      const th = (90 - lat) * Math.PI / 180, r0 = R * 1.015 * Math.sin(th), y0 = R * 1.015 * Math.cos(th), k = 1 + h, m = new T.Mesh(new T.CylinderGeometry(r0 * k, r0, y0 * h, 220, 6, true), cur);
+      m.position.y = s * (y0 + y0 * h / 2); if (s < 0) m.rotation.x = Math.PI; g.add(m);
+    }
+    magnet = { g, u: line.uniforms, k: 0, to: 0 };
+  }
+  function stepMagnet(dt) {
+    if (!magnet || !magnet.g.visible) return; magnet.k += Math.sign(magnet.to - magnet.k) * Math.min(Math.abs(magnet.to - magnet.k), dt / 3.2);
+    magnet.u.uT.value = clock; magnet.u.uK.value = magnet.k * Math.max(0, earth.dim * 1.6 - 0.6); magnet.g.position.copy(earth.group.position); magnet.g.rotation.y = earth.group.rotation.y;
+    if (magnet.k <= 0 && !magnet.to) magnet.g.visible = false;
   }
   /* How long a returning piece takes to fly home (seconds; shorter for reduced motion). */
   S.earthPieceSpeed = function (i, dur) { const p = earth && earth.pieces[i]; if (p) p.animDur = dur; };
@@ -1375,7 +1405,7 @@
   /* ---------- per frame ---------- */
   S.frame = function (dt) {
     clock += dt; stepSky(dt);
-    updateEarth(dt);
+    updateEarth(dt); stepMagnet(dt);
     if (moonMesh) moonMesh.rotation.y += dt * 0.01;
     if (ark) ark.update(dt);
     updateBoard(dt);
@@ -1393,7 +1423,7 @@
   };
   S.warmup = function () { renderer.compile(scene, camera); };
   /* Shared pieces for other graphics modules (mendview.js, ship.js). */
-  S.kit = () => ({ T, scene, camera, renderer, boardGroup, boardLight, tex, sunDir, canv, glowSprite, flatRing, rockGeometry, fragMat, metal, emiss, fresnel, hash, fbm, mk, clock: () => clock, board: () => board, size: () => ({ W, H }) });
+  S.kit = () => ({ T, scene, camera, renderer, boardGroup, boardLight, tex, sunDir, canv, glowSprite, flatRing, rockGeometry, fragMat, metal, emiss, fresnel, hash, fbm, mk, clock: () => clock, board: () => board, env: () => (PR && PR.env) || null, size: () => ({ W, H }) });
   S.onFrame = f => { frameHooks.push(f); };
   /* A flash on the globe where piece i just landed. */
   S.earthFlash = function (i) {

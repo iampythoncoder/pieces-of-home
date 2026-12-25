@@ -16,6 +16,24 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const C = {};
+  // Line icons, one stroke weight, drawn to sit beside the type.
+  const svg = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const I = C.icons = {
+    mend: svg('M4 5h6v4a2 2 0 1 0 4 0V5h6v14H4z'),
+    flight: svg('M12 3l7 17-7-4-7 4z'),
+    scan: svg('M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v5M12 17v5M2 12h5M17 12h5'),
+    beacon: svg('M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14'),
+    slide: svg('M3 8h16M15 4l4 4-4 4M21 16H5M9 12l-4 4 4 4'),
+    relay: svg('M3 18h6V6h6v12h6'),
+    mirror: svg('M5 19L19 5M3 9h7M10 9V3M14 21v-6h7'),
+    fit: svg('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15 15h5v5h-5z'),
+    dynamo: svg('M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M12 5.500a6.500 6.500 0 1 0 6.500 6.500M12 2a10 10 0 1 1-10 10'),
+    talk: svg('M4 5h16v11H11l-5 4v-4H4z'),
+    lock: svg('M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3'),
+    thrusters: svg('M12 3l5 9H7zM9 15v5M12 15v6M15 15v5'),
+    tractor: svg('M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4'),
+    scanner: svg('M4 18a8 8 0 0 1 16 0M8 18a4 4 0 0 1 8 0M12 18V6')
+  };
   C.gameSpeed = 1;
 
   C.people = {
@@ -36,13 +54,13 @@
 
   /* ---------- skills ---------- */
   C.stats = {
-    thrusters: { name: 'Thrusters', icon: '▲', color: '#ff9a5a',
+    thrusters: { name: 'Thrusters', icon: I.thrusters, color: '#ff9a5a',
       ranks: ['Stock thrusters.', 'More thrust and sharper turns. Adds a brake in mending puzzles, and opens the Twin Suns mirror field.', 'Racing thrusters: the most thrust and the tightest turns.'] },
-    tractor: { name: 'Tractor', icon: '◆', color: '#5ef0ff',
+    tractor: { name: 'Tractor', icon: I.tractor, color: '#5ef0ff',
       ranks: ['Basic clamp.', 'Stronger clamp and tow. Your PULL can move welded pieces too, and you can fix a salvage ship.', 'Heavy tractor: clamp and tow even the heaviest core shards.'] },
-    scanner: { name: 'Scanner', icon: '◎', color: '#7dffb2',
+    scanner: { name: 'Scanner', icon: I.scanner, color: '#7dffb2',
       ranks: ['Short prediction line.', 'Longer prediction line, extra scan clues, and you can spot hidden shards. Prove what a rock is in conversations.', 'Full prediction: you see a launched piece’s whole path.'] },
-    comms: { name: 'Comms', icon: '✦', color: '#ffd166',
+    comms: { name: 'Comms', icon: I.talk, color: '#ffd166',
       ranks: ['Basic radio.', 'Talk people round: new choices in conversations.', 'Trusted voice: +15 XP for every puzzle you finish.'] },
   };
   C.statOrder = ['thrusters', 'tractor', 'scanner', 'comms'];
@@ -59,8 +77,9 @@
     { thrusters: 1, tractor: 1, scanner: 1, comms: 1 },
     { thrusters: 2, tractor: 1, scanner: 2, comms: 2 },
     { thrusters: 2, tractor: 2, scanner: 3, comms: 2 },
+    { thrusters: 3, tractor: 3, scanner: 3, comms: 2 },
   ];
-  C.presetXP = [0, 470, 940];
+  C.presetXP = [0, 470, 940, 1420];
 
   /* ---------- tips (shown once, in context) ---------- */
   C.tips = {
@@ -128,10 +147,18 @@
       q: { ask: 'How long does a radio message take to reach Mars?', opts: ['Instantly', 'Between about 3 and 22 minutes', 'A week'], a: 1, why: 'It depends where Mars and Earth are in their orbits.' } },
     plates: { title: 'A cracked shell', text: 'Earth’s outer shell is already broken into about 15 big tectonic plates. They drift a few centimetres a year, about as fast as your fingernails grow, and where they meet we get earthquakes and volcanoes.',
       q: { ask: 'How fast do tectonic plates move?', opts: ['About as fast as fingernails grow', 'About a metre a day', 'They don’t move'], a: 0, why: 'A few centimetres a year adds up to whole oceans over millions of years.' } },
+    hotspot: { title: 'Islands on a conveyor belt', text: 'Hawaii sits over a hot spot: a place where hot rock rises from deep below. The hot spot hardly moves, but the Pacific plate slides over it a few centimetres a year. So it builds one volcano after another, in a long line.',
+      q: { ask: 'Which Hawaiian islands are the oldest?', opts: ['The ones furthest from the hot spot', 'The ones right above it', 'They’re all the same age'], a: 0, why: 'Each island forms over the hot spot, then the plate carries it away.' } },
+    alpine: { title: 'A country on two plates', text: 'New Zealand sits across the edge of the Pacific and Australian plates. Along its Alpine Fault they slide past each other. The fault stays stuck for a few hundred years, then jumps several metres in one big earthquake.',
+      q: { ask: 'Why do big earthquakes happen along a stuck fault?', opts: ['Strain builds up, then lets go all at once', 'The rock gets too cold', 'The Moon pulls it open'], a: 0, why: 'The plates keep moving even while the fault is stuck, so the strain has to go somewhere.' } },
+    ironcore: { title: 'A ball of solid iron', text: 'Earth’s inner core is a ball of mostly iron and nickel, about 2,400 km across. It’s roughly as hot as the surface of the Sun. It stays solid because the weight of the whole planet is squeezing it.',
+      q: { ask: 'The inner core is hot enough to melt iron. Why is it solid?', opts: ['The huge pressure keeps it solid', 'It’s colder than the crust', 'It’s made of rock, not iron'], a: 0, why: 'Under that much pressure, iron needs to be even hotter before it can melt.' } },
+    geodynamo: { title: 'The planet’s generator', text: 'Around the solid inner core is an outer core of liquid iron. As it churns, and Earth spins, it makes electric currents, and those make Earth’s magnetic field. The field steers away much of the solar wind, and guides some of it to the poles, where it lights up as an aurora.',
+      q: { ask: 'What makes Earth’s magnetic field?', opts: ['Moving liquid iron in the outer core', 'A giant bar magnet at the North Pole', 'The Moon’s gravity'], a: 0, why: 'Moving metal that carries electricity can work like a generator. That’s called a dynamo.' } },
   };
 
   /* ---------- cutscenes: voiced, with a camera shot per line ----------
-   * shot names are handled in main.js (earth, hammer, ark, impact, loom, tug, lv1, lv2, lv3). */
+   * shot names are handled in main.js (earth, hammer, ark, impact, loom, tug, lv1 to lv4, alive). */
   C.cutscenes = {
     intro: [
       { who: 'oduya', shot: 'earth', text: 'This is Earth. Our home. Two years ago, our telescopes spotted something heading straight for it.' },
@@ -172,6 +199,19 @@
       { who: 'reyes', shot: 'loom', text: 'But the core has gone quiet. Without it, Earth has no magnetic field, and the Sun will blow the new air away.' },
       { who: 'oduya', shot: 'earth', text: 'So the last job is the hardest one. We restart the heart of the world.' },
       { who: 'pip', shot: 'earth', text: 'You can do it, Wren. I know you can.' },
+    ],
+    l4_start: [
+      { who: 'oduya', shot: 'lv4', text: 'Level four: the Core. This is the last one, Wren.' },
+      { who: 'reyes', shot: 'lv4', text: 'Two island chains are still missing, and the shards of the core itself. Then we go to the middle, and start it turning.' },
+      { who: 'kessa', shot: 'ark', text: 'Every engineer I have checked your tug last night. Twice. Bring it back with some paint on it.' },
+    ],
+    l4_end: [
+      { who: 'reyes', shot: 'alive', text: 'It’s turning. The iron is moving! Wren, look at the poles!' },
+      { who: 'pip', shot: 'alive', text: 'There are lights! Green ones! Is it supposed to do that?' },
+      { who: 'reyes', shot: 'alive', text: 'Yes. That’s an aurora. It’s what a planet looks like when it can look after itself.' },
+      { who: 'marlo', shot: 'ark', text: 'Magpie Salvage here. For the record, we’re taking our tag off it. It was never ours.' },
+      { who: 'oduya', shot: 'ark', text: 'Two years ago I told everyone on this ship that we’d go home. I wasn’t sure it was true. Thank you, Wren.' },
+      { who: 'pip', shot: 'earth', text: 'So who’s going to be first out of the door? Because I’m small. I could just squeeze past.' },
     ],
   };
 

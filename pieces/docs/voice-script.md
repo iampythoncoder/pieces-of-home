@@ -29,6 +29,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `oduya-2aqbky` | Cutscene: l2_end | And a salvage crew is already out there, tagging them. |
 | `oduya-qxix8u` | Cutscene: l3_start | Level three: the asteroid belt. Falling rock, solar flares, and the biggest pieces of all. |
 | `oduya-1vnq97z` | Cutscene: l3_end | So the last job is the hardest one. We restart the heart of the world. |
+| `oduya-1ubch3e` | Cutscene: l4_start | Level four: the Core. This is the last one, Wren. |
+| `oduya-1ubf3ou` | Cutscene: l4_end | Two years ago I told everyone on this ship that we’d go home. I wasn’t sure it was true. Thank you, Wren. |
 | `oduya-erd7yr` | Puzzle intro: The Council | The council can’t agree which region to restore next. Ask each of us what we need, then cross places off until one is left. |
 | `oduya-1yvnyu8` | Puzzle intro: Cuba | Cuba, in four pieces. The warm current that feeds the Gulf Stream runs right past its north coast. Knock a piece up into it, and it will carry that piece along for you. Just mind the order you send them in. |
 | `oduya-o90ia9` | Puzzle intro: Around the Back | That piece is falling away faster than your engine can go. So steal some speed. Fly into the glowing ring round the Moon, let it swing you behind, then steer out through the gate. |
@@ -38,6 +40,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `oduya-bnmmt4` | Film: council | Somebody find Wren. Please. |
 | `oduya-lk7uhm` | Film: rhythm | That was our last survey drone. It never could dance. |
 | `oduya-v1m7aw` | Film: flare | Flare! A big one! Everybody find some shade! |
+| `oduya-ixgel` | Film: newzealand | These are the last islands, Wren. After this, every coastline is back where it belongs. |
+| `oduya-1kl9ab8` | Film: dynamo | All decks, this is your captain. Go and find a window. |
 | `oduya-1eaiffx` | Conversation: council | Thanks for coming, Wren. The Loom can pull in one more region today. We have eight to choose from, and four opinions. |
 | `oduya-d1qgvn` | Conversation: council | How do you want to run this meeting? |
 | `oduya-1cb0vko` | Conversation: council | And flat ground to land on. Well, that saved an hour. |
@@ -68,6 +72,9 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `reyes-51icp7` | Cutscene: l3_start | Ignore her, Wren. For now. |
 | `reyes-1p2avk1` | Cutscene: l3_end | So many pieces home. Earth’s shell is almost whole. |
 | `reyes-147b6pk` | Cutscene: l3_end | But the core has gone quiet. Without it, Earth has no magnetic field, and the Sun will blow the new air away. |
+| `reyes-1mt2uhm` | Cutscene: l4_start | Two island chains are still missing, and the shards of the core itself. Then we go to the middle, and start it turning. |
+| `reyes-1xt86xw` | Cutscene: l4_end | It’s turning. The iron is moving! Wren, look at the poles! |
+| `reyes-1g27mt4` | Cutscene: l4_end | Yes. That’s an aurora. It’s what a planet looks like when it can look after itself. |
 | `reyes-3zguc8` | Puzzle intro: Iceland | Iceland, in two pieces, and look: a geyser came along with it! The word geyser even comes from Iceland. Anything that slides over the vent gets blown the way it points. See if you can use that. |
 | `reyes-kkhttx` | Puzzle intro: Sri Lanka | Sri Lanka. A chain of sandbanks and low islands almost joins it to India, like stepping stones. One of those stones is floating here. It slides when you hit it, but it can also stop a piece in just the right place. |
 | `reyes-1tmb61c` | Puzzle intro: Great Britain | Great Britain, from Scotland down to England. It has some of the biggest tides in the world, and one is running through this board. Every second move it shifts the whole blue row one square. First in, then out. Let it help you. |
@@ -80,6 +87,10 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `reyes-16j3u0f` | Puzzle intro: Heavy Lift | This shard is four times heavier than your tug, so play billiards. Turn to aim, hold thrust to build power, and let go to shoot. The line shows where it will roll. |
 | `reyes-ynb2j9` | Puzzle intro: Shell Lock | The last boss of the belt: a vault with three locks. Only one clamp is open at a time, 1, then 2, then 3. The shut ones are walls, so use them while you can. |
 | `reyes-r1ueix` | Puzzle intro: Twin Suns | White light is all the colours mixed together, and that prism splits it: red, green and blue. Each colour of glass needs its own light. Get all four pieces lit at once! |
+| `reyes-1m4kc4c` | Puzzle intro: Hawaii | Hawaii. These islands were built one at a time, by a hot spot deep under the ocean floor, while the plate above it kept sliding along. Look at the bottom row. That's the plate, and it carries off anything that stops on it. The hot spot is still blowing, too. |
+| `reyes-1pwyv83` | Puzzle intro: New Zealand | New Zealand: the last islands on the list. Two plates grind past each other right underneath, so there are quakes here, and geysers too. Everything you've learned is on this one board, Wren. Take your time. |
+| `reyes-1dlxcvr` | Puzzle intro: Heart of Iron | These are pieces of the core itself. Solid iron, and far too heavy to tow. So we'll throw them. Earth's gravity will swing them round, and your beacons do the steering. One beacon first, then two, then three. |
+| `reyes-qm2k37` | Puzzle intro: The Dynamo | This is it, Wren. Earth's outer core: rings of liquid iron, moving around a solid heart. Turn the rings until the channels line up, and the current can flow all the way out. Get it moving, and Earth has its magnetic field back. |
 | `reyes-1acbmxl` | Film: iceland | Iceland sits right where two of Earth’s plates pull apart. It was splitting long before the asteroid came. |
 | `reyes-12ai0kc` | Film: britain | That’s its rain, Pip. Out here every drop freezes solid. |
 | `reyes-19xstgo` | Film: council | And now we’ve broken the projector. |
@@ -93,6 +104,10 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `reyes-12nikd1` | Film: heavy | That’s a piece of Earth’s core, Wren. It weighs four times what you do. |
 | `reyes-1jwdp6` | Film: shell | Those three plates once carried whole oceans. And somebody built a vault to hold them. |
 | `reyes-1ellrsl` | Film: twinsuns | And there’s the best part. White light is every colour, all travelling together. |
+| `reyes-qyfhzc` | Film: hawaii | One hot spot, and one very slow conveyor belt. It’s been building islands for eighty million years. |
+| `reyes-1ob6p08` | Film: newzealand | Two plates are grinding past each other, right down the middle of the country. It’s stuck, until it isn’t. |
+| `reyes-1sydkam` | Film: coreshard | Throw it, and let Earth do the pulling. It’s been catching things for four billion years. |
+| `reyes-bcekfs` | Film: dynamo | This is the middle of the world, Wren. It turned for four billion years. And then Hammer hit, and it stopped. |
 | `reyes-yvhxzh` | Conversation: council | An edge that touches something we’ve restored. |
 | `reyes-a5m40o` | Conversation: council | It has to share an edge with a piece we’ve restored. Those are blue on the map. Anything else just drifts off. |
 | `reyes-1l38l0b` | Conversation: council | Right. It doesn’t touch a single blue piece. The Loom would lose it. |
@@ -112,6 +127,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `pip-1y0lvbr` | Cutscene: l1_start | Stuck? Press H for a hint! And three stars means you did it perfectly. |
 | `pip-1p9g3fe` | Cutscene: l1_end | Look! Japan, Cuba, Iceland, they’re all back where they belong! |
 | `pip-1ujwtl0` | Cutscene: l3_end | You can do it, Wren. I know you can. |
+| `pip-165kjvj` | Cutscene: l4_end | There are lights! Green ones! Is it supposed to do that? |
+| `pip-396sg9` | Cutscene: l4_end | So who’s going to be first out of the door? Because I’m small. I could just squeeze past. |
 | `pip-671i3i` | Puzzle intro: Madagascar | Madagascar! It broke away from Africa more than a hundred and fifty million years ago. Once two pieces weld, they slide together as one big piece. Use that! |
 | `pip-16xrhu8` | Film: srilanka | It’s shaped like a teardrop! |
 | `pip-1f3zr6d` | Film: madagascar | The storm can blow all it likes! |
@@ -127,6 +144,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `pip-1cn23k6` | Film: heavy | Do that again! But on purpose! |
 | `pip-16jhls0` | Film: flare | Good job, big rocks. Best sunscreen ever. |
 | `pip-ix4nkd` | Film: twinsuns | Two sunrises! At the same time! |
+| `pip-r7m2lh` | Film: hawaii | So Hawaii is still being made? That’s the best thing I’ve ever heard. |
+| `pip-1cen8ky` | Film: dynamo | Everybody’s watching, Wren. All of us. No pressure! Well. Some pressure. |
 | `pip-eaqo16` | Conversation: council | Five! I have two. |
 | `pip-15zf2di` | Conversation: council | A big river! |
 | `pip-5ko0xu` | Conversation: council | I WIN! |
@@ -176,6 +195,7 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | File name | Where | Line |
 |---|---|---|
 | `marlo-1naffia` | Cutscene: l3_start | This is Magpie Salvage. Anything with our tag on it is ours, tug pilot. Keep your distance. |
+| `marlo-kj433s` | Cutscene: l4_end | Magpie Salvage here. For the record, we’re taking our tag off it. It was never ours. |
 | `marlo-pjwnaj` | Puzzle intro: Salvage Claim | Magpie Salvage. That shard is ours. Give me one good reason to hand it over. |
 | `marlo-15lgd2e` | Film: salvage | Magpie Salvage. Lovely rock. Shame about the tag on it. |
 | `marlo-1fgdavu` | Conversation: salvage | Marlo Vance, Magpie Salvage. That big shard is ours. It’s packed with iron, and iron pays my crew. |
@@ -226,6 +246,7 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 
 | File name | Where | Line |
 |---|---|---|
+| `kessa-nawhh9` | Cutscene: l4_start | Every engineer I have checked your tug last night. Twice. Bring it back with some paint on it. |
 | `kessa-nfwtyl` | Puzzle intro: Iceland | The storm’s left us a gap. Iceland is in two pieces, and a geyser is still blowing between them. Anything that slides over the vent gets blown the way it points. Use it. |
 | `kessa-1hswh6p` | Puzzle intro: Iceland | The storm’s passed. Iceland is in two pieces, and a geyser is still blowing between them. Anything that slides over the vent gets blown the way it points. Use it. |
 | `kessa-16231jp` | Puzzle intro: Madagascar | Madagascar. I’ve added a brake to your tug. Press B, then an arrow, and you stop after exactly one square. Use it to park somewhere no wall would stop you. |
@@ -235,6 +256,7 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `kessa-1fxnd50` | Film: madagascar | It works. Try not to sound surprised. |
 | `kessa-mcy7b5` | Film: aroundback | That’s full power, Wren! It’s all she’s got! And that rock is still faster. |
 | `kessa-1rub5rs` | Film: pushpull | That was my good wrench. |
+| `kessa-xzx8` | Film: coreshard | You’re not towing that. Nobody’s towing that. So let’s be clever about it. |
 
 ## Elder Tomas (Agriculture · farm co-op)
 

@@ -13,7 +13,7 @@
   const PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
   let T, renderer, scene, camera, canvas, rim, holder = null, cur = null;
   const built = {};
-  const st = { talk: 0, wide: 0, oo: 0, speaking: false, word: 0, blink: 0, nextBlink: 2, look: { x: 0, y: 0 }, lookT: { x: 0, y: 0 }, nextLook: 1, t: 0, level: null };
+  const st = { talk: 0, wide: 0, oo: 0, speaking: false, word: 0, blink: 0, nextBlink: 2, look: { x: 0, y: 0 }, lookT: { x: 0, y: 0 }, nextLook: 1, t: 0, level: null, feel: 'calm', pose: null };
 
   /* face: proportions (1 = average). mood: resting smile. lash: eyelash weight. */
   const LOOKS = {
@@ -30,6 +30,19 @@
     wren: { skin: 0xa9754f, hair: 0x231712, eyes: 0x4c321c, trim: 0x5ef0ff, style: 'tousled', outfit: 'flight', top: 0x17505e, lash: 0.7, mood: 0.3, face: { jaw: 0.97, nose: 0.94, lips: 1.08 } },
     kessa: { skin: 0x683f2a, hair: 0x18120f, eyes: 0x4a2c18, trim: 0xffb35e, style: 'puff', outfit: 'engineer', top: 0x4a4e58, lash: 1, mood: 0.2, earrings: 0xffb35e, face: { jaw: 0.98, nose: 1.0, noseW: 1.25, lips: 1.35, cheek: 1.1 } },
     sol: { skin: 0xd2a37a, hair: 0x2a2430, eyes: 0x4a6080, trim: 0x9fd3ff, style: 'part', outfit: 'sweater', top: 0x28486e, glasses: 0x3a4656, mood: 0.18, face: { jaw: 0.96, chin: 0.96, nose: 1.04, brow: 0.9 } },
+  };
+
+  /* Faces. smile (corners up/down), lift (whole brow), inner (inner ends of the brows: up = worry, down = cross),
+   * eye (upper lid height), low (lower lid: under 1 squeezes up into a smile), tilt/nod (head), look (gaze up), jaw (how far the mouth moves). */
+  const FEEL = {
+    calm: { smile: 0, lift: 0, inner: 0, eye: 1, low: 1, tilt: 0, nod: 0, look: 0, jaw: 1 },
+    happy: { smile: 1, lift: 0.04, inner: 0.004, eye: 0.9, low: 0.34, tilt: 0.07, nod: -0.03, look: 0, jaw: 1.18 },
+    proud: { smile: 0.6, lift: 0.014, inner: 0.024, eye: 0.84, low: 0.55, tilt: -0.07, nod: 0.05, look: 0, jaw: 0.95 },
+    worried: { smile: -0.75, lift: 0.022, inner: 0.1, eye: 1.14, low: 1.05, tilt: 0.06, nod: 0.03, look: 0, jaw: 0.95 },
+    sad: { smile: -0.95, lift: -0.012, inner: 0.115, eye: 0.68, low: 0.9, tilt: 0.1, nod: 0.1, look: -0.1, jaw: 0.75 },
+    surprised: { smile: 0.05, lift: 0.115, inner: 0.012, eye: 1.42, low: 1.22, tilt: 0, nod: -0.07, look: 0, jaw: 1.45 },
+    stern: { smile: -0.8, lift: -0.05, inner: -0.1, eye: 0.7, low: 0.62, tilt: 0, nod: 0.08, look: 0, jaw: 0.95 },
+    thinking: { smile: -0.3, lift: 0.03, inner: -0.045, eye: 0.88, low: 0.72, tilt: 0.14, nod: -0.05, look: 0.15, jaw: 0.9 },
   };
 
   /* ---------- maths ---------- */
@@ -149,14 +162,15 @@
 
   /* Shared shader code: how the face moves, and the shape of the eye opening. */
   const GL_MOVE = `
-    attribute vec4 aRig; uniform vec4 uFace; uniform float uBrow;   // uFace: open, smile, round, wide
+    attribute vec4 aRig; uniform vec4 uFace; uniform vec2 uBrow;   // uFace: open, smile, round, wide. uBrow: lift, inner-end lift
+    float browUp(float x){ float q = smoothstep(0.50, 0.12, abs(x)); return uBrow.x + uBrow.y * (q * 1.35 - 0.35); }
     vec3 facePose(vec3 p){
       float j = aRig.x * uFace.x; p.y -= j * 0.27; p.z -= j * 0.09;
       float c = aRig.y, a = abs(c), s = sign(c);
-      p.x += s * a * (uFace.y * 0.05 + uFace.w * 0.04 - uFace.z * 0.09); p.y += a * uFace.y * 0.06; p.z -= a * uFace.y * 0.025;
+      p.x += s * a * (uFace.y * 0.05 + uFace.w * 0.04 - uFace.z * 0.09); p.y += a * (uFace.y > 0.0 ? uFace.y * 0.085 : uFace.y * 0.095); p.z -= a * uFace.y * 0.025;
       float lipz = exp(-pow((p.y + 0.5) / 0.16, 2.0)) * exp(-pow(p.x / 0.2, 2.0)) * step(0.5, p.z); p.z += lipz * uFace.z * 0.05;
       p.y += aRig.z * uFace.y * 0.035; p.z += aRig.z * uFace.y * 0.03;
-      p.y += aRig.w * uBrow;
+      p.y += aRig.w * browUp(p.x); p.x -= aRig.w * sign(p.x) * max(0.0, -uBrow.y) * 0.35;
       return p; }
 `;
   const GL_LID = `
@@ -265,13 +279,13 @@
   }
 
   /* ---------- hair ---------- */
-  function hairMaterial(L, U, posed) {
+  function hairMaterial(L, U, posed, brow) {
     const c = lin(L.hair), lum = c.r * 0.3 + c.g * 0.6 + c.b * 0.1;
     const m = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.62, side: T.DoubleSide, envMapIntensity: 0.5 });
     const sp = c.clone().lerp(new T.Color(1, 0.95, 0.9), 0.35).multiplyScalar(lum > 0.3 ? 0.26 : 0.27);
     m.onBeforeCompile = sh => {
-      if (posed) Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'attribute vec3 aTan; attribute vec2 aSt; varying vec3 vTan; varying vec2 vSt;\n' + (posed ? GL_MOVE : '') + sh.vertexShader.replace('#include <begin_vertex>', (posed ? 'vec3 transformed = facePose(position);' : '#include <begin_vertex>') + '\nvTan = normalMatrix * aTan; vSt = aSt;');
+      if (posed || brow) Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'attribute vec3 aTan; attribute vec2 aSt; varying vec3 vTan; varying vec2 vSt;\n' + (posed ? GL_MOVE : brow ? 'uniform vec2 uBrow;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', (posed ? 'vec3 transformed = facePose(position);' : brow ? 'vec3 transformed = position; { float q = smoothstep(0.50, 0.12, abs(position.x)); transformed.y += uBrow.x + uBrow.y * (q * 1.35 - 0.35); transformed.x -= sign(position.x) * max(0.0, -uBrow.y) * 0.35; }' : '#include <begin_vertex>') + '\nvTan = normalMatrix * aTan; vSt = aSt;');
       sh.fragmentShader = 'varying vec3 vTan; varying vec2 vSt;\n' + GL_NOISE + sh.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\nfloat strand = pn3(vec3(vSt.x * 34.0, vSt.y * 2.2, 0.0)) * 0.55 + pn3(vec3(vSt.x * 90.0, vSt.y * 3.0, 5.0)) * 0.45;\ndiffuseColor.rgb *= 0.45 + 1.1 * strand;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 tt = normalize(vTan), bb = normalize(cross(normal, tt)); normal = normalize(normal + bb * (strand - 0.5) * 0.85); }')
@@ -281,7 +295,7 @@
               float a = dot(normalize(tt + normal * (strand - 0.5) * 0.3), hv), s = sqrt(max(0.0, 1.0 - a * a));
               reflectedLight.directSpecular += directionalLights[i].color * ${v3(sp)} * (pow(s, 90.0) * 0.55 + pow(s, 18.0) * 0.10) * nl; } }`.replace('for (int i = 0; i < NUM_DIR_LIGHTS; i++) {', '#pragma unroll_loop_start\nfor ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {').replace('* nl; } }', '* nl; }\n}\n#pragma unroll_loop_end\n }'));
     };
-    m.customProgramCacheKey = () => 'hair' + L.hair + (posed ? 'p' : '');
+    m.customProgramCacheKey = () => 'hair' + L.hair + (posed ? 'p' : brow ? 'b' : '');
     return m;
   }
   /* Collects hair geometry: ribbons of hair swept along paths, and shells. */
@@ -452,7 +466,7 @@
       const d = V(s * x, y - HC0.y, 0.86 - x * x * 0.55).normalize(), ln = lerp(0.075, 0.13, smooth(0, 0.35, t)), tall = lerp(0.9, 0.35, t) * (fem ? 0.75 : 1);
       for (let r = 0; r < 2; r++) bh.lock(comb(K, f, V(d.x, d.y + (r - 0.5) * 0.028 * tall, d.z).normalize(), ln, 5, () => V(s * lerp(0.35, 1, smooth(0, 0.3, t)), lerp(0.9, -0.28, smooth(0, 0.75, t)), -0.4), u => 0.008 + 0.014 * Math.sin(u * PI)), 0.017 * (0.7 + 0.4 * bk), 0.011, { in: 0.2, out: 0.6, len: 1 });
     }
-    const brows = bh.mesh(hairMaterial(L, U)); brows.castShadow = false; head.add(brows);
+    const brows = bh.mesh(hairMaterial(L, U, false, true)); brows.frustumCulled = false; brows.castShadow = false; head.add(brows);
 
     // Beard and moustache. The beard rides on the jaw.
     let beard = null;
@@ -543,7 +557,7 @@
     const root = new T.Group(), head = new T.Group(), body = new T.Group(); root.add(body, head); body.position.y = L.kid ? 0.42 : 0.35;
     const add = (p, g, m, x, y, z, rx, ry, rz) => { const o = new T.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
     const f = headSdf(L), F = f.F;
-    const U = { uFace: { value: new T.Vector4(0, L.mood || 0, 0, 0) }, uBrow: { value: 0 }, uLid: { value: new T.Vector4(0, 0.104 * F.eye * (1 - 0.18 * (L.age || 0)), 0.082 * F.eye, (L.lash || 0) > 0.6 ? 0.10 : 0.02) }, uGaze: { value: new T.Vector2() } };
+    const U = { uFace: { value: new T.Vector4(0, L.mood || 0, 0, 0) }, uBrow: { value: new T.Vector2() }, uLid: { value: new T.Vector4(0, 0.104 * F.eye * (1 - 0.18 * (L.age || 0)), 0.082 * F.eye, (L.lash || 0) > 0.6 ? 0.10 : 0.02) }, uGaze: { value: new T.Vector2() } };
     // Head, ears, neck.
     const hm = add(head, headGeometry(L, f), skinMaterial(L, U, true)); hm.frustumCulled = false;
     const plain = skinMaterial(L, U, false), eg = earGeometry();
@@ -693,10 +707,13 @@
     if (!LOOKS[id]) id = 'ark';
     if (!built[id]) make(id);
     for (const k in built) built[k].visible = k === id;
-    if (cur !== id) { st.word = 0.6; st.lookT = { x: 0, y: 0 }; }
+    if (cur !== id) { st.pose = null; st.word = 0.6; st.lookT = { x: 0, y: 0 }; }
     cur = id;
     rim.color.setHex(LOOKS[id].trim);
   };
+  /* The face to hold until told otherwise: one of FEEL. */
+  H.feel = name => { st.feel = FEEL[name] ? name : 'calm'; };
+  H.moods = Object.keys(FEEL);
   H.talking = on => { st.speaking = !!on; };
   H.word = () => { st.word = 1; st.shape = Math.random(); };
   H.level = v => { st.level = v; };     // real audio loudness 0..1 when a recording plays
@@ -707,6 +724,10 @@
     if (!H.ready || !cur || !H.visible()) return;
     st.t += dt;
     const c = built[cur].userData, U = c.U, t = st.t, L = c.L;
+    // Ease towards the mood's face. While they talk it breathes a little, so nobody looks frozen.
+    const want = FEEL[st.feel], ps = st.pose || (st.pose = Object.assign({}, FEEL.calm)), live = 0.88 + 0.12 * Math.sin(t * 1.7);
+    for (const k in want) ps[k] += ((FEEL.calm[k] + (want[k] - FEEL.calm[k]) * live) - ps[k]) * Math.min(1, dt * 5.5);
+    const lids = c.lids || (c.lids = { up: U.uLid.value.y, low: U.uLid.value.z });
     // Mouth: real loudness when we have it, otherwise syllable-like motion while speaking.
     let target = 0;
     if (st.level !== null && st.level !== undefined) target = Math.min(1, st.level * 2.4);
@@ -715,9 +736,10 @@
     st.word = Math.max(0, st.word - dt * 3);
     const o = st.talk, sh = Math.sin(t * 5.3 + (st.shape || 0) * 6), act = smooth(0.02, 0.2, o);
     st.oo += ((sh > 0.35 ? 0.8 : 0) * act - st.oo) * Math.min(1, dt * 12); st.wide += ((sh < -0.3 ? 0.7 : 0) * act - st.wide) * Math.min(1, dt * 12);
-    U.uFace.value.set(o * 0.6, (L.mood || 0) * (1 - act * 0.35), st.oo, st.wide);
-    c.jaw.position.set(0, -o * 0.6 * 0.27, -o * 0.6 * 0.09);
-    if (c.beard) c.beard.position.set(0, -o * 0.6 * 0.20, -o * 0.6 * 0.05);
+    const open = o * 0.6 * ps.jaw, rest = (L.mood || 0) * (ps.smile < 0 ? Math.max(0, 1 + ps.smile * 2) : 1);
+    U.uFace.value.set(open, clamp((rest + ps.smile) * (1 - act * 0.3), -1, 1.25), st.oo, st.wide);
+    c.jaw.position.set(0, -open * 0.27, -open * 0.09);
+    if (c.beard) c.beard.position.set(0, -open * 0.20, -open * 0.05);
     // Blinks.
     st.nextBlink -= dt;
     if (st.nextBlink <= 0) { st.blink = 0.17; st.nextBlink = 2.2 + Math.random() * 3.2; }
@@ -727,12 +749,12 @@
     if (st.nextLook <= 0) { st.nextLook = 0.7 + Math.random() * 2.2; st.lookT = Math.random() < 0.6 ? { x: 0, y: 0 } : { x: (Math.random() - 0.5) * 0.5, y: (Math.random() - 0.5) * 0.22 }; }
     st.look.x += (st.lookT.x - st.look.x) * Math.min(1, dt * 14); st.look.y += (st.lookT.y - st.look.y) * Math.min(1, dt * 14);
     c.head.rotation.y = Math.sin(t * 0.45) * 0.09 + st.look.x * 0.28;
-    c.head.rotation.x = Math.sin(t * 0.6) * 0.025 - st.word * 0.035 + (st.speaking ? 0.02 : 0);
-    c.head.rotation.z = Math.sin(t * 0.37) * 0.03;
-    U.uGaze.value.set(st.look.x - c.head.rotation.y * 0.8, st.look.y + c.head.rotation.x * 0.8 - 0.02);      // eyes stay on you as the head turns
+    c.head.rotation.x = Math.sin(t * 0.6) * 0.025 - st.word * 0.035 + (st.speaking ? 0.02 : 0) + ps.nod;
+    c.head.rotation.z = Math.sin(t * 0.37) * 0.03 + ps.tilt;
+    U.uGaze.value.set(st.look.x - c.head.rotation.y * 0.8, st.look.y + c.head.rotation.x * 0.8 - 0.02 + ps.look);      // eyes stay on you as the head turns
     U.uLid.value.x = clamp(Math.max(lid, (L.mood || 0) * 0.08 - st.look.y * 0.4), 0, 1);
-    U.uBrow.value = st.word * 0.035 + (st.speaking ? 0.01 : 0);
-    c.brows.position.y = U.uBrow.value;
+    U.uLid.value.y = lids.up * ps.eye; U.uLid.value.z = lids.low * ps.low;
+    U.uBrow.value.set(st.word * 0.028 + (st.speaking ? 0.008 : 0) + ps.lift, ps.inner);
     c.body.scale.y = 1 + Math.sin(t * 1.5) * 0.006;
     c.head.position.y = Math.sin(t * 1.5) * 0.01;
     renderer.render(scene, camera);

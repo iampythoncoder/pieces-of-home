@@ -1,7 +1,7 @@
 /* Mending puzzles: the goal panel's own lines, and a layout that leaves the board more room.
  * body.mending is on while a mending board is open (js/mendview.js). */
 body.mending #hud-obj { width: min(350px, calc(100vw - 200px)); padding: 12px 16px; }
-body.mending #obj-title { font-size: 21px; }
+
 body.mending #obj-aim { font-size: 16px; line-height: 1.3; min-height: 62px; padding-right: 96px; }
 body.mending #obj-target { position: absolute; right: 16px; top: 42px; margin: 0; flex-direction: column; align-items: center; gap: 2px; width: 84px; }
 body.mending #obj-target small { font-size: 9px; order: 2; }
@@ -10,20 +10,20 @@ body.mending #obj-keys { font-size: 11.5px; gap: 3px 7px; }
 body.mending #obj-keys kbd { font-size: 10.5px; padding: 0 4px; }
 body.mending #obj-stats { font-size: 13px; gap: 2px 8px; }
 body.mending #obj-stars { font-size: 12px; margin-top: 5px; }
-#mend-idea { --c: #9fe9ff; margin: 6px 0 8px; padding: 7px 11px 8px; border-left: 3px solid var(--c); border-radius: 0 8px 8px 0; background: rgba(255, 255, 255, 0.05); font-size: 14px; line-height: 1.35; color: var(--ink); }
-#mend-idea > b { display: block; font: 700 13px var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--c); }
+#mend-idea { --c: var(--ink); margin: 6px 0 8px; padding: 7px 11px 8px; border-radius: var(--r); background: rgba(255, 255, 255, 0.05); font-size: 14px; line-height: 1.35; color: var(--ink); }
+#mend-idea > b { display: block; font: 700 13px var(--display); color: var(--c); }
 #mend-idea > span { display: block; }
 #mend-idea.vent { --c: #ffb070; } #mend-idea.stone { --c: #ffd99a; } #mend-idea.tide { --c: #86ccff; } #mend-idea.warm { --c: #6ff0d8; }
 #mend-idea.quake { --c: #ff9a80; } #mend-idea.ghost { --c: #cbb8ff; } #mend-idea.tool { --c: #d8f28a; }
-#mend-idea .mi-live { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 5px 9px; border-radius: 7px; background: rgba(0, 0, 0, 0.35); font: 600 13px var(--mono); color: var(--ink); }
+#mend-idea .mi-live { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 5px 9px; border-radius: var(--r); background: rgba(0, 0, 0, 0.35); font: 600 13px var(--mono); color: var(--ink); }
 #mend-idea .mi-live b { color: var(--c); }
 #mend-idea .mi-live.now { outline: 1px solid var(--c); }
 #mend-idea .lamps { display: inline-flex; gap: 4px; margin-right: 3px; }
-#mend-idea .lamps i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--c); } #mend-idea .lamps i.on { background: var(--c); box-shadow: 0 0 8px var(--c); }
+#mend-idea .lamps i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--c); } #mend-idea .lamps i.on { background: var(--c); }
 #mend-bonus { margin-top: 3px; font: 500 12px var(--mono); color: var(--ink-dim); }
 #mend-bonus i { font-style: normal; color: var(--gold); } #mend-bonus.had { color: var(--gold); }
 /* The dead-end warning goes above the buttons, not over the pieces. */
-body.mending #warn { top: auto; bottom: 104px; font-size: 15px; letter-spacing: 0.04em; animation: none; white-space: normal; text-align: center; max-width: min(620px, calc(100vw - 32px)); }
+body.mending #warn { top: auto; bottom: 104px; font-size: 15px; animation: none; white-space: normal; text-align: center; max-width: min(620px, calc(100vw - 32px)); }
 /* Wide screens: the briefing sits in the left column under the goal, clear of the board. */
 @media (min-width: 981px) {
   body.mending #tip { max-width: 340px; bottom: 98px; }   /* clear of the Undo button, which tips often point to */
@@ -44,3 +44,10 @@ body.mending #warn { top: auto; bottom: 104px; font-size: 15px; letter-spacing: 
   #mend-idea .mi-live { margin-top: 3px; padding: 3px 6px; font-size: 11.5px; } #mend-bonus { display: none; }
   body.mending #warn { bottom: 300px; }
 }
+
+/* Bare: the rule reads as plain text, headed in its own colour. */
+#mend-idea, #mend-idea .mi-live { padding: 0; background: none; }
+#mend-idea { font-size: 16px; } #mend-idea > b { font: 500 17px var(--display); } #mend-idea .mi-live { font-size: 15px; } #mend-idea .mi-live.now { outline: 0; }
+body.mending #obj-target { top: 58px; } body.mending #obj-target small { font-size: 12.5px; }
+body.mending #obj-keys, body.mending #obj-stars, #mend-bonus { font-size: 14px; } body.mending #obj-keys kbd { font-size: 12.5px; } body.mending #obj-stats { font-size: 15px; }
+@media (max-width: 720px) { #mend-idea { font-size: 13.5px; } #mend-idea .mi-live { font-size: 12.5px; } body.mending #obj-stats { font-size: 12.5px; } }

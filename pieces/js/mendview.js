@@ -525,8 +525,8 @@
     const R = SG.EarthMap && SG.EarthMap.regions[def.map];
     if (R) {
       const c = K.mk(1024, 128), g = c.getContext('2d'), col = '#' + new T.Color(th.line).getHexString(), deg = (v, a, b) => `${Math.abs(Math.round(v))}°${v >= 0 ? a : b}`;
-      g.fillStyle = col; g.font = '700 74px Chakra Petch, Rajdhani, system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(R.name.toUpperCase(), 8, 66); const tw = g.measureText(R.name.toUpperCase()).width;
-      g.globalAlpha = 0.7; g.font = '500 40px ui-monospace, monospace'; g.fillText(`${deg(R.lat, 'N', 'S')}  ${deg(R.lon, 'E', 'W')}`, 8 + tw + 36, 70);
+      g.fillStyle = col; g.font = '400 76px Jost, Futura, Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText(R.name, 8, 66); const tw = g.measureText(R.name).width;
+      g.globalAlpha = 0.7; g.font = '400 40px Jost, Futura, Arial, sans-serif'; g.fillText(`${deg(R.lat, 'N', 'S')}  ${deg(R.lon, 'E', 'W')}`, 8 + tw + 36, 70);
       const tex = new T.CanvasTexture(c); tex.anisotropy = 8; V.plateTex = tex;
       const pw = C * 5.2, m = new T.Mesh(new T.PlaneGeometry(pw, pw / 8).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
       m.position.set(V.ox - C / 2 + pw / 2, 0.1, V.oz + (P.h - 0.5) * C + C * 0.42); root.add(m); V.plate = m;

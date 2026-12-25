@@ -177,7 +177,6 @@
     const z = G.pz, id = z.def.id;
     if (gold) { const f = X.save.flags; f.gold = f.gold || {}; if (!f.gold[id]) toast('<b>◆ GOLD GOAL!</b> ' + esc(z.def.gold)); f.gold[id] = true; }
     if (!z.def.school) A.stopRace();
-    if (z.par !== undefined && z.moves < z.par) z.par = z.moves;   // the result line calls par “best possible”
     winPuzzle();
   }
 
@@ -244,7 +243,7 @@
     const next = !!G.trainAfter;
     const m = openModal(`<p class="kicker">Flying lesson complete</p><h2>You can fly, Wren</h2>
       <p>From here on, a slip never costs you the whole flight. You go back to the last checkpoint and try again.</p>
-      <div class="row"><button class="btn go" id="t-go">${next ? 'First flight ▸' : 'Done'}</button></div>`, { noClose: true });
+      <div class="row"><button class="btn go" id="t-go">${next ? 'First flight' : 'Done'}</button></div>`, { noClose: true });
     m.querySelector('#t-go').onclick = () => { A.play('ui'); closeModal(true); trainEnd(true); };
   }
   function schoolArt(def, T) {
@@ -616,10 +615,12 @@
    * z.def is always the current stage, so main.js reads the right pads. */
   // One framing per stage, chosen so the launcher, pads, chips and catcher all clear the goal panel.
   const VIEW = [{ x: 1480, z: -760, yaw: -0.67, h: 290 }, { x: 1520, z: -620, yaw: -1.67, h: 290 }], TALL = [{ x: 1580, z: -740, yaw: -2.3, h: 500 }, { x: 1600, z: -640, yaw: 2.5, h: 500 }];
-  const view = () => innerHeight > innerWidth ? TALL[G.pz.stage] : VIEW[G.pz.stage];
+  const view = () => { const z = G.pz, b = z.base, tall = innerHeight > innerWidth; if (!b.view) return (tall ? TALL : VIEW)[z.stage];
+    const v = tall ? b.tall : b.view, c = F.beaconStage(b, z.stage).catcher; return tall ? v : Object.assign({}, v, { z: v.z + (c.z > 0 ? 62 : -8), h: v.h + 30 }); };   // keep the catcher clear of the buttons
+  const earthly = z => z.base.bodies[0] === 'earth';
   function startBeacon(def) {
     const z = G.pz;
-    z.base = def; z.stage = 0; z.launches = 0; z.par = 3; z.unit = 'launches'; z.moves = 0; z.fails0 = z.fails; z.misses = 0;
+    z.base = def; z.stage = 0; z.launches = 0; z.par = def.par || 3; z.unit = 'launches'; z.moves = 0; z.fails0 = z.fails; z.misses = 0;
     begin(z);
     $('#board-bar').classList.remove('hidden'); $('#b-launch').classList.remove('hidden'); $('#b-undo').classList.add('hidden');
     A.stopMusic(); A.startMusic('calm');
@@ -630,15 +631,23 @@
     z.stage = i; z.on = d.pads.map(() => false); z.flying = null; z.cur = 0; z.ghost = null; z.pause = 0;
     wipe(); cur.postMat = null; $('#labels').innerHTML = ''; G.labels = {};
     props(d); S.clearTrail(); S.ship({ visible: false }, 0.016);
+    const big = d.big || 1;   // round Earth everything is further away, so it's drawn larger
     // Loose chips of crust, each in its own ring, and a few rocks for depth.
-    cur.chips = d.chips.map((c, k) => { const g = new T3.Group(); g.position.set(c.x, 0, c.z); cur.g.add(g); const m = mesh(new T3.OctahedronGeometry(4.2, 0), solid(GOLD, 0.35, 0.4, 0x8a5a10), 0, 3, 0, g); spr(GOLD, 30, 0, 3, 0, 0.7, g); const r = ring(d.chipR, 0.9, GOLD, 0.8, 0, 0.2, 0); g.add(r); return { g, m, r, got: false }; });
-    cur.halo = d.pads.map(p => ring(10.5, 1, VIO, 0.7, p.x, 0.5, p.z));
-    cur.sel = ring(12, 0.8, 0xffffff, 0.8, 0, 0.6, 0); cur.sel.visible = false;
-    cur.wells = d.pads.map(p => [0, 1].map(() => { const r = ring(62, 0.7, VIO, 0.4, p.x, -2, p.z); r.visible = false; return r; }));
-    debris(scatter(R, 80, [1200, -1000, 1880, -420], (x, z, s) => hyp(x - 1500, z + 700) > 84 && d.pads.concat(d.chips, [d.catcher, d.launch]).every(q => hyp(q.x - x, q.z - z) > 30 + s), 1.4, 11), 9 + i * 4);
+    cur.chips = d.chips.map((c, k) => { const g = new T3.Group(); g.position.set(c.x, 0, c.z); cur.g.add(g); const m = mesh(new T3.OctahedronGeometry(4.2 * big, 0), solid(GOLD, 0.35, 0.4, 0x8a5a10), 0, 3, 0, g); spr(GOLD, 30 * big, 0, 3, 0, 0.7, g); const r = ring(d.chipR, 0.9 * big, GOLD, 0.8, 0, 0.2, 0); g.add(r); return { g, m, r, got: false }; });
+    cur.halo = d.pads.map(p => ring(10.5 * big, big, VIO, 0.7, p.x, 0.5, p.z));
+    cur.sel = ring(12 * big, 0.8 * big, 0xffffff, 0.8, 0, 0.6, 0); cur.sel.visible = false;
+    cur.wells = d.pads.map(p => [0, 1].map(() => { const r = ring(62 * big, 0.7 * big, VIO, 0.4, p.x, -2, p.z); r.visible = false; return r; }));
+    if (earthly(z)) { coreStage(d); debris(scatter(R, 90, [-620, -460, 620, 430], (x, z, s) => hyp(x, z) > 235 && d.pads.concat(d.chips, [d.catcher, d.launch]).every(q => hyp(q.x - x, q.z - z) > 60 + s), 2, 12), 31 + i * 4); }
+    else debris(scatter(R, 80, [1200, -1000, 1880, -420], (x, z, s) => hyp(x - 1500, z + 700) > 84 && d.pads.concat(d.chips, [d.catcher, d.launch]).every(q => hyp(q.x - x, q.z - z) > 30 + s), 1.4, 11), 9 + i * 4);
     keys([['Click', 'a pad'], ['1-' + d.pads.length, 'pads'], ['Enter', 'launch'], ['H', 'hint']]);
-    if (i) { title(`Stage ${i + 1} of 2`, d.title); toast('Now you have two beacons, and two chips to pick up.'); A.play('whoosh'); }
+    if (i) { title(`Stage ${i + 1} of ${z.base.stages.length}`, d.title); toast(d.say || 'Now you have two beacons, and two chips to pick up.'); A.play('whoosh'); }
     beaconPreview();
+  }
+  /* Round Earth: a red-hot shard in the launcher, and bigger pads and beacons. */
+  function coreStage(d) {
+    const g = cur.old[cur.old.length - 1];   // the piece waiting in the launcher (see S.flightSet)
+    if (g) { const hot = K.fragMat('core'); g.traverse(o => { if (o.isMesh) o.material = hot; }); g.scale.multiplyScalar(1.9); spr(0xff7a2a, 70, 0, 0, 0, 0.8, g); }
+    cur.old.forEach(o => { if (o !== g && d.pads.some(p => p.x === o.position.x && p.z === o.position.z)) o.scale.setScalar(d.big); });
   }
   const padsOn = z => z.on.map((v, i) => v ? i : -1).filter(i => i >= 0);
   function beaconPreview() {
@@ -662,7 +671,7 @@
   function launchBeacon() {
     const z = G.pz; if (z.flying || z.pause > 0) return;
     z.flying = { r: F.beaconRun(z.def, Wd, padsOn(z), 1 / 60), t: 0, k: 0 };
-    { const f = z.flying, p = f.r.path; f.n = p.length / 2 - 1; if (!f.r.ok) for (let k = 0; k < f.n; k++) if (p[k * 2] > 1840 || p[k * 2] < 1230 || p[k * 2 + 1] > -480 || p[k * 2 + 1] < -960) { f.n = k; break; } }   // a miss ends at the edge of the board
+    { const f = z.flying, p = f.r.path; f.n = p.length / 2 - 1; if (!f.r.ok) for (let k = 0; k < f.n; k++) if (earthly(z) ? Math.abs(p[k * 2]) > 520 || Math.abs(p[k * 2 + 1]) > 400 : p[k * 2] > 1840 || p[k * 2] < 1230 || p[k * 2 + 1] > -480 || p[k * 2 + 1] < -960) { f.n = k; break; } }   // a miss ends at the edge of the board
     why(null); z.launches++; z.moves = z.launches; A.play('boost'); S.shake(1); fx.pts.length = 0;
     cur.chips.forEach(c => { c.got = false; }); endBriefing(); beaconPreview(); $('#b-launch').classList.add('hidden');
   }
@@ -670,11 +679,11 @@
     const z = G.pz; if (!cur || cur.z !== z) return;
     X.readPadBoard(); if (G.paused) return;
     const d = z.def, t = K.clock();
-    if (!z.starred) { z.starred = true; stars(z.base, 'in 3 launches or fewer'); }
+    if (!z.starred) { z.starred = true; stars(z.base, `in ${z.base.par || 3} launches or fewer`); }
     if (mats.beam) mats.beam.uniforms.t.value = t;
     let pos = null, fl = z.flying;
     if (fl) {
-      fl.t += dt * 2.3; const p = fl.r.path, N = fl.n, k = Math.min(N, Math.floor(fl.t * 60)); pos = { x: p[k * 2], z: p[k * 2 + 1] };
+      fl.t += dt * (earthly(z) ? 3.2 : 2.3); const p = fl.r.path, N = fl.n, k = Math.min(N, Math.floor(fl.t * 60)); pos = { x: p[k * 2], z: p[k * 2 + 1] };
       fl.r.got.forEach((g, i) => { if (g >= 0 && g * 60 <= k && !cur.chips[i].got) { cur.chips[i].got = true; A.play('spark', i + 1); callout('CHIP!', css(GOLD)); fx.sparks.burst(d.chips[i].x, d.chips[i].z, GOLD, 40, 40); } });
       trail(pos.x, pos.z, dt * 2, GOLD);
       if (k >= N) {
@@ -682,7 +691,7 @@
         if (r.ok) { A.play('saved'); callout('CAUGHT!', css(GO)); fx.sparks.burst(d.catcher.x, d.catcher.z, GO, 80, 60, { life: 1.4 }); z.pause = 1.3; z.hold = pos; $('#b-launch').classList.add('hidden'); }
         else {
           z.ghost = all; z.misses++; z.fails = z.fails0 + z.misses; A.play('misfit'); cur.chips.forEach(c => { c.got = false; });
-          why('missed', r.hit === 'chips' ? 'It reached the catcher, but missed a chip on the way.' : r.hit === 'moon' ? 'It hit the Moon. Bend the path away from it.' : r.hit === 'space' ? 'It sailed past the catcher. The faint red line shows where it went.' : 'It hit a beacon. Try another pad.'); $('#fl-why b').textContent = r.hit === 'moon' ? 'It hit the Moon' : 'Not quite'; setTimeout(() => { if (G.pz === z) why(null); }, 3000);
+          why('missed', r.hit === 'chips' ? 'It reached the catcher, but missed a chip on the way.' : r.hit === 'moon' ? 'It hit the Moon. Bend the path away from it.' : r.hit === 'earth' ? 'It came too close and hit Earth. Bend the path wider.' : r.hit === 'space' ? 'It sailed past the catcher. The faint red line shows where it went.' : 'It hit a beacon. Try another pad.'); $('#fl-why b').textContent = r.hit === 'moon' ? 'It hit the Moon' : r.hit === 'earth' ? 'It hit Earth' : 'Not quite'; setTimeout(() => { if (G.pz === z) why(null); }, 3000);
           if (z.hintIdx < z.misses) showHint();
         }
       }
@@ -691,8 +700,8 @@
       if (z.pause <= 0) { $('#b-launch').classList.remove('hidden'); if (z.stage + 1 < z.base.stages.length) { beaconStage(z.stage + 1); return; } finish(z.launches === z.base.stages.length); return; }
     }
     const win = !fl && z.whole && z.pv.ok, busy = !!fl || z.pause > 0;
-    if (busy) fx.aim.set(null); else fx.aim.set(z.preview, win ? GOLD : VIO, win ? 1.8 : 1.3, { fade: !z.whole, bright: win ? 1.5 : 1.15 });
-    fx.ghost.set(!busy && z.ghost, 0xff6b5a, 0.7, { bright: 0.35, dash: true });
+    if (busy) fx.aim.set(null); else fx.aim.set(z.preview, win ? GOLD : VIO, (win ? 1.8 : 1.3) * (d.big || 1), { fade: !z.whole, bright: win ? 1.5 : 1.15 });
+    fx.ghost.set(!busy && z.ghost, 0xff6b5a, 0.7 * (d.big || 1), { bright: 0.35, dash: true });
     cur.chips.forEach((c, i) => { const on = c.got || !busy && z.sees[i]; c.m.visible = !c.got; c.m.rotation.y = t * 1.5 + i; c.m.position.y = 3 + Math.sin(t * 2 + i); c.r.material.color.setHex(on ? GO : GOLD).convertSRGBToLinear(); c.r.scale.setScalar(on ? 1.12 : 1 + Math.sin(t * 4 + i) * 0.05); });
     cur.wells.forEach((w, i) => w.forEach((r, k) => { r.visible = z.on[i]; const g = 1 - ((t * 0.5 + k / 2) % 1); r.scale.setScalar(0.15 + g * 0.85); r.material.opacity = 0.75 * (1 - g); }));
     cur.halo.forEach((h, i) => { h.visible = !busy; h.material.opacity = z.on[i] ? 1 : 0.4 + 0.3 * Math.sin(t * 3 + i); });
@@ -701,7 +710,7 @@
     // The board stays framed; during a launch the camera leans in after the piece.
     const mid = view(), q = pos && !settings.reduce ? 0.34 : 0; cam({ x: mid.x + ((pos || mid).x - mid.x) * q, z: mid.z + ((pos || mid).z - mid.z) * q, yaw: mid.yaw, h: mid.h * (1 - q * 0.8), back: mid.h * 0.6 * (1 - q * 0.7), ahead: 0, ease: 2.2, fov: 54, fit: innerHeight > innerWidth ? 1 : Math.max(1, 1.72 * innerHeight / innerWidth) }, dt);
     S.flightUpdate({ beacons: z.on, launched: pos || { x: d.launch.x, z: d.launch.z } }, dt);
-    dots(z.stage, 2, d.title);
+    dots(z.stage, z.base.stages.length, d.title);
     setPrompt(busy || G.brief ? '' : win ? (isTouch() ? 'That’s it! Tap Launch' : 'That’s it! Press Launch') : ''); $('#prompt').classList.toggle('fl-now', win);
     $('#b-launch').classList.toggle('pulse', win);
     d.pads.forEach((p, i) => label('p' + i, p.x, p.z, z.on[i] ? `${i + 1} ✓` : `${i + 1}`, z.on[i] ? 'go' : ''));

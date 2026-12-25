@@ -173,8 +173,22 @@
     return null;
   };
   /* A crew member's reaction after a region comes home for the first time (or null). */
+  const LATER = {
+    aroundback: ['sol', 'You went round the Moon and came out faster than you went in. I had to check that reading twice.'],
+    bendit: ['reyes', 'You bent that path without touching it. I’m putting it in the textbook.'],
+    miners: ['bram', 'Fair’s fair. You looked at the evidence. Most people just shout at us.'],
+    ocean: ['oduya', 'The ocean floor is home. I can see blue from my window, Wren.'],
+    salvage: ['marlo', 'Fine. That one’s yours. Don’t tell anybody I said so.'],
+    beacon: ['sol', 'The beacon is lit, and everybody still has a job. Nicely done.'],
+    flare: ['kessa', 'Not a scratch on that hull. I’m almost disappointed.'],
+    shell: ['reyes', 'The shell is closed. Listen. You can almost hear how quiet it is in there.'],
+    hawaii: ['tomas', 'Volcanic soil. You have no idea what I can grow in volcanic soil.'],
+    newzealand: ['oduya', 'That was the last island. The whole map has its edges back.'],
+    coreshard: ['kessa', 'You threw a mountain of iron round a planet. On purpose. Tell me when you want a job.'],
+    dynamo: ['reyes', 'Every compass on the Ark just swung round. All of them. At the same time.'],
+  };
   K.reaction = function (save, id) {
-    const camp = K.ensure(save), c1 = camp.choices.c1; if (!c1) return null;
+    const camp = K.ensure(save), c1 = camp.choices.c1; if (LATER[id]) return LATER[id]; if (!c1) return null;
     const lines = {
       iceland: c1 === 'iceland' ? ['kessa', 'The archive’s intact. I’m building a brake for your tug. It’ll be ready for Madagascar. Now go get Tomas’s seeds.'] : ['kessa', 'Calibration tables, at last. Lights to full. You kept your word, and my crew noticed.'],
       srilanka: c1 === 'srilanka' ? ['tomas', 'Seed stock’s in the beds already. The Plough will fly with you to Madagascar. Now go get Kessa’s archive.'] : ['tomas', 'You came back for us. The children are planting the first tray right now.'],
@@ -185,9 +199,25 @@
 
   /* What each crew member says on the Ark, by where the campaign stands. Lines use the
    * dialogue format in content.js. */
+  const LATER_TALK = {   // Level 2, Level 3, Level 4, and once the core is running
+    kessa: [['The Moon. Everything out there costs you momentum, so stop trying to buy it with fuel.', 'Swing round something heavy and let it do the work. That’s not cheating. That’s engineering.'],
+      ['The belt’s full of rock, and the rock doesn’t look where it’s going.', 'I’ve added plating where I could. The rest is you paying attention.'],
+      ['I’ve kept reactors running my whole life. I’ve never started one the size of a planet.', 'It works from the inside out, though. They all do. Remember that when you get there.'],
+      ['Hear that? No, you don’t. I turned the emergency generators off. We don’t need them any more.', 'Go on. Get out of my engine room. Go and look at it.']],
+    tomas: [['The first tomatoes are in. Small, and a bit sour. People cried.', 'The ice miners on the Moon are a proud lot. Listen to them before you argue.'],
+      ['We’ve got more seedlings than beds now. A good problem.', 'Those salvagers have a cook aboard, I hear. Nobody with a kitchen is all bad.'],
+      ['I’ve been sorting seeds into two boxes. One for the Ark. One for home.', 'I’d put them off for so long, the ones for home. Bring me somewhere to plant them, Wren.'],
+      ['The home box is packed. It’s by the airlock. I keep checking on it.', 'Green lights in the sky, over green fields. I never thought I’d get to see both.']],
+    sol: [['I’ve plotted the Moon run. Gravity does the steering, if you let it.', 'When the line on your screen turns gold, trust it.'],
+      ['It’s a long way out to the belt. Your voice will reach us a few minutes late.', 'So if we don’t laugh at your jokes, wait a bit.'],
+      ['I’ve had to throw out half my charts. Earth’s pulling properly again.', 'You can swing a shard right round it now. I worked out three paths. Finding them is your job.'],
+      ['My compass works. It just points. I’d forgotten they did that.', 'I’ve plotted the last course. It’s a very short one. Down.']],
+  };
   K.talk = function (save, who) {
     const camp = K.ensure(save), c1 = camp.choices.c1, d = save.done || {};
     const L = (text, w) => ({ who: w || who, text });
+    const now = d.dynamo ? 5 : save.level;   // later levels: what they think of where you are now
+    if (now >= 2 && LATER_TALK[who]) return LATER_TALK[who][Math.min(now, 5) - 2].map(t => L(t));
     if (who === 'kessa') {
       if (!c1) return [L('Kessa Ilunga, Chief Engineer. Short version: the reactor is fine, the instruments that tell me it’s fine are not.'), L('Iceland’s survey station holds the calibration archive. With it I can keep the lights on, and give your tug a brake that stops you after exactly one square.'), L('Tomas will tell you people are hungry. He’s right. I’m telling you that if the lights fail, the greenhouse fails too.')];
       if (c1 === 'iceland' && !d.iceland) return [L('You picked us. Then don’t waste the window: the archive is in the middle of Iceland.'), L('And Wren? Tomas took it well. Better than I would have.')];
@@ -211,8 +241,14 @@
   };
 
   /* One line on each crew member's card: where they stand right now. */
+  const LATER_MOOD = {
+    kessa: ['Tuning your tug for the Moon run', 'Bolting on plating for the belt', 'Thinking about how you start a planet', 'Has switched the emergency power off'],
+    tomas: ['Picking the first tomatoes', 'Running out of room for seedlings', 'Packing a box of seeds for home', 'Waiting by the airlock with the seeds'],
+    sol: ['Plotting slingshots', 'Tracking you, a few minutes late', 'Redrawing every chart', 'Watching a compass that works'],
+  };
   K.mood = function (save, who) {
-    const camp = K.ensure(save), c1 = camp.choices.c1, d = save.done || {};
+    const camp = K.ensure(save), c1 = camp.choices.c1, d = save.done || {}, now = d.dynamo ? 5 : save.level;
+    if (now >= 2 && LATER_MOOD[who]) return LATER_MOOD[who][Math.min(now, 5) - 2];
     if (who === 'kessa') return !c1 ? 'Wants Iceland: the calibration archive' : !d.iceland ? (c1 === 'iceland' ? 'Counting on you: the archive is on Iceland' : 'Improvising: tuning the reactor by hand') : 'Steady power on every deck';
     if (who === 'tomas') return !c1 ? 'Wants Sri Lanka: seed stock for the beds' : !d.srilanka ? (c1 === 'srilanka' ? 'The Plough is fuelled and flying with you' : 'Improvising: seedlings on emergency light') : 'Planting the first beds';
     if (who === 'sol') return !c1 ? 'Neutral: one safe window, either island' : !d.madagascar ? 'Tracking the storm front' : 'All routes clear';

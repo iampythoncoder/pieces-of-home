@@ -114,6 +114,31 @@
       note: 'layers',
       hints: ['Pull the far piece down first. Then fly left, straight through the outline, before you scan it.', 'With the outline solid it holds the others up. Go round the top and knock the right-hand side down.'],
     },
+    /* ---- Level 4: the last two islands. Hawaii: a CURRENT that is really a moving plate. ---- */
+    hawaii: {
+      name: 'Hawaii', type: 'mend', kind: 'Spatial', map: 'hawaii', at: { x: -120, z: 260 },
+      brief: 'The hot spot blows things to the right. The bottom row is a moving plate: anything that stops on it is carried left.',
+      intro: ["reyes", "Hawaii. These islands were built one at a time, by a hot spot deep under the ocean floor, while the plate above it kept sliding along. Look at the bottom row. That's the plate, and it carries off anything that stops on it. The hot spot is still blowing, too."], aim: 'Weld all four pieces of Hawaii. Use the hot spot, then the moving plate',
+      grid: ['.......', '..>.D..', '....D..', '.ACB...', '..SB...', '.......'], region: ['AB..', '.BCD', '...D'],
+      lanes: [{ row: 5, dir: 3 }],
+      idea: ['Hot spot and moving plate', 'The hot spot blows things the way it points. Anything that stops in the bottom row is carried left.'],
+      goal: { kind: 'noundo', text: 'Finish with no undo, reset or hint' },
+      note: 'hotspot',
+      hints: ['Push straight up, twice. The small piece goes over the hot spot, and gets blown across to the tall one.', 'Now go round the top, and knock that pair down onto the moving plate. It will carry them into place.'],
+    },
+    /* New Zealand: a VENT and two QUAKES. The last island. */
+    newzealand: {
+      name: 'New Zealand', type: 'mend', kind: 'Logic', map: 'newzealand', at: { x: 80, z: 262 },
+      brief: 'Four pieces, one geyser, and ground that shakes after each weld. The lamps count down to each jolt.',
+      intro: ["reyes", "New Zealand: the last islands on the list. Two plates grind past each other right underneath, so there are quakes here, and geysers too. Everything you've learned is on this one board, Wren. Take your time."], aim: 'Weld New Zealand. Use the geyser, and time the quakes',
+      grid: ['..A....', '.D.....', '.BB^...', '...C...', 'S..C...', '.......', '.......'], region: ['.A.', '.BB', '.C.', 'DC.'],
+      shift: { kind: 'quake', stages: [null, { row: 3, dirs: [1], every: 2 }, { row: 4, dirs: [1], every: 2 }] },
+      idea: ['Geyser and quakes', 'The geyser blows things the way it points. After each weld, a glowing row jolts on every second move.'],
+      stageText: ['Stage 1 of 3 · All quiet. The first weld will wake the ground.', 'Stage 2 of 3 · A row is shaking. Watch the lamps.', 'Stage 3 of 3 · One more weld, and every island is home.'],
+      goal: { kind: 'rideShift', text: 'Ride a quake: be in the row when it jolts' },
+      note: 'alpine',
+      hints: ['You’re in line with the tall piece on your right. PULL it toward you.', 'Fly right, into that pair, and the geyser lifts it up to the top piece. Last of all, get underneath the small piece and pull it down.'],
+    },
     // Flight school: a short, scripted Mend board before Level 1 (not one of the 28 pieces).
     // The computer plays it first (`watch` before each move, `after` once it lands), then the
     // player repeats the same four moves (`text`). PUSH and PULL are both needed:

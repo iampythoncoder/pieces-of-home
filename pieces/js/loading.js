@@ -20,8 +20,8 @@
 
   const N = 28, TAU = Math.PI * 2, SEEN_KEY = 'pieces-loader-seen';
   const TW = 1024, TH = 512, TWM = TW - 1, CW = 512, CH = 256, CWM = CW - 1;
-  const DISPLAY = '"Chakra Petch", "IBM Plex Sans", system-ui, sans-serif';
-  const MONO = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace';
+  const DISPLAY = 'Jost, Futura, "Helvetica Neue", Arial, sans-serif';
+  const MONO = DISPLAY;
   const CYAN = '94,240,255', AMBER = '255,186,84';
   // Sunlight in view space (x right, y up, z toward us): from the upper left.
   const SUN = (() => { const x = -0.78, y = 0.32, z = 0.54, l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; })();
@@ -800,14 +800,14 @@
     if (!T.full) return;
     const g = ctx; toScreen();
     const fs = Math.max(13, Math.min(17, Math.round(base.r * 0.064))), y0 = Math.min(H - 100, base.y + base.r * 1.9);
-    g.font = `600 ${fs}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; spacing(g, fs * 0.22);
+    g.font = `400 ${fs}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; spacing(g, 0);
     for (const [a, b, lines] of CAPTIONS) {
       if (st < a || st > b) continue;
       const k = smooth(a, a + 0.4, st) * (1 - smooth(b - 0.4, b, st)), lift = (1 - smooth(a, a + 0.6, st)) * 6;
       lines.forEach((ln, i) => {
         const y = y0 + (i - (lines.length - 1)) * fs * 1.75 + lift;
-        g.fillStyle = `rgba(0,0,0,${k * 0.5})`; g.fillText(ln.toUpperCase(), W / 2, y + 1);
-        g.fillStyle = `rgba(226,236,250,${k * 0.92})`; g.fillText(ln.toUpperCase(), W / 2, y);
+        g.fillStyle = `rgba(0,0,0,${k * 0.5})`; g.fillText(ln, W / 2, y + 1);
+        g.fillStyle = `rgba(226,236,250,${k * 0.92})`; g.fillText(ln, W / 2, y);
       });
     }
     spacing(g, 0);
@@ -820,15 +820,15 @@
     if (text !== statusNow) { statusPrev = statusNow; statusPrevT = t; statusNow = text; statusT = t; }
     const g = ctx; toScreen();
     const bw = Math.min(440, W - 48), x0 = (W - bw) / 2, y = H - 64;
-    g.font = `500 10.5px ${MONO}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; spacing(g, 1.6);
+    g.font = `500 13px ${MONO}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; spacing(g, 0);
     const dots = '.'.repeat(1 + (Math.floor(t * 2.5) % 3)), room = bw - (frozen ? 96 : 0);
-    if (g.measureText((statusNow + ' ...').toUpperCase()).width > room) spacing(g, 0);
+    if (g.measureText((statusNow + ' ...')).width > room) spacing(g, 0);
     const pa = 1 - smooth(0, 0.15, t - statusPrevT), na = smooth(0.15, 0.4, t - statusT);
-    if (pa > 0 && statusPrev) { g.fillStyle = `rgba(176,196,222,${hudA * pa * 0.8})`; g.fillText(statusPrev.toUpperCase(), x0, y); }
-    if (statusNow) { g.fillStyle = `rgba(176,196,222,${hudA * na * 0.8})`; g.fillText(statusNow.toUpperCase() + (endT < 0 && progShown < 1 ? ' ' + dots : ''), x0, y); }
+    if (pa > 0 && statusPrev) { g.fillStyle = `rgba(176,196,222,${hudA * pa * 0.8})`; g.fillText(statusPrev, x0, y); }
+    if (statusNow) { g.fillStyle = `rgba(176,196,222,${hudA * na * 0.8})`; g.fillText(statusNow + (endT < 0 && progShown < 1 ? ' ' + dots : ''), x0, y); }
     if (frozen) {
       const home = homeCount(), ca = hudA * (T.full ? smooth(T.hit + 0.6, T.hit + 1.2, st) : 1);
-      g.textAlign = 'right'; g.fillStyle = `rgba(${CYAN},${ca * 0.9})`; g.fillText(`${home}/${N} HOME`, x0 + bw, y);
+      g.textAlign = 'right'; g.fillStyle = `rgba(${CYAN},${ca * 0.9})`; g.fillText(`${home}/${N} home`, x0 + bw, y);
     }
     spacing(g, 0);
     const la = hudA * (loaded ? 1 - smooth(0, 0.8, t - loadedAt) * 0.6 : 1), ly = y + 10;

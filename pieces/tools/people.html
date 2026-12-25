@@ -11,5 +11,7 @@ const H = SG.People; H.init(); H.mount(document.getElementById('stage'));
 window.pose = (id, talk, n) => { H.show(id); H.level(talk || 0); for (let i = 0; i < (n || 12); i++) H.frame(0.03); return document.querySelector('canvas.person3d').toDataURL(); };
 window.shots = talk => { const grid = document.getElementById('grid'); grid.innerHTML = '';
   for (const id of H.ids) { const f = document.createElement('figure'), img = new Image(); img.src = pose(id, talk); img.onclick = () => pose(id, talk); f.append(img, id); grid.appendChild(f); } H.level(null); };
+/* moods('pip'): one person in every mood. */
+window.moods = id => { const grid = document.getElementById('grid'); grid.innerHTML = ''; for (const m of H.moods) { H.feel(m); pose(id, 0, 60); const f = document.createElement('figure'), img = new Image(); img.src = pose(id, 0, 2); f.append(img, m); grid.appendChild(f); } H.feel('calm'); H.level(null); };
 shots(0);
 </script></body></html>

@@ -22,6 +22,9 @@
     if (G.toolTest) { z.brakes = G.toolTest.brakes; z.brace = G.toolTest.brace; }   // tests: play a board without its tool
     if (def.training) z.train = { idle: 0, shown: false, wrong: 0, step: -1, demo: { phase: 'say', t: 0 } };
     const sol = M.solve(Pz, mendOpt()); z.par = sol ? sol.moves : 99; z.unit = 'moves';
+    // Three stars never get harder because you upgraded: the target is the best a starting tug could do.
+    z.star = z.par;
+    if (!def.training && !def.shared && (z.brakes || X.save.stats.tractor >= 2 || z.brace.length)) { const b = M.solve(Pz, { pull: z.canPull, pullGroups: false, brakes: 0, brace: [] }); if (b) z.star = Math.max(z.par, b.moves); }
     z.bw = Pz.w; z.bh = Pz.h; z.ew = 0;
     $('#board-bar').classList.remove('hidden'); $('#b-undo').classList.remove('hidden');
     $('#b-pull').classList.toggle('hidden', !z.canPull); $('#b-rot').classList.toggle('hidden', !z.brakes); $('#b-brace').classList.toggle('hidden', !z.brace.length && !z.scan);
@@ -346,7 +349,7 @@
       <div class="dots">${z.def.coach.map((_, i) => `<i class="${end || i < at ? 'done' : i === at ? 'cur' : ''}"></i>`).join('')}</div>
       <b>${esc(title)}</b><p>${esc(text)}</p>${extra ? `<p class="coach-x">${esc(extra)}</p>` : ''}
       ${q.phase === 'say' ? `<p class="coach-key">Keys: ${c.kind === 'pull' ? '<kbd>E</kbd> (PULL), then ' : ''}<kbd>${KEYN[c.d]}</kbd></p>` : ''}
-      <div class="coach-row">${end ? '<button class="btn go" id="coach-next">My turn ▸</button><button class="btn" id="coach-again">Watch again</button>' : `<button class="btn" id="coach-next">Next ▸</button>${isTouch() ? '' : '<small>or Space</small>'}`}</div>`;
+      <div class="coach-row">${end ? '<button class="btn go" id="coach-next">My turn</button><button class="btn" id="coach-again">Watch again</button>' : `<button class="btn" id="coach-next">Next</button>${isTouch() ? '' : '<small>or Space</small>'}`}</div>`;
     el.classList.remove('hidden');
     el.querySelector('#coach-skip').onclick = () => { A.play('ui'); trainEnd(false); };
     el.querySelector('#coach-next').onclick = e => { e.currentTarget.blur(); demoNext(); };
@@ -382,7 +385,7 @@
       const m = openModal(`<p class="kicker">Flight school complete</p><h2>You’re ready, Wren</h2>
         <ul class="learned"><li><b>Drift</b> You slide until something stops you.</li><li><b>Push</b> Hit a piece: you stop, it drifts away.</li><li><b>Pull</b> Press <kbd>E</kbd>, then aim at a piece: it drifts to you.</li><li><b>Weld</b> When two pieces stop with their coastlines lined up, they join.</li></ul>
         <p class="dim"><kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint, any time.</p>
-        <div class="row"><button class="btn go" id="t-go">${G.trainAfter ? 'Start Level 1 ▸' : 'Done'}</button></div>`, { noClose: true });
+        <div class="row"><button class="btn go" id="t-go">${G.trainAfter ? 'Start Level 1' : 'Done'}</button></div>`, { noClose: true });
       const b = m.querySelector('#t-go'); b.focus({ preventScroll: true });
       b.onclick = () => { A.play('ui'); closeModal(true); trainEnd(true); };
     }, settings.reduce ? 300 : 1300);

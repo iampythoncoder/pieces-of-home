@@ -17,7 +17,8 @@ a character explains what to do. The goal is always shown at the top left.
 | Sliding (⇄) | Arrow keys or WASD, or click a cell in line with your tug · `E` push/pull · `Z` undo · `R` reset |
 | Signal (⌁), light (◩) | Click a link or mirror (keyboard: arrows + `Space`) |
 | Jigsaw (▦) | Click a piece · `Q`/`E` or right-click to turn · click the map to place |
-| Gravity (✺) | Click pads (or `1`–`5`) to place beacons · `Enter` launches |
+| Gravity (✺) | Click pads (or `1`–`6`) to place beacons · `Enter` launches |
+| The core | `↑` `↓` pick a ring, `←` `→` turn it, or drag a ring · `Z` undo · `R` reset |
 | Conversation (✦) | Mouse (some things can be dragged), or arrow keys + `Enter` |
 | Everywhere | `H` hint · `Esc` pause · `M` sound · SKIP appears (top right) after 90 seconds, three dead ends or a couple of failed tries |
 | Menus | Mouse, `Tab`, arrow keys + `Enter`/`Space`, or a gamepad (d-pad, A, B) |
@@ -38,35 +39,42 @@ unlock paint for the tug in the hangar, reached from the Ark or the map; it only
 | 1. Low Orbit | Iceland and Sri Lanka (you choose which is first), Madagascar, Great Britain, The Council, Cuba, **Japan** (boss) + Tasmania (Scanner 2) | mending, conversation |
 | 2. The Moon | Around the Back, Bend It, Mirror Melt, Let Go Now, Push and Pull, Moon Miners, **Ocean Floor** (boss) + Tractor Test (Tractor 2) | slingshot, gravity beacons, light, sling timing, magnets, conversation |
 | 3. The Belt | Rock Rhythm, Salvage Claim, Who Cut the Beacon?, Heavy Lift, Solar Flare, Big Relay, **Shell Lock** (boss) + Twin Suns (Thrusters 2) | timing, social, deduction, momentum, survival, signal |
+| 4. The Core | Hawaii, New Zealand, Heart of Iron, **The Dynamo** (finale) | mending, gravity beacons, turning rings |
 
-Level 4 (The Core) is the finale, still to come.
+Level 4 finishes the story. The last islands go back, the shards of the core are thrown into place,
+and restarting the core brings back Earth's magnetic field. The ending changes if any bonus pieces
+are still missing.
 
 Each puzzle has its own idea, and most come from real science:
 
 - **Mending:** a geyser that throws whatever slides over it (Iceland), a loose stepping stone (Sri
   Lanka), one of two crew tools (Madagascar), tides (Great Britain), a warm current (Cuba),
-  earthquakes (Japan), and a hidden piece to scan for (Tasmania).
+  earthquakes (Japan), a hidden piece to scan for (Tasmania), a
+  volcanic hot spot (Hawaii), and a geyser and quakes together (New Zealand).
 - **Flying:** slingshots through speed gates (Around the Back), bending a launch with gravity (Bend
   It), letting go at the right moment (Let Go Now), rocks that move to a beat (Rock Rhythm), bank
-  shots with a heavy shard (Heavy Lift), and hiding in shadows from a flare (Solar Flare).
+  shots with a heavy shard (Heavy Lift), hiding in shadows from a flare (Solar Flare), and throwing iron
+  shards right round Earth (Heart of Iron).
 - **Boards:** ice that melts in sunlight (Mirror Melt), magnetic poles (Push and Pull), a spreading
   ocean ridge (Ocean Floor), a coupled train (Tractor Test), a signal that fades (Big Relay), a
   vault with locks in order (Shell Lock), and a prism (Twin Suns).
 - **Conversations:** cross places off a map (The Council), run three Moon experiments (Moon Miners),
   test rocks for density and magnetism (Salvage Claim), and link evidence (Who Cut the Beacon?).
+- **The finale:** turn rings of liquid iron until a current runs from the solid heart to every lamp
+  (The Dynamo). Later stages link rings together, so turning one moves another.
 
 ## Theme checklist (2026–27)
 
 | Requirement | How Pieces of Home meets it |
 |---|---|
-| Deep space setting | Earth's orbit, the Moon and the asteroid belt |
-| Progression by puzzle-solving, not combat | Every one of the 24 pieces is a puzzle. Your tug has no weapons. |
+| Deep space setting | Earth's orbit, the Moon, the asteroid belt and Earth's open core |
+| Progression by puzzle-solving, not combat | Every one of the 28 pieces is a puzzle. Your tug has no weapons. |
 | Environmental, logic and social puzzles | Gravity, inertia and flares; mending, sliding, signal and light logic; four conversation puzzles, including a deduction |
 | Stats, levelling, branching dialogue | Four skills × three ranks, pilot levels from XP, skill-locked dialogue choices, three ways through several puzzles |
 | Stats change solutions | Your first island choice decides the tool you get for Madagascar; everyone can PUSH and PULL, and Tractor 2 lets PULL move welded pieces; Tractor 3 tows the heavy shard; Scanner 2 reveals a hidden island; Comms 2 opens dialogue shortcuts; Thrusters 2 adds a brake in mending puzzles |
 | Survival | Hull damage, moving rocks and solar-flare radiation |
 | Rated E | No violence; the asteroid was seen coming and everyone was evacuated |
-| Educational value | 24 Field Notes (Newton's laws, Pangaea, meteorites, DART, Apollo 13, the Oberth effect, tectonic plates…), each with a quick-check question |
+| Educational value | 28 Field Notes (Newton's laws, Pangaea, meteorites, DART, Apollo 13, the Oberth effect, tectonic plates, the core and the magnetic field…), each with a quick-check question |
 
 ## Checking the game
 
@@ -92,7 +100,9 @@ Every line can be voiced three ways; the game uses the best one it finds for eac
    overwritten by the AI tool.
 3. **The browser's computer voice**, for any line without a file.
 
-Open `tools/listen.html` (through the local server) to hear every line.
+Open `tools/listen.html` (through the local server) to hear every line. `tools/people.html` shows the
+crew (their faces change with what they're saying; `js/feelings.js` picks the expression), and
+`tools/sound.html` measures how loud every sound is.
 
 ## Running and hosting
 
@@ -108,7 +118,6 @@ for offline use, put three.js r128 at `js/vendor/three.min.js`.
 - Character voices: spoken by the player's own browser (Web Speech API
   speech synthesis), using the voices installed on their computer. No
   recordings are shipped. Voices can be turned off in Options.
-- three.js r128, MIT License. Fonts: Chakra Petch, IBM Plex Sans and IBM Plex
-  Mono, SIL Open Font License 1.1.
+- three.js r128, MIT License. Font: Jost, SIL Open Font License 1.1.
 - Science sources: NASA (DART, Apollo 13, LCROSS, the Deep Space Network,
   Cassini), USGS (plate tectonics), the 1967 Outer Space Treaty.

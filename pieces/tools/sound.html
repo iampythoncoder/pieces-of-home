@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Sound check</title>
+<style>body{margin:24px;background:#0b0d10;color:#e8ecf0;font:14px/1.5 system-ui}td,th{padding:3px 14px 3px 0;text-align:right}td:first-child,th:first-child{text-align:left}.bad{color:#ff8a7a}button{font:inherit}</style></head>
+<body><h1>Sound check</h1><p id="s">Rendering every sound…</p><table id="t"></table>
+<script>
+/* Renders every sound and each level's music off line (nothing plays) and measures it.
+ * peak: highest sample, 1.0 would clip. loud: loudest 0.4 s, in dB. laptop: the same with the bass
+ * below 250 Hz taken out, which is roughly what a laptop or phone speaker can play. */
+const RATE = 44100, db = x => x > 1e-9 ? 20 * Math.log10(x) : -99;
+let src;
+async function render(secs, go) {
+  const oc = new OfflineAudioContext(1, RATE * secs, RATE), timers = []; let id = 0, now = 0;
+  const every = (f, ms) => { timers.push({ id: ++id, f, at: now + ms / 1000, ev: ms / 1000 }); return id; }, once = (f, ms) => { timers.push({ id: ++id, f, at: now + (ms || 0) / 1000 }); return id; };
+  const clear = k => { const i = timers.findIndex(t => t.id === k); if (i >= 0) timers.splice(i, 1); };
+  const win = { SG: {}, AudioContext: function () { return oc; } };
+  new Function('window', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', src)(win, every, clear, once, clear);
+  const A = win.SG.Audio; A.init(); once(() => go(A), 480);   // not at 0: the first instant of a render is not typical
+  for (let t = 0.03; t < secs - 0.05; t += 0.03) oc.suspend(t).then(() => { now = oc.currentTime; for (const k of timers.slice()) if (k.at <= now) { if (k.ev) k.at += k.ev; else clear(k.id); k.f(); } oc.resume(); });
+  return (await oc.startRendering()).getChannelData(0);
+}
+function measure(d) {
+  let peak = 0, clip = 0; const hp = new Float32Array(d.length); let y1 = 0, x1 = 0, z1 = 0, w1 = 0; const a = Math.exp(-2 * Math.PI * 250 / RATE);
+  for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; if (v >= 0.99) clip++; const y = a * (y1 + d[i] - x1); x1 = d[i]; y1 = y; const w = a * (w1 + y - z1); z1 = y; w1 = w; hp[i] = w; }
+  const best = b => { const n = RATE * 0.4 | 0, h = n >> 2; let m = 0; for (let i = 0; i + n <= b.length; i += h) { let s = 0; for (let k = i; k < i + n; k++) s += b[k] * b[k]; m = Math.max(m, Math.sqrt(s / n)); } return db(m); };
+  return { peak: +peak.toFixed(3), clip, loud: +best(d).toFixed(1), laptop: +best(hp).toFixed(1) };
+}
+(async () => {
+  src = await (await fetch('../js/audio.js')).text(); const out = window.sound = {};
+  for (const m of src.match(/\n    (\w+)\((p|n)?\) \{ /g)) { const k = m.trim().match(/^\w+/)[0]; out[k] = measure(await render(3, A => A.play(k, 1))); }
+  for (const lv of [1, 2, 3, 4]) for (const layer of ['menu', 'puzzle', 'boss', 'film']) out[`music ${lv} ${layer}`] = measure((await render(14, A => { A.setScene({ level: lv, layer }); A.startMusic('calm'); })).subarray(RATE * 5));
+  for (const lv of [0, 2]) out['race ' + lv] = measure((await render(8, A => A.startRace(lv))).subarray(RATE));
+  out['engine full'] = measure(await render(4, A => { A.engine(true); A.engineSet(1, 60, false); })); out['engine boost'] = measure(await render(4, A => { A.engine(true); A.engineSet(1, 90, true); }));
+  out['busy boss'] = measure(await render(9, A => { A.setScene({ level: 3, layer: 'boss' }); A.startMusic('calm'); for (const k of ['bump', 'weld', 'boost', 'win', 'rock']) A.play(k, 1); A.engine(true); A.engineSet(1, 90, true); }));
+  document.getElementById('t').innerHTML = '<tr><th>sound<th>peak<th>loud<th>laptop</tr>' + Object.keys(out).map(k => { const o = out[k]; return `<tr class="${o.peak > 0.98 ? 'bad' : ''}"><td>${k}<td>${o.peak}<td>${o.loud}<td>${o.laptop}</tr>`; }).join('');
+  document.getElementById('s').textContent = 'Done.'; window.done = true;
+})();
+</script></body></html>

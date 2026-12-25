@@ -21,6 +21,8 @@
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } };
   function freshSave() { return { started: false, level: 1, unlocked: 1, stats: { thrusters: 1, tractor: 1, scanner: 1, comms: 1 }, xp: 0, plevel: 1, bg: null, flags: {}, done: {}, notes: {}, quiz: {}, tips: {}, seen: {}, finished: false }; }
   let save = Object.assign(freshSave(), load(SAVE_KEY) || {});
+  // A level opens once the boss before it is beaten (this also opens Level 4 for saves from before it existed).
+  Wd.levels.forEach((l, i) => { if (i < Wd.levels.length - 1 && save.done[l.boss] && save.seen['l' + l.id + '_end']) save.unlocked = Math.max(save.unlocked, l.id + 1); });
   K.ensure(save);   // campaign state; old saves are migrated from what they had done
   const persist = () => store(SAVE_KEY, save);
   const settings = Object.assign({ sfx: 0.8, music: 0.5, muted: false, assist: true, reduce: false, large: false, quality: 'high', tips: true, voices: true }, load(SET_KEY) || {});
@@ -77,6 +79,7 @@
   }
   /* Say a line out loud with a talking portrait in `root`. Music ducks while anyone talks. */
   function speak(root, who, text, onEnd) {
+    H3.feel(SG.Feelings.of(text));
     V.say(who, text, {
       start: () => { V.animateMouth(root, true); H3.talking(true); A.setMusic(settings.music * 0.35); },
       word: () => { V.word(root); H3.word(); },
@@ -111,7 +114,7 @@
     const t0 = performance.now();
     try {
       L.status = 'Waking the Ark'; L.progress = 0.05;
-      const fonts = (document.fonts && document.fonts.load) ? Promise.race([Promise.all([document.fonts.load('700 16px "Chakra Petch"'), document.fonts.load('500 14px "IBM Plex Sans"'), document.fonts.load('500 12px "IBM Plex Mono"')]), wait(2500)]).catch(() => {}) : Promise.resolve();
+      const fonts = (document.fonts && document.fonts.load) ? Promise.race([Promise.all([document.fonts.load('400 16px Jost'), document.fonts.load('600 14px Jost')]), wait(2500)]).catch(() => {}) : Promise.resolve();
       if (!window.THREE) { let err = null; for (const u of THREE_URLS) { try { await loadScript(u); err = null; break; } catch (e) { err = e; } } if (err || !window.THREE) throw err || new Error('three.js missing'); }
       L.progress = 0.35; await fonts; L.progress = 0.45;
       L.status = 'Painting the oceans'; await wait(30);
@@ -150,7 +153,7 @@
     const can = save.started;
     if (can) items.push(['continue', 'Continue', `Level ${save.level}: ${Wd.levels[save.level - 1].title} · ${countHome()}/28 pieces home`, true]);
     items.push(['new', 'New game', 'Start the Mender program', !can]);
-    items.push(['levels', 'Levels', 'Jump to any of the three levels']);
+    items.push(['levels', 'Levels', 'Jump to any of the four levels']);
     items.push(['howto', 'How to play', 'Controls for every kind of puzzle']);
     items.push(['notes', 'Field notes', `The real science (${Object.keys(save.notes).length}/${Object.keys(C.notes).length} unlocked)`]);
     items.push(['options', 'Options', 'Sound, motion, text size']);
@@ -214,7 +217,7 @@
     });
   }
   function levelStrip(cur) {
-    return `<div class="lvstrip">${Wd.levels.map((l, i) => { const st = i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''; return `<span class="${st}"><i>${st === 'done' ? '✓' : i + 1}</i><em>${esc(l.title)}</em></span>`; }).join('<b></b>')}<b></b><span><i>4</i><em>The Core</em></span></div>`;
+    return `<div class="lvstrip">${Wd.levels.map((l, i) => { const st = i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''; return `<span class="${st}"><i>${st === 'done' ? '✓' : i + 1}</i><em>${esc(l.title)}</em></span>`; }).join('<b></b>')}</div>`;
   }
   /* Start a level: title card, a voiced briefing, then straight into its first puzzle. */
   function startLevel(n) {
@@ -228,20 +231,21 @@
   }
   function levelCard(n, done) {
     const lv = Wd.levels[n - 1], el = $('#chapter-card');
-    el.innerHTML = `<small>Level ${n}</small><h2>${esc(lv.title)}</h2><p>${esc(lv.blurb)}</p><p class="lvskill">${lv.puzzles.length} puzzles + 1 bonus · ${esc(lv.where)}</p>${levelStrip(n)}`;
+    el.innerHTML = `<small>Level ${n}</small><h2>${esc(lv.title)}</h2><p>${esc(lv.blurb)}</p><p class="lvskill">${lv.puzzles.length} puzzles${lv.bonus ? ' + 1 bonus' : ''} · ${esc(lv.where)}</p>${levelStrip(n)}`;
     el.classList.remove('hidden', 'out'); A.play('whoosh');
     G.cardA = setTimeout(() => el.classList.add('out'), 3300);
     G.cardB = setTimeout(() => { el.classList.add('hidden'); done(); }, 3900);
   }
 
   /* ================= THE LEVEL MAP ================= */
-  const TYPE_ICON = { mend: '◈', flight: '➤', scan: '◎', beacon: '✺', slide: '⇄', relay: '⌁', mirror: '◩', fit: '▦', talk: '✦' };
-  const TYPE_NAME = { mend: 'Mending', flight: 'Flying', scan: 'Scanning', beacon: 'Gravity', slide: 'Sliding', relay: 'Signal', mirror: 'Light', fit: 'Jigsaw', talk: 'Conversation' };
+  const TYPE_ICON = C.icons;
+  const TYPE_NAME = { mend: 'Mending', flight: 'Flying', scan: 'Scanning', beacon: 'Gravity', slide: 'Sliding', relay: 'Signal', mirror: 'Light', fit: 'Jigsaw', talk: 'Conversation', dynamo: 'The core' };
   function countHome() { return Object.keys(save.done).length; }
   function refreshEarth(animate) {
     const st = new Array(Wd.pieceCount).fill(0);
     for (const id in save.done) { const i = pieceIndex(id); if (i >= 0) st[i] = save.done[id].skipped ? 2 : 1; }
     S.earthPieces(st, animate);
+    S.magnet(!!save.done.dynamo && !G.pz, animate === false);
     if (S.arkStatus) S.arkStatus(K.status(save));
   }
   const isDone = id => !!save.done[id];
@@ -273,16 +277,16 @@
     $('#map-kicker').innerHTML = `Level ${n} · ${esc(lv.where)}` + (save.unlocked > 1 ? ' · ' + Wd.levels.slice(0, save.unlocked).map(l => `<button class="lvtab ${l.id === n ? 'on' : ''}" data-lv="${l.id}">${l.id}</button>`).join('') : '');
     $('#map-title').textContent = lv.title; $('#map-blurb').textContent = lv.blurb;
     const nxt = nextPuzzle(n);
-    $('#map-list').innerHTML = lvList(n).concat([lv.bonus]).map(id => {
+    $('#map-list').innerHTML = lvList(n).concat(lv.bonus ? [lv.bonus] : []).map(id => {
       const p = PZ[id], ok = unlockedIn(n, id), d = save.done[id], why = K.lockedWhy(save, id), late = K.isDeferred(save, id);
       const need = p.needs ? Object.keys(p.needs).map(k => `${C.stats[k].name} ${p.needs[k]}`).join(', ') : '';
-      const sub = !ok ? (why || (p.bonus ? `Bonus · needs ${need}` : p.boss ? 'Finish the other six to unlock' : late ? 'Storm: opens after your first island' : 'Locked')) : `${TYPE_NAME[p.type]}${p.boss ? ' · boss' : p.bonus ? ' · bonus' : ''}${late && !d ? ' · route reopened' : ''}${d && d.skipped ? ' · skipped' : ''}`;
+      const sub = !ok ? (why || (p.bonus ? `Bonus · needs ${need}` : p.boss ? `Finish the other ${['', 'one', 'two', 'three', 'four', 'five', 'six'][lv.puzzles.length - 1]} to unlock` : late ? 'Storm: opens after your first island' : 'Locked')) : `${TYPE_NAME[p.type]}${p.boss ? ' · boss' : p.bonus ? ' · bonus' : ''}${late && !d ? ' · route reopened' : ''}${d && d.skipped ? ' · skipped' : ''}`;
       const fresh = G.freshHome === id;
-      return `<li><button class="node ${p.boss ? 'boss' : ''} ${p.bonus ? 'bonus' : ''} ${id === nxt ? 'next' : ''} ${fresh ? 'fresh' : ''}" data-id="${id}" ${ok ? '' : 'disabled'}><span class="ic">${ok ? TYPE_ICON[p.type] : '🔒'}</span><span><b>${esc(p.name)}<span class="tag ${p.kind}">${esc(p.kind)}</span></b><small>${fresh ? 'Just came home' : esc(sub)}</small></span>${d ? stars(d.stars || 0) : ''}</button></li>`;
+      return `<li><button class="node ${p.boss ? 'boss' : ''} ${p.bonus ? 'bonus' : ''} ${id === nxt ? 'next' : ''} ${fresh ? 'fresh' : ''}" data-id="${id}" ${ok ? '' : 'disabled'}><span class="ic">${ok ? TYPE_ICON[p.type] : C.icons.lock}</span><span><b>${esc(p.name)}<span class="tag ${p.kind}">${esc(p.kind)}</span></b><small>${fresh ? 'Just came home' : esc(sub)}</small></span>${d ? stars(d.stars || 0) : ''}</button></li>`;
     }).join('');
     $('#map-list').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { A.play('ui'); startPuzzle(b.dataset.id); });
     mapPins(n, nxt);
-    const play = $('#m-play'); play.classList.toggle('hidden', !nxt); if (nxt) { play.textContent = `▶ Play next: ${PZ[nxt].name}`; play.onclick = () => { A.play('ui'); startPuzzle(nxt); }; }
+    const play = $('#m-play'); play.classList.toggle('hidden', !nxt); if (nxt) { play.textContent = `Play ${PZ[nxt].name}`; play.onclick = () => { A.play('ui'); startPuzzle(nxt); }; }
     $('#map-kicker').querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { A.play('ui'); G.mapLevel = +b.dataset.lv; buildMap(); });
     const lvXP = C.levels[save.plevel - 1] || 0, nx = C.levels[save.plevel] || lvXP + 1, frac = save.plevel >= C.levels.length ? 1 : (save.xp - lvXP) / (nx - lvXP);
     $('#pilot-card').innerHTML = `<b>Wren · pilot level ${save.plevel}</b><span class="dim">${save.xp} XP</span><div class="xpbar"><i style="width:${Math.round(clamp(frac, 0, 1) * 100)}%"></i></div><div class="skills">${C.statOrder.map(k => `<span>${esc(C.stats[k].name)} ${pips(save.stats[k], C.stats[k].color)}</span>`).join('')}</div>`;
@@ -373,7 +377,7 @@
       board.innerHTML = `${o1 ? `<div class="decided" style="--c:${K.depts[o1.dept].color}"><small>Council decision</small><b>${esc(o1.label)}</b><span>${esc(o1.toolShort)} · ${esc(K.depts[o1.dept].name)} first${camp.legacy ? ' · carried over from your earlier log' : ''}</span></div>` : ''}
         ${nxt ? `<div class="next-mission"><p class="kicker">Next mission${K.isDeferred(save, nxt) ? ' · route reopened' : ''}</p><h3>${esc(p.name)}</h3><p>${esc(v.brief)}</p>
           ${v.intro ? `<div class="crew-say" style="--c:${(C.people[v.intro[0]] || {}).color}"><b>${esc((C.people[v.intro[0]] || {}).name || '')}</b><p>“${esc(v.intro[1])}”</p></div>` : ''}
-          <button class="btn go" id="ark-launch">Launch: ${esc(p.name)} ▸</button></div>`
+          <button class="btn go" id="ark-launch">Launch: ${esc(p.name)}</button></div>`
         : `<div class="next-mission"><p class="kicker">Level ${lvl}</p><h3>${save.unlocked > lvl ? 'This level is done' : 'Pick a mission on the globe'}</h3><p class="dim">Open the globe map to replay puzzles or chase stars.</p></div>`}
         <div class="ark-log"><h4>Ship’s log</h4><ul>${camp.log.slice(-4).reverse().map(l => `<li>${esc(l.text)}</li>`).join('') || '<li class="dim">Nothing yet.</li>'}</ul></div>`;
       const go = $('#ark-launch'); if (go) go.onclick = () => { A.play('ui'); startPuzzle(nxt); };
@@ -411,7 +415,7 @@
   /* Pins on the globe for this level's puzzles. Pointing at a list entry turns the globe to
    * its pin and labels it; the piece that just came home is marked until you start another. */
   function mapPins(n, nxt) {
-    const lv = Wd.levels[n - 1], ids = lvList(n).concat([lv.bonus]);
+    const lv = Wd.levels[n - 1], ids = lvList(n).concat(lv.bonus ? [lv.bonus] : []);
     S.mapPins(ids.map(id => Object.assign(pinFor(id), { state: G.freshHome === id ? 'fresh' : isDone(id) ? 'done' : id === nxt ? 'next' : unlockedIn(n, id) ? 'open' : 'locked' })));
     if (G.freshHome && ids.includes(G.freshHome)) { S.pinFresh(G.freshHome); S.earthHighlight(pieceIndex(G.freshHome)); }
     const rest = G.freshHome && ids.includes(G.freshHome) ? G.freshHome : nxt;
@@ -474,8 +478,9 @@
     $('#labels').innerHTML = ''; G.labels = {};
     const ot = $('#obj-target'); if (ot) ot.classList.add('hidden');
     $('#b-undo').classList.remove('pulse'); $('#b-rot').classList.remove('pull');
-    S.clear(); S.snapCamera();
-    ({ mend: startMend, flight: startFlight, scan: startFlight, beacon: startBeacon, slide: startSlide, relay: startRelay, mirror: startMirror, fit: startFit, talk: startTalk })[def.type](def);
+    $('#toasts').innerHTML = '';
+    S.clear(); S.snapCamera(); S.magnet(false, true);
+    ({ mend: startMend, flight: startFlight, scan: startFlight, beacon: startBeacon, slide: startSlide, relay: startRelay, mirror: startMirror, fit: startFit, talk: startTalk, dynamo: startDynamo })[def.type](def);
     starLine();
     // A character tells you what to do. Flying puzzles wait until you touch a control.
     if (def.intro && def.type !== 'talk') { G.pz.waiting = def.type === 'flight' || def.type === 'scan'; briefing(def.intro[0], def.intro[1]); }
@@ -488,6 +493,7 @@
     if (isTouch() || def.type === 'talk') return '';
     if (def.sling) return k('E', 'let go');
     if (def.type === 'flight' || def.type === 'scan') return k('↑', 'thrust') + k('← →', 'turn') + k('↓', 'brake') + (def.goal && (def.goal.kind === 'touch' || def.goal.kind === 'reach') ? '' : k('E', 'clamp / let go')) + k('Tab', 'zoom');
+    if (def.type === 'dynamo') return k('↑ ↓', 'pick a ring') + k('← →', 'turn it') + k('Drag', 'a ring') + k('Z', 'undo') + k('H', 'hint');
     if (def.type === 'beacon') return k('Click', 'a pad') + k('Enter', 'launch') + k('H', 'hint');
     return (def.type === 'mend' || def.type === 'slide' ? k('Arrows', 'move') : k('Click', def.type === 'mirror' ? 'a mirror' : def.type === 'relay' ? 'a link' : 'a piece')) + ((def.type === 'mend' || def.type === 'slide') && !def.noPull ? k('E', 'push / pull') : '') + (def.id === 'hidden' ? k('C', 'scan') : '') + k('Z', 'undo') + k('R', 'restart') + k('H', 'hint');
   }
@@ -509,7 +515,7 @@
     else if (s.mistakes) t = '★★★ for no wrong answers';
     else if (s.launches) t = '★★★ on your first launch';
     else if (s.tries) t = '★★★ on your first throw';
-    else if (z.par !== undefined) t = `★★★ in ${z.par} ${z.unit || 'moves'} or fewer`;
+    else if (z.par !== undefined) t = `★★★ in ${z.star || z.par} ${z.unit || 'moves'} or fewer`;
     else if (d.type === 'fit') t = '★★★ with no wrong placements';
     $('#obj-stars').innerHTML = `<span class="g">${esc(t)}</span>`;
   }
@@ -522,7 +528,7 @@
     if (s.launches) return clamp(4 - z.launches, 1, 3);
     if (s.tries) return clamp(4 - z.fails - 1, 1, 3);
     if (d.type === 'fit') return z.mistakes === 0 ? 3 : z.mistakes <= 2 ? 2 : 1;
-    if (z.par !== undefined) return z.moves <= z.par ? 3 : z.moves <= z.par + Math.max(2, Math.ceil(z.par * 0.5)) ? 2 : 1;
+    if (z.par !== undefined) { const p = z.star || z.par; return z.moves <= p ? 3 : z.moves <= p + Math.max(2, Math.ceil(p * 0.5)) ? 2 : 1; }
     return 3;
   }
   function showHint() {
@@ -531,6 +537,7 @@
     if (z.school) { showTipBox('Flying lesson', schoolStep()[2], 9000); return; }
     if (z.type === 'mend') { mendHint(); return; }
     if (z.type === 'slide') { slideHint(); return; }
+    if (hook('hint')) return;
     const H = z.def.hints || []; if (!H.length) return;
     const k = Math.min(z.hintIdx, H.length - 1);
     showTipBox(`Hint ${k + 1} of ${H.length}`, H[k], 16000); A.play('ui');
@@ -602,7 +609,7 @@
         ${paintNews(z.starsBefore)}
         ${z.react ? `<div class="crew-say" style="--c:${(C.people[z.react[0]] || {}).color}"><b>${esc((C.people[z.react[0]] || {}).name || '')}</b><p>“${esc(z.react[1])}”</p></div>` : ''}
         ${note ? `<div class="note"><b>Field note: ${esc(note.title)}</b><p>${esc(note.text)}</p>${quizHtml(def.note)}</div>` : ''}
-        <div class="row"><button class="btn go" id="w-next">${PZ[id].boss ? 'Finish the level ▸' : 'Next puzzle ▸'}</button><button class="btn" id="w-ark">The Ark</button><button class="btn" id="w-map">Map</button>${st < 3 ? '<button class="btn" id="w-retry">Try for 3 stars</button>' : ''}</div>`, { noClose: true, cls: 'results-modal' });
+        <div class="row"><button class="btn go" id="w-next">${PZ[id].boss ? 'Finish the level' : 'Next puzzle'}</button><button class="btn" id="w-ark">The Ark</button><button class="btn" id="w-map">Map</button>${st < 3 ? '<button class="btn" id="w-retry">Try for 3 stars</button>' : ''}</div>`, { noClose: true, cls: 'results-modal' });
     bindQuiz(m); cardSparks(m, st);
     // Behind the card: the globe, with the piece already home.
     MV.close(); S.clear(); S.ship({ visible: false }); G.showEarth = true; refreshEarth(false);
@@ -745,7 +752,7 @@
     if (s.tries) return `${z.fails + 1} throw${z.fails ? 's' : ''}`;
     if (d.type === 'fit') return z.mistakes ? `${z.mistakes} wrong placement${z.mistakes > 1 ? 's' : ''}` : 'No wrong placements';
     if (z.par === 0) return z.moves ? `${z.moves} ${z.moves === 1 ? 'hit' : z.unit} (★★★ for none)` : `No ${z.unit}`;
-    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || z.type === 'beacon' ? '★★★ in' : 'best possible'} ${z.par}`;
+    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || z.type === 'beacon' || z.type === 'dynamo' ? '★★★ in' : 'best possible'} ${z.par}`;
     return '';
   }
   /* After a puzzle: level ups, then the map, or the end of the level. */
@@ -755,20 +762,21 @@
     checkLevel(() => {
       if (p.boss && !save.seen['l' + lv.id + '_end']) {
         save.seen['l' + lv.id + '_end'] = true;
-        if (lv.id < 3) { save.unlocked = Math.max(save.unlocked, lv.id + 1); save.level = Math.max(save.level, lv.id + 1); }
+        if (lv.id < Wd.levels.length) { save.unlocked = Math.max(save.unlocked, lv.id + 1); save.level = Math.max(save.level, lv.id + 1); }
         persist();
         hideAll(); G.scene = 'story'; S.clear(); refreshEarth(true);
         playCutscene(lv.end, () => levelComplete(lv.id));
-      } else if (mode === 'ark' || (mode === 'next' && K.pending(save, p.level))) toArk();
+      } else if (save.finished && countHome() >= Wd.pieceCount && !save.seen.whole) showEnding();
+      else if (mode === 'ark' || (mode === 'next' && K.pending(save, p.level))) toArk();
       else if (mode === 'next' && nextPuzzle(p.level)) startPuzzle(nextPuzzle(p.level));
       else toMap(p.level);
     });
   }
   function levelComplete(n) {
-    const lv = Wd.levels[n - 1], ids = lv.puzzles.concat([lv.bonus]);
+    const lv = Wd.levels[n - 1], ids = lv.all;
     const got = ids.reduce((a, id) => a + ((save.done[id] && save.done[id].stars) || 0), 0);
     const solved = ids.filter(id => save.done[id] && !save.done[id].skipped).length;
-    if (n >= 3) { save.finished = true; persist(); showEnding(); return; }
+    if (n >= Wd.levels.length) { save.finished = true; persist(); showEnding(); return; }
     const nx = Wd.levels[n];
     const m = openModal(`<p class="kicker">Level ${n} complete</p><h2>${esc(lv.title)}</h2>${levelStrip(n + 1)}
       <div class="lvsum"><div><small>Puzzles solved</small><b>${solved} of ${ids.length}</b><span>${ids.length - solved ? (ids.length - solved) + ' left to try' : 'all of them'}</span></div>
@@ -780,20 +788,23 @@
     m.querySelector('#lv-next').onclick = () => { A.play('ui'); closeModal(true); startLevel(n + 1); };
     m.querySelector('#lv-stay').onclick = () => { A.play('ui'); closeModal(true); toMap(n); };
   }
+  /* Earth's last piece is home and its core is turning. If any piece is still missing, say which. */
   function showEnding() {
-    hideAll(); G.scene = 'ending'; S.clear(); refreshEarth(true);
+    hideAll(); G.scene = 'ending'; S.clear(); A.setScene({ level: 4, layer: 'menu' }); S.skyMood(4); refreshEarth(true);
     A.stopRace(); A.startMusic('title'); A.play('win');
-    const total = Wd.order.reduce((a, id) => a + ((save.done[id] && save.done[id].stars) || 0), 0);
+    const total = totalStars(), max = Wd.order.length * 3, missing = Wd.order.filter(id => !save.done[id]), patched = Wd.order.filter(id => save.done[id] && save.done[id].skipped), whole = !missing.length;
+    if (whole) { save.seen.whole = true; persist(); }
+    const names = missing.map(id => PZ[id].name), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
     const el = $('#ending');
-    el.innerHTML = `<div class="end-wrap"><p class="kicker">End of Level 3</p><h2>Earth is almost whole</h2>
+    el.innerHTML = `<div class="end-wrap"><p class="kicker">${whole ? 'Every piece is home' : 'The core is turning'}</p><h2>${whole ? 'Welcome home, Wren' : 'Earth is alive again'}</h2>
       <p style="animation-delay:.4s"><span class="big-earth">${countHome()}/28</span> pieces home.</p>
-      <p style="animation-delay:1.1s">The shell is back together, but the core has gone quiet. Without it, Earth has no magnetic field to keep its new air.</p>
-      <p style="animation-delay:1.8s"><b>Level 4: The Core</b> is the final level: restart the heart of the world.</p>
-      <div class="end-cols" style="animation-delay:2.4s"><div><h3>Your pilot</h3><p>Level ${save.plevel} · ${save.xp} XP · ${total} of 72 stars</p>${C.statOrder.map(k => `<p>${esc(C.stats[k].name)} ${pips(save.stats[k], C.stats[k].color)}</p>`).join('')}</div>
-      <div><h3>Field notes</h3><p>${Object.keys(save.notes).length} of ${Object.keys(C.notes).length} unlocked</p><p class="dim">Replay puzzles for three stars, find the bonus pieces, and answer every quick check.</p></div></div>
-      <div class="row" style="animation-delay:2.8s"><button class="btn go" id="e-map">Back to the map</button><button class="btn" id="e-title">Title</button></div></div>`;
+      <p style="animation-delay:1.1s">The iron is moving, so the magnetic field is back. It’s catching the solar wind before it reaches the air. Those green lights over the poles are the proof.</p>
+      ${whole ? '<p style="animation-delay:1.8s">The Ark is coming down next week. Pip has asked for the window seat.</p>' : `<p style="animation-delay:1.8s">${missing.length === 1 ? 'One piece is' : missing.length + ' pieces are'} still out there: <b>${esc(list)}</b>. ${missing.length === 1 ? 'Bring it back' : 'Bring them back'} to make Earth whole.</p>`}
+      <div class="end-cols" style="animation-delay:2.4s"><div><h3>Your pilot</h3><p>Level ${save.plevel} · ${save.xp} XP · ${total} of ${max} stars</p>${C.statOrder.map(k => `<p>${esc(C.stats[k].name)} ${pips(save.stats[k], C.stats[k].color)}</p>`).join('')}</div>
+      <div><h3>Field notes</h3><p>${Object.keys(save.notes).length} of ${Object.keys(C.notes).length} unlocked</p><p class="dim">${patched.length ? `${patched.length} ${patched.length === 1 ? 'piece is' : 'pieces are'} patched in grey. Solve ${patched.length === 1 ? 'it' : 'them'} to bring the real one${patched.length === 1 ? '' : 's'} home.` : total === max ? 'Three stars on every puzzle. There’s nothing left to teach you.' : 'Replay any puzzle for three stars.'}</p></div></div>
+      <div class="row" style="animation-delay:2.8s"><button class="btn go" id="e-map">${whole ? 'Back to the map' : 'Find the missing ' + (missing.length === 1 ? 'piece' : 'pieces')}</button><button class="btn" id="e-title">Title</button></div></div>`;
     el.classList.remove('hidden');
-    $('#e-map').onclick = () => { A.play('ui'); toMap(3); };
+    $('#e-map').onclick = () => { A.play('ui'); toMap(whole ? 4 : PZ[missing[0]].level); };
     $('#e-title').onclick = () => { A.play('ui'); toTitle(); };
   }
 
@@ -831,7 +842,7 @@
     el.querySelector('.who').innerHTML = `<b style="color:${who.color}">${esc(who.name)}</b><span>${esc(who.role)}</span>`;
     D.full = ln.text; D.shown = settings.reduce ? ln.text.length : 0; D.typing = !settings.reduce; D.acc = 0;
     el.querySelector('.text').textContent = settings.reduce ? ln.text : '';
-    el.querySelector('.choices').innerHTML = ''; el.querySelector('.next').classList.add('hidden'); el.querySelector('.next').textContent = 'Space / click to continue ▸';
+    el.querySelector('.choices').innerHTML = ''; el.querySelector('.next').classList.add('hidden'); el.querySelector('.next').textContent = 'Space / click to continue';
     speak(el.querySelector('.portrait'), ln.who, ln.text);
     if (!D.typing) renderChoices();
   }
@@ -893,6 +904,8 @@
     },
     lv1: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 380, yaw: 0.3 + t * 0.05, pitch: 0.3, fov: 46, ease: 1.2 }, dt),
     lv2: (t, dt) => S.camOrbit({ x: MOON.x, z: MOON.z, dist: 160, yaw: 0.02 + t * 0.05, pitch: 0.22, fov: 48, ease: 1.2 }, dt),
+    lv4: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 300 - Math.min(t, 8) * 7, yaw: 2.4 + t * 0.05, pitch: 0.1, fov: 48, ease: 1.2 }, dt),
+    alive: (t, dt) => S.camOrbit({ x: 0, z: 0, dist: 330 + Math.min(t, 7) * 9, yaw: 0.9 + t * 0.06, pitch: 0.62 - Math.min(t, 7) * 0.03, fov: 50, ease: 1.2 }, dt),
     lv3: (t, dt) => S.camOrbit({ x: PALLAS.x + 60, z: PALLAS.z - 60, dist: 240, yaw: 0.2 + t * 0.04, pitch: 0.2, fov: 50, ease: 1.2 }, dt),
   };
   /* A puzzle's film: { lines, shots, start(X), stop(X) } in films.js. lines may be a function of the save. */
@@ -929,7 +942,7 @@
     el.querySelector('.who').innerHTML = `<b style="color:${who.color}">${esc(who.name)}</b><span>${esc(who.role)}</span>`;
     el.querySelector('.text').textContent = ln.text;
     el.querySelector('.choices').innerHTML = '';
-    el.querySelector('.next').classList.remove('hidden'); el.querySelector('.next').textContent = c.i < c.lines.length - 1 ? 'Click or Space ▸' : 'Click or Space to continue ▸';
+    el.querySelector('.next').classList.remove('hidden'); el.querySelector('.next').textContent = c.i < c.lines.length - 1 ? 'Click or Space' : 'Click or Space to continue';
     speak(el.querySelector('.portrait'), ln.who, ln.text, () => { if (G.cut === c && c.lines[c.i] === ln) c.wait = Math.max(0.9, readTime(ln.text) - c.t); });
   }
   /* Seconds a line stays up at least. If a computer's speech fails, lines end at once: people still need to read them. */
@@ -971,8 +984,8 @@
   function briefingClosed() { const k = G.tipAfterBrief; G.tipAfterBrief = null; if (k && G.pz && !G.pz.done) tip(k); }
   /* What starts a flying puzzle, by name. */
   function startText(def) {
-    if (def.sling) return isTouch() ? 'Tap E to start the arm ▸' : 'Press E to start the arm ▸';
-    return isTouch() ? 'Tap THRUST to start ▸' : 'Press ↑ to start · ← → turn · ↓ brake';
+    if (def.sling) return isTouch() ? 'Tap E to start the arm' : 'Press E to start the arm';
+    return isTouch() ? 'Tap THRUST to start' : 'Press ↑ to start · ← → turn · ↓ brake';
   }
   function stepBriefing(dt) {
     const b = G.brief; if (!b) return;
@@ -1289,13 +1302,14 @@
     openModal(`<h2>How to play</h2>
       <p>Earth broke into 28 pieces. Every piece you bring home is a puzzle. Solve puzzles to earn stars and XP, level up your pilot, and pick skills that open new ways through.</p>
       <div class="how">
-        <div><h3>◈ Mending puzzles</h3><p>Arrow keys or WASD (or click a cell in line with your tug): you drift until something stops you. Hit a piece and it drifts on. Pieces weld when their coastlines line up. <kbd>E</kbd> switches the tractor between PUSH (cyan) and PULL (amber). Point at a direction to preview the move. <kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint from where you are.</p>${G.pz ? '' : '<button class="btn" id="how-train">Replay flight school</button>'}</div>
-        <div><h3>➤ Flying puzzles</h3><p><kbd>W</kbd>/<kbd>↑</kbd> thrust · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> turn · <kbd>S</kbd>/<kbd>↓</kbd> retro thrusters · <kbd>E</kbd> clamp, let go or scan · <kbd>Tab</kbd> zoom out. No brakes in space: to stop, push the other way. The dotted line shows where you’ll drift.</p>${G.pz ? '' : '<button class="btn" id="how-fly">Replay flying lesson</button>'}</div>
-        <div><h3>⇄ Sliding puzzles</h3><p>Arrow keys or WASD (or click a cell in line): your tug slides until something stops it, and a chunk you hit slides on. Get every chunk into a glowing clamp. <kbd>E</kbd> switches between PUSH and PULL. <kbd>Z</kbd> undo · <kbd>R</kbd> reset.</p></div>
-        <div><h3>⌁ Signal and ◩ light puzzles</h3><p>Click a link to turn it, or a mirror to flip it (keyboard: arrows and <kbd>Space</kbd>). Fewer moves earn more stars.</p></div>
-        <div><h3>▦ Jigsaw</h3><p>Click a piece, turn it with <kbd>Q</kbd>/<kbd>E</kbd> or right-click, and click the map to place it. Land must sit on land and ocean on ocean.</p></div>
-        <div><h3>✺ Gravity puzzles</h3><p>Click pads to place gravity beacons, check the preview line, then Launch.</p></div>
-        <div><h3>✦ Conversations</h3><p>Talk to people, gather clues, then work out the answer. Mouse, or arrow keys and <kbd>Enter</kbd>. Wrong answers cost stars. Skills help, but you never need them.</p></div>
+        <div><h3>Mending puzzles</h3><p>Arrow keys or WASD (or click a cell in line with your tug): you drift until something stops you. Hit a piece and it drifts on. Pieces weld when their coastlines line up. <kbd>E</kbd> switches the tractor between PUSH (cyan) and PULL (amber). Point at a direction to preview the move. <kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint from where you are.</p>${G.pz ? '' : '<button class="btn" id="how-train">Replay flight school</button>'}</div>
+        <div><h3>Flying puzzles</h3><p><kbd>W</kbd>/<kbd>↑</kbd> thrust · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> turn · <kbd>S</kbd>/<kbd>↓</kbd> retro thrusters · <kbd>E</kbd> clamp, let go or scan · <kbd>Tab</kbd> zoom out. No brakes in space: to stop, push the other way. The dotted line shows where you’ll drift.</p>${G.pz ? '' : '<button class="btn" id="how-fly">Replay flying lesson</button>'}</div>
+        <div><h3>Sliding puzzles</h3><p>Arrow keys or WASD (or click a cell in line): your tug slides until something stops it, and a chunk you hit slides on. Get every chunk into a glowing clamp. <kbd>E</kbd> switches between PUSH and PULL. <kbd>Z</kbd> undo · <kbd>R</kbd> reset.</p></div>
+        <div><h3>Signal and light puzzles</h3><p>Click a link to turn it, or a mirror to flip it (keyboard: arrows and <kbd>Space</kbd>). Fewer moves earn more stars.</p></div>
+        <div><h3>Jigsaw</h3><p>Click a piece, turn it with <kbd>Q</kbd>/<kbd>E</kbd> or right-click, and click the map to place it. Land must sit on land and ocean on ocean.</p></div>
+        <div><h3>Gravity puzzles</h3><p>Click pads to place gravity beacons, check the preview line, then Launch.</p></div>
+        <div><h3>The core</h3><p>Turn rings of iron so current can flow from the middle to the lamps. Drag a ring, or pick one with <kbd>↑</kbd> <kbd>↓</kbd> and turn it with <kbd>←</kbd> <kbd>→</kbd>.</p></div>
+        <div><h3>Conversations</h3><p>Talk to people, gather clues, then work out the answer. Mouse, or arrow keys and <kbd>Enter</kbd>. Wrong answers cost stars. Skills help, but you never need them.</p></div>
         <div><h3>Stuck?</h3><p><kbd>H</kbd> shows a hint. Every failed try shows the next one. After a couple of tries you can skip a puzzle and come back later. <kbd>Esc</kbd> pauses.</p></div>
       </div>`, { cls: 'wide', onClose: after });
     const tb = $('#how-train'); if (tb) tb.onclick = () => { A.play('ui'); closeModal(true); hideAll(); startTraining(null); };
@@ -1329,17 +1343,17 @@
       <p>Pieces of Home is a deep-space puzzle RPG. Every force in the flying puzzles is real Newtonian physics, simulated 120 times a second.</p>
       <h3>How it’s built</h3>
       <ul class="tech">
-        <li><b>Four puzzle engines</b> (boards.js): zero-g sliding with momentum transfer, signal relays, light beams and a continent jigsaw. Each has a solver that finds the fewest moves, which sets the three-star target.</li>
+        <li><b>Six puzzle engines</b> (mend.js, boards.js, dynamo.js): knocking and welding islands, zero-g sliding, signal relays, light beams, a continent jigsaw and the core’s turning rings. Each has a solver that finds the fewest moves, which sets the three-star target.</li>
         <li><b>Physics</b> (physics.js, flight.js): a fixed 1/120 s step, inverse-square gravity, tethers that pull only when taut, momentum-sharing collisions, slingshots and solar flares.</li>
         <li><b>The broken Earth</b> (scene.js): an icosphere split into 28 pieces with rocky edges, around a glowing core. Every texture is painted in code. No image files.</li>
         <li><b>Sound</b>: synthesized live with the Web Audio API. No audio files.</li>
         <li><b>Testing</b>: tools/verify.js solves every puzzle with the real rules: searches for the grid puzzles, an autopilot for the flying ones.</li>
       </ul>
-      <h3>Credits</h3><p class="dim">Design, story, code, models, textures, music and sound: original work, generated in code. three.js r128 (MIT License). Fonts: Chakra Petch, IBM Plex Sans and IBM Plex Mono (SIL Open Font License).</p>`, { cls: 'wide' });
+      <h3>Credits</h3><p class="dim">Design, story, code, models, textures, music and sound: original work, generated in code. three.js r128 (MIT License). Font: Jost (SIL Open Font License).</p>`, { cls: 'wide' });
   }
   function levelsModal() {
     const m = openModal(`<h2>Levels</h2><p class="dim">Jump to any level. If your pilot is behind, you get a ready-made one with skills to match.</p>
-      <div class="chlist">${Wd.levels.map((l, i) => `<button class="chap" data-i="${i}"><small>Level ${l.id} · ${l.puzzles.length} puzzles + bonus</small><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></button>`).join('')}</div>`, { cls: 'wide' });
+      <div class="chlist">${Wd.levels.map((l, i) => `<button class="chap" data-i="${i}"><small>Level ${l.id} · ${l.puzzles.length} puzzles${l.bonus ? ' + bonus' : ''}</small><b>${esc(l.title)}</b><span>${esc(l.blurb)}</span></button>`).join('')}</div>`, { cls: 'wide' });
     m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
       const i = +b.dataset.i, preset = C.preset[i], total = o => C.statOrder.reduce((a, k) => a + o[k], 0);
       closeModal(true);
@@ -1381,6 +1395,7 @@
       else if (z.type === 'slide') stepSlide(dt);
       else if (z.type === 'relay' || z.type === 'mirror' || z.type === 'fit') stepBoard(dt);
       else if (z.type === 'talk') stepTalk(dt);
+      else if (z.type === 'dynamo') stepDynamo(dt);
       if (!z.done) z.t = z.T ? z.T.t : (z.t + dt);
     } else if (!z) {
       attract += dt;
@@ -1419,7 +1434,7 @@
   /* ================= PARTS =================
    * Each puzzle type's code lives in its own play-*.js file and gets X: everything it may use from here. */
   const X = { get save() { return save; }, on: {}, $, DIRN: ['Up', 'Right', 'Down', 'Left'], playFilm, hook, SG, P, B, M, MV, F, Wd, C, S, A, L, V, H3, K, THREE_CDN, THREE_LOCAL, THREE_URLS, esc, clamp, hyp, fmt, wait, PZ, pieceIndex, SAVE_KEY, SET_KEY, load, store, freshSave, persist, settings, saveSettings, applySettings, G, toast, showTipBox, tip, hideTip, callout, banner, setWarn, setPrompt, avatar, showPerson, speak, stars, pips, openModal, closeModal, modalOpen, isTouch, loadScript, boot, toPress, begin, buildTitleMenu, titleEarth, titleAction, confirmNew, hideTitle, toTitle, hideAll, newGame, backgroundPicker, levelStrip, startLevel, levelCard, TYPE_ICON, TYPE_NAME, countHome, refreshEarth, isDone, lvList, unlockedIn, nextPuzzle, toMap, buildMap, toArk, arkView, arkLook, shipSvg, buildArk, arkTalk, confirmCommit, scrollFresh, mapPins, briefModal, startPuzzle, keysLine, endPuzzle, restartPuzzle, starLine, earnedStars, showHint, canSkip, stepSkip, askSkip, failPuzzle, skipPuzzle, winPuzzle, showResults, pitchFor, pinFor, returnShot, mapFrame, fitDist, stepReturn, endReturn, pinLabel, placePinLabel, resultLine, afterPuzzle, levelComplete, showEnding, addXP, checkLevel, levelUpModal, openDialogue, reqOk, reqText, showLine, stepDialogue, renderChoices, goTo, choose, advanceDialogue, endDialogue, earthAll, MOON, PALLAS, SHOTS, playCutscene, nextCutLine, readTime, stepCutscene, endCutscene, briefing, endBriefing, briefingClosed, startText, stepBriefing, quizHtml, bindQuiz, notesModal, boardOpen, cpos, stepBoard, modeText, setStats, KEY, DIRKEY, readInput, pad, padEdge, readPadBoard, boardDir, boardAction, boardUndo, shown, menuRoot, menuItems, menuMove, padMenu, boardReset, canvasEl, boardCellFromEvent, arkDragEnd, togglePause, endDialogueSilently, howToModal, optionsModal, aboutModal, levelsModal, frame, step, startFlight, schoolStep, schoolWin, stepFlight, label, startBeacon, beaconPreview, toggleBeacon, launchBeacon, stepBeacon, startMend, mendMode, mendBrace, mendMove, mendUndo, mendReset, mendHint, startTraining, demoOn, demoNext, trainEnd, boardInsets, stepMend, startSlide, slideDraw, slideMove, stepSlide, slideUndo, slideCheck, slideHint, startRelay, relayDraw, relayClick, startMirror, mirrorDraw, mirrorClick, startFit, fitDraw, fitPick, fitRotate, fitPlace, fitHover, fitClick, startTalk, stepTalk };
-  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk']) part[k] = SG.Play[k](X);
+  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk', 'dynamo']) part[k] = SG.Play[k](X);
   // from play-flight.js
   function startFlight(...a) { return part.flight.startFlight(...a); }
   function schoolStep(...a) { return part.flight.schoolStep(...a); }
@@ -1469,6 +1484,10 @@
   // from play-talk.js
   function startTalk(...a) { return part.talk.startTalk(...a); }
   function stepTalk(...a) { return part.talk.stepTalk(...a); }
+
+  // from play-dynamo.js
+  function startDynamo(...a) { return part.dynamo.startDynamo(...a); }
+  function stepDynamo(...a) { return part.dynamo.stepDynamo(...a); }
 
   /* ---------- wiring ---------- */
   $('#press-start').addEventListener('click', begin);

@@ -47,6 +47,27 @@
         'Try one pad at a time and watch how the line moves. The Moon pulls too.',
         'Look at the chip the line misses. Put a beacon on the side you want the line to bend toward.'],
     },
+    /* Level 4: a shard of the core, thrown round Earth itself. One, two, then three beacons. */
+    coreshard: {
+      name: 'Heart of Iron', type: 'beacon', kind: 'Logic', at: { x: 0, z: 0 }, bodies: ['earth'], home: 'The heart of iron',
+      brief: 'Throw each shard of the core right round Earth. Place beacons to steer it through the chips and into the catcher.',
+      intro: ["reyes", "These are pieces of the core itself. Solid iron, and far too heavy to tow. So we'll throw them. Earth's gravity will swing them round, and your beacons do the steering. One beacon first, then two, then three."], aim: 'Swing each shard round Earth, through the chips, into the catcher',
+      launch: { x: -430, z: -132, vx: 36.7, vz: -10.62 }, maxBeacons: 1, beaconGM: 42000, chipR: 24, time: 34, shard: 'core', big: 2.1,
+      pads: [{ x: -286, z: 206 }, { x: -269, z: 81 }, { x: 129, z: -197 }, { x: -360, z: -7 }], chips: [{ x: 146, z: -147 }], catcher: { x: -51, z: 329, r: 34 },
+      view: { x: 0, z: 0, yaw: -PI / 2, h: 640 }, tall: { x: 0, z: 0, yaw: 0, h: 1720 },
+      stages: [
+        { title: 'One beacon' },
+        { title: 'Two beacons', say: 'Two beacons and two chips. Plan the first half of the swing, then the second.', launch: { x: -430, z: 186, vx: 38.53, vz: 9.88 }, maxBeacons: 2,
+          pads: [{ x: 57, z: -300 }, { x: -251, z: 1 }, { x: 397, z: -35 }, { x: -134, z: 277 }, { x: 260, z: 149 }, { x: -204, z: -141 }], chips: [{ x: 47, z: 220 }, { x: 203, z: -41 }], catcher: { x: -23, z: -330, r: 34 } },
+        { title: 'Three beacons', say: 'The biggest shard. Three beacons, three chips.', launch: { x: -430, z: 165, vx: 39.58, vz: 9.82 }, maxBeacons: 3,
+          pads: [{ x: -201, z: -142 }, { x: 96, z: -242 }, { x: 320, z: 170 }, { x: -224, z: 158 }, { x: -55, z: -305 }, { x: 14, z: 239 }], chips: [{ x: -87, z: 225 }, { x: 234, z: 206 }, { x: 269, z: -66 }], catcher: { x: 114, z: -330, r: 34 } },
+      ],
+      par: 5, gold: 'All three shards on the first launch', note: 'ironcore',
+      hints: ['Earth does most of the work. Put a beacon near where the line comes closest to Earth, on the side you want it to bend toward.',
+        'Fix the first miss first. Everything after a beacon changes when you move it, so work along the line from the launcher.',
+        'If the line misses by a lot, move a beacon that’s early on the path. If it only just misses, move one near the end.'],
+      solve: [[2], [1, 4], [1, 2, 4]],
+    },
     /* Three throws. w = how fast the arm turns (radians a second; minus = the other way). */
     letgo: {
       name: 'Let Go Now', type: 'flight', kind: 'Environmental', at: { x: 1550, z: -760 }, bodies: ['moon'],

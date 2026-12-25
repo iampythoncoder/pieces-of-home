@@ -22,7 +22,7 @@
     root.id = 'talk'; root.className = 'tk-' + def.scene; root.setAttribute('role', 'group'); root.setAttribute('aria-label', def.name);
     root.innerHTML = `<header class="tk-top"><div class="tk-goal"><b>${esc(def.name)}</b><span>${esc(def.aim)}</span></div>
         <div class="tk-pat" role="img"></div><button class="btn tk-hint" data-act="hint" data-f="hint">Hint</button></header>
-      <div class="tk-main"><section class="tk-say"><div class="tk-face"></div><div class="tk-words"><div class="tk-who"></div><p class="tk-text" aria-live="polite"></p><div class="tk-opts"></div><button class="tk-next hidden" data-act="next">Next ▸</button></div></section>
+      <div class="tk-main"><section class="tk-say"><div class="tk-face"></div><div class="tk-words"><div class="tk-who"></div><p class="tk-text" aria-live="polite"></p><div class="tk-opts"></div><button class="tk-next hidden" data-act="next">Next</button></div></section>
       <section class="tk-board"></section></div>`;
     $('#ui').insertBefore(root, $('#hud'));
     T = { z, def, B, root, board: root.querySelector('.tk-board'), queue: [], then: null, line: null, shown: 0, full: '', timers: [], orbit: 0, patience: R.patience, max: R.patience, perks: {}, capT: 0.3, choices: null, s: {} };
@@ -69,12 +69,13 @@
     if (!H3.ready) return;
     const box = T.root.querySelector('.tk-face'), cv = box.querySelector('canvas'); if (!cv || !cv.width) return;
     try {
-      H3.show(id); H3.frame(0.001);
+      H3.feel('calm'); H3.show(id); H3.frame(0.001);
       const c = document.createElement('canvas'), k = Math.min(cv.width / 5, cv.height / 5.4); c.width = 200; c.height = 216;
       c.getContext('2d').drawImage(cv, (cv.width - k * 5) / 2, (cv.height - k * 5.4) / 2, k * 5, k * 5.4, 0, 0, 200, 216);
       still[id] = c.toDataURL('image/png');
     } catch (e) { still[id] = ''; }
     H3.show(T.line ? T.line.who : id);
+    if (T.line && SG.Feelings) H3.feel(SG.Feelings.of(T.line.text || ''));   // back to how the speaker feels
     T.root.querySelectorAll(`[data-face="${id}"]`).forEach(el => { el.innerHTML = faceIn(id); });
   }
   const faceIn = id => still[id] ? `<img src="${still[id]}" alt="">` : X.avatar(id);
@@ -291,7 +292,7 @@
         <span class="tk-key"><i></i>Already restored</span><span class="tk-left">${left.length} left</span></div>`;
       const row = (icon, name, t) => `<li><b>${icon} ${name}</b><span>${esc(t)}</span></li>`;
       const card = r ? `<div class="tk-card"><canvas width="560" height="150"></canvas><h3>${esc(r.name)}</h3><ul>${row('▦', 'Soil', r.text.soil)}${row('≈', 'Rivers', r.text.river)}${row('▬', 'Ground', r.text.flat)}${row('⬡', 'Edges', 'Look at the map')}</ul>
-        ${out ? `<p class="tk-verdict">Crossed off: fails ${esc(first(out))}’s need</p>` : end ? `<button class="btn go" data-act="propose" data-f="propose">Propose the ${esc(r.name)} ▸</button>` : `<p class="dim">${all ? 'Whose need does it fail? Tap that person below.' : 'First, ask all four people what they need.'}</p>`}</div>`
+        ${out ? `<p class="tk-verdict">Crossed off: fails ${esc(first(out))}’s need</p>` : end ? `<button class="btn go" data-act="propose" data-f="propose">Propose the ${esc(r.name)}</button>` : `<p class="dim">${all ? 'Whose need does it fail? Tap that person below.' : 'First, ask all four people what they need.'}</p>`}</div>`
         : `<div class="tk-card empty"><p>${all ? 'Pick a place on the map to read its card.' : 'Start by asking each person below what they need.'}</p></div>`;
       const can = r && !out && all && !end;
       const people = this.cast.map(k => `<button class="tk-member ${s.need[k] ? 'known' : ''} ${can ? 'can' : ''}" data-act="member" data-v="${k}" data-f="m_${k}" style="--c:${C.people[k].color}">${face(k)}<span class="tk-need"><b>${esc(first(k))}</b>${s.need[k] ? `<span>${esc(W.needs[k].card)}</span>` : '<span class="ask">Ask what they need</span>'}</span>${can ? `<em>✗ ${esc(r.name)} fails this</em>` : ''}<span class="tk-ruled">${Object.keys(s.st.out).filter(q => s.st.out[q] === k).map(q => `<i>${esc(W.regions[q].name)}</i>`).join('')}</span></button>`).join('');
@@ -376,7 +377,7 @@
       return `<h3>How long until Bram’s sister hears him?</h3><p class="tk-rule">Send a ping. It flies to the Ark, bounces off, and comes back. Stop the clock when the echo lands.</p>
         <div class="tk-radio">${svg(600, 170, `<circle cx="70" cy="90" r="34" fill="#a7a9ad"/><circle cx="58" cy="80" r="7" fill="#85878d"/><circle cx="82" cy="100" r="9" fill="#85878d"/><circle cx="76" cy="72" r="4" fill="#85878d"/><path d="M104 90H496" stroke="#4a5a70" stroke-dasharray="3 9" stroke-width="2"/><circle cx="548" cy="96" r="46" fill="#2b6cb0"/><path d="M520 74q16-16 34-10l10 16-20 12-14 22-16-14zM566 110l18-8 2 16-14 12z" fill="#5fae6a"/><path d="M478 74h22v32h-22zM468 86h42" stroke="#ffd166" stroke-width="4" fill="#24304f"/><text x="70" y="150">Bram, on the Moon</text><text x="500" y="164">The Ark, near Earth</text><text x="300" y="116" class="far">384,400 km</text><g data-ping opacity="0"><circle r="16" fill="#5ef0ff" opacity=".25"/><circle r="6" fill="#dffcff"/></g>`)}</div>
         <div class="tk-clock"><button class="btn go big" data-act="ping" data-f="ping">${w ? 'STOP' : 'Send ping'}</button><output data-clock>${(w ? w.t : s.best.length ? s.best[s.best.length - 1] : 0).toFixed(2)} s</output><div class="tk-laps" data-laps>${s.best.length ? 'Your times: ' + s.best.slice(-4).map(t => t.toFixed(2) + ' s').join(' · ') : 'No times yet. Ping as often as you like.'}</div></div>
-        <div class="tk-answer"><label>She hears him after</label><button class="btn" data-act="dial" data-v="-1" data-f="dn" aria-label="Less">−</button>${slider('ans', 'Your answer in seconds', (s.ans - d.min) / (d.max - d.min), s.ans.toFixed(1) + ' seconds')}<button class="btn" data-act="dial" data-v="1" data-f="up" aria-label="More">+</button><output data-ans>${s.ans.toFixed(1)} s</output><button class="btn go" data-act="tell" data-f="tell">Tell Bram ▸</button></div>`;
+        <div class="tk-answer"><label>She hears him after</label><button class="btn" data-act="dial" data-v="-1" data-f="dn" aria-label="Less">−</button>${slider('ans', 'Your answer in seconds', (s.ans - d.min) / (d.max - d.min), s.ans.toFixed(1) + ' seconds')}<button class="btn" data-act="dial" data-v="1" data-f="up" aria-label="More">+</button><output data-ans>${s.ans.toFixed(1)} s</output><button class="btn go" data-act="tell" data-f="tell">Tell Bram</button></div>`;
     },
     setAns(s, v) { s.ans = Math.round(clamp(v, 0, 10) * 10) / 10; T.board.querySelector('[data-ans]').textContent = s.ans.toFixed(1) + ' s'; setSlider('ans', s.ans / 10, s.ans.toFixed(1) + ' seconds'); },
     /* --- 3: what scrubs a crater away --- */
@@ -388,7 +389,7 @@
       return `<h3>What scrubs Earth’s craters away?</h3><p class="tk-rule">Run one thing at a time for 100 million years and watch the crater. Then choose the three that wear it down.</p>
         <div class="tk-dirt">${svg(400, 170, `<rect width="400" height="170" fill="#0b1626"/><path d="M0 90H400" stroke="#5a6b80" stroke-dasharray="3 6"/><path data-prof d="${this.profile(1 - s.shape)}" fill="#8a6a4a" stroke="#c9a77c" stroke-width="2" vector-effect="non-scaling-stroke"/>`).replace('<svg', '<svg preserveAspectRatio="none"')}<span data-age>${on ? '' : 'A fresh crater, 5 km wide'}</span></div>
         <div class="tk-forces">${Object.keys(F).map(k => `<div class="tk-force ${s.pick.includes(k) ? 'on' : ''} ${on && on.k === k ? 'run' : ''}"><b><i>${F[k].icon}</i>${esc(F[k].name)}</b><small>${s.tried[k] ? F[k].wear ? 'Wears it down' : 'No change' : 'Not tried'}</small><button class="btn" data-act="run" data-v="${k}" data-f="t_${k}" aria-label="Run ${esc(F[k].name)}">Run</button><button class="btn star" data-act="force" data-v="${k}" data-f="p_${k}" aria-pressed="${s.pick.includes(k)}" aria-label="Choose ${esc(F[k].name)}">${s.st.free === k ? '★ From Bram' : s.pick.includes(k) ? '★ Chosen' : 'Choose'}</button></div>`).join('')}</div>
-        <button class="btn go" data-act="scrub" data-f="scrub" ${s.pick.length === 3 ? '' : 'disabled'}>${s.pick.length === 3 ? 'Those three ▸' : `Choose three (${s.pick.length} of 3)`}</button>`;
+        <button class="btn go" data-act="scrub" data-f="scrub" ${s.pick.length === 3 ? '' : 'disabled'}>${s.pick.length === 3 ? 'Those three' : `Choose three (${s.pick.length} of 3)`}</button>`;
     },
     step(dt, s) {
       if (s.phase === 2 && s.watch) {
@@ -470,7 +471,7 @@
       const n = s.st ? s.st.asks.length : 4, at = s.st ? s.st.at : 0;
       return `<div class="tk-bench"><div class="tk-shelf">${Object.keys(Q.samples).map(k => `<button class="tk-sample ${s.hold === k ? 'on' : ''}" data-act="hold" data-v="${k}" data-drag="${k}" data-f="s_${k}" aria-pressed="${s.hold === k}">${this.rock(k)}<span>${esc(m(k).name)}</span></button>`).join('')}</div>
         <div class="tk-tools">${tools}</div>
-        <div class="tk-deal"><div class="tk-meter"><i style="width:${(at / n * 100).toFixed(0)}%"></i></div><b>${q ? `Doubt ${at + 1} of ${n}: ${esc(q.short)}` : s.st ? 'Deal!' : 'Test the rocks, then make your case'}</b>${q ? '<span>Tap the notebook result that settles it</span>' : s.free && !s.st ? '<button class="btn go" data-act="case" data-f="case">Make your case ▸</button>' : ''}</div>
+        <div class="tk-deal"><div class="tk-meter"><i style="width:${(at / n * 100).toFixed(0)}%"></i></div><b>${q ? `Doubt ${at + 1} of ${n}: ${esc(q.short)}` : s.st ? 'Deal!' : 'Test the rocks, then make your case'}</b>${q ? '<span>Tap the notebook result that settles it</span>' : s.free && !s.st ? '<button class="btn go" data-act="case" data-f="case">Make your case</button>' : ''}</div>
         <div class="tk-note ${q ? 'ask' : ''}"><table><thead><tr><th>Notebook</th>${Object.keys(Q.cols).map(c => `<th>${esc(Q.cols[c])}</th>`).join('')}</tr></thead><tbody>${Object.keys(Q.samples).map(k => `<tr class="${s.hold === k ? 'on' : ''}"><th>${esc(m(k).name)}</th>${Object.keys(Q.cols).map(c => cell(k, c)).join('')}</tr>`).join('')}</tbody></table><p>For each mL: <b>iron 7.8 g</b> · most rock about 3 g · ice 0.9 g</p></div></div>`;
     },
     test(s, k, c) {

@@ -1144,4 +1144,105 @@
       land(f, t) { f.pr.visible = true; f.ice.forEach(g => { g.visible = true; }); f.lit(1); f.sun.forEach(s => { s.scale.setScalar(40); }); const k = 1 - io(seg(t, 0.2, 1.8)); f.w.forEach((b, i) => b.aim([-62, 4, [-20, 26][i]], [-4, 4, [2, 6][i]], k)); f.ray.forEach((b, i) => { const a = (i - 3) * 0.17; b.aim([4, 4, 4], [4 + Math.cos(a) * 92, 4, 4 + Math.sin(a) * 92], 0.75 * k); }); f.ice.forEach(g => { g.halo.material.opacity = 0.55 * k + 0.08; }); f.sfx(0.2, 'whoosh'); f.land({ from: [16, 2, 2], dist: innerWidth > innerHeight ? [140, 122] : [170, 165], dur: 3.4, wide: 1.1 }); },
     },
   });
+
+  /* ================= LEVEL 4: THE CORE ================= */
+  film('hawaii', {
+    place: 'The middle of the Pacific', card: 'grow', cardFor: 4,
+    lines: [Q('grow', 6.4), L('line', 'reyes', 'One hot spot, and one very slow conveyor belt. It’s been building islands for eighty million years.'), L('land', 'pip', 'So Hawaii is still being made? That’s the best thing I’ve ever heard.')],
+    build(f) {
+      // Oldest first: Kauai, Oahu, Maui and its neighbours, the Big Island.
+      f.isle = f.slab({ lon: -157.5, lat: 20.5, deg: 4.3, asp: 1.5, size: 74, n: 120, px: 520, speck: 0.012, thick: 13, rise: 6, split: lon => (lon < -159 ? 0 : lon < -157.5 ? 1 : lon < -155.96 ? 2 : 3) });
+      const h = f.isle.parts[3] ? f.isle.parts[3].home : [30, 0, 18]; f.hs = [h[0], h[2]];
+      f.vent = f.glow(0xff5a18, 60, h[0], -16, h[2], 0.9); f.vent2 = f.glow(0xffb060, 26, h[0], -9, h[2], 0.9); f.lamp = f.beam(0xff6a20, 5, 0xffc070); f.born = [0.4, 1.7, 3.0, 4.3]; f.w = f.wave(0xffa050, h[0], 0, h[2]);
+      // k: how long ago each island was born, 0..1 (1 = carried all the way home)
+      f.pose = t => f.isle.parts.forEach((p, i) => { const a = f.born[i], up = out(seg(t, a, a + 0.9)), go = io(seg(t, a + 0.7, 5.9)); p.g.visible = t > a; p.to((f.hs[0] - p.home[0]) * (1 - go), lerp(-22, Math.sin(f.T * 0.8 + i) * 0.4, up), (f.hs[1] - p.home[2]) * (1 - go), 0, 0, 0); p.hot(1 - go); });
+      f.plume = k => { f.vent.material.opacity = 0.75 * k + 0.15 * Math.sin(f.T * 5); f.vent2.material.opacity = 0.8 * k; f.lamp.aim([f.hs[0], -80, f.hs[1]], [f.hs[0], -9, f.hs[1]], 0.5 * k); f.embers(f.hs[0], -12, f.hs[1], 5, 5, 60 * k, 0xff8a30, 16); };
+      f.in('land', () => {});
+    },
+    shots: {
+      grow(f, t) {   // the fire stays where it is; each island rises out of it and is carried away
+        f.pose(t); f.plume(1); f.w.go(seg((t - 0.4) % 1.3, 0, 1.1), 4, 40); f.born.forEach((a, i) => { f.sfx(a, i === 3 ? 'bump' : 'knock', i); f.shake(a, 1 + i * 0.5); f.cue(a + 0.2, () => { f.dust(f.hs[0], -4, f.hs[1], 16, 0xd8d0c8, 18, 11, 2); f.sparks(f.hs[0], 0, f.hs[1], 40, 0xff9a40, 30, 1.2, 1.4); }); });
+        f.cam({ at: [[24, -4, 14], [2, -2, 2]], dist: [74, 122], yaw: [PI / 2 - 0.45, PI / 2 + 0.05], pitch: [0.22, 0.46], dur: 6.2, wide: 0.9 });
+      },
+      line(f, t) { f.pose(9); f.plume(1); f.w.visible = false; f.fly(u => [lerp(-56, 20, out(u / 6)), 11, lerp(26, 24, u / 6)], t, { scale: 1.3, thrust: 0.4, trail: false }); f.cam({ at: [[-26, 2, 0], [18, 0, 12]], dist: [60, 74], yaw: [PI / 2 + 0.35, PI / 2 - 0.1], pitch: [0.3, 0.26], dur: 6.5 }); },
+      land(f, t) { const k = io(seg(t, 0.3, 3)); f.pose(9); f.plume(1 - k * 0.6); f.w.visible = false; f.isle.parts.forEach((p, i) => { const d = [[-10, 0.3], [-4, -0.25], [6, 0.2], [13, -0.3]][i] || [0, 0]; p.to(d[0] * k, Math.sin(t + i) * 0.7, (i % 2 ? 6 : -5) * k, 0, d[1] * k, 0); p.hot(0.35 * k); }); f.cue(0.4, () => f.shake(0.4, 2)); f.sfx(0.4, 'rock'); f.fly(u => [lerp(20, -8, out(u / 3)), 9, lerp(24, 40, out(u / 3))], t, { scale: 1.8, thrust: 0.3, trail: false }); f.land(); },
+    },
+  });
+
+  film('newzealand', {
+    place: 'Where two plates meet',
+    lines: [Q('slip', 4.8), L('fault', 'reyes', 'Two plates are grinding past each other, right down the middle of the country. It’s stuck, until it isn’t.'), L('land', 'oduya', 'These are the last islands, Wren. After this, every coastline is back where it belongs.')],
+    build(f) {
+      f.isle = f.slab({ lon: 172.6, lat: -40.7, deg: 14.4, asp: 0.92, size: 112, n: 118, px: 560, speck: 0.03, thick: 22, rise: 9, where: (lon, lat) => lat > -48 && lon > 165 && lon < 179.4,
+        split: (lon, lat) => (lat > -40.4 && lon > 172.5 && !(lat < -40.2 && lon < 174) ? 0 : lat - (-44) > (lon - 168.5) * 0.62 + 0.2 ? 1 : 2) });
+      f.fire = f.glow(0xff4a10, 150, -14, -30, 16, 0); f.steam = [[14, 2, -26], [10, 2, -20], [18, 2, -30]];
+      f.geyser = (t, a, i) => { const k = bump(t, a, 1.5), s = f.steam[i]; if (k > 0) for (let n = 0; n < 3; n++) f.emit(s[0], s[1] + 3, s[2], rnd(-2, 2), 26 * k * rnd(0.6, 1), rnd(-2, 2), 1.3, 3.6, [0.75, 0.9, 1], 0.9); };
+      f.in('land', () => {});
+      f.pose = (gap, s, jit) => f.isle.parts.forEach((p, i) => { const j = f.reduce ? 0 : jit; p.to((i === 2 ? s : i === 1 ? -s : 0) * 0.62 + rnd(-j, j) + (i === 0 ? gap * 0.5 : 0), Math.sin(f.T * 0.7 + i) * 0.5, (i === 2 ? -s : i === 1 ? s : 0) * 0.78 + rnd(-j, j) - (i === 0 ? gap : 0), 0, 0, 0); });
+    },
+    shots: {
+      slip(f, t) {   // the strain builds, then the whole South Island jumps
+        const go = 2.2, k = seg(t, go, go + 0.35), s = 5.5 * out(k); f.pose(0, s, t < go ? 0.16 * seg(t, 0.4, go) : 0.7 * Math.exp(-(t - go) * 2.2)); f.isle.parts.forEach((p, i) => p.hot(i ? (t < go ? seg(t, 0.4, go) : 1) : 0.1)); f.fire.material.opacity = 0.5 * (t < go ? seg(t, 0.4, go) : 1);
+        f.sfx(0.5, 'warn'); f.sfx(1.4, 'warn'); f.sfx(go, 'mayday'); f.sfx(go, 'bump'); f.shake(go, 6); f.cue(go, () => { for (let i = 0; i < 6; i++) { f.dust(-34 + i * 9, 2, 40 - i * 9, 9, 0xc8b8a0, 14, 8, 1.8); f.sparks(-34 + i * 9, 0, 40 - i * 9, 16, 0xff8a40, 26, 1.1, 1.3); } });
+        f.geyser(t, 2.7, 0); f.geyser(t, 3.1, 1); f.geyser(t, 3.4, 2); f.cam({ at: [[-16, 0, 20], [-6, 0, 6]], dist: [84, 136], yaw: [PI / 2 - 0.5, PI / 2 - 0.12], pitch: [0.24, 0.52], dur: 4.6, wide: 0.9 });
+      },
+      fault(f, t) { f.pose(0, 5.5, 0.05); f.isle.parts.forEach((p, i) => p.hot(i ? 0.8 : 0.1)); f.fire.material.opacity = 0.45; for (let i = 0; i < 3; i++) f.geyser(t % 3.2, 0.3 + i * 0.8, i); f.fly(u => { const q = io(u / 6); return [lerp(-44, 24, q), 14, lerp(50, -22, q)]; }, t, { scale: 1.3, thrust: 0.5, trail: false }); f.cam({ at: [[-30, 2, 32], [2, 2, 0]], dist: [62, 84], yaw: [PI / 2 + 0.5, PI / 2 + 0.1], pitch: [0.3, 0.36], dur: 6.5 }); },
+      land(f, t) { const k = io(seg(t, 0.2, 3)); f.pose(12 * k, 5.5 + 5 * k, 0); f.isle.parts.forEach(p => p.hot(0.5)); f.fire.material.opacity = 0.4 * (1 - k); f.fly(u => [lerp(24, -30, out(u / 3)), 10, lerp(-22, 56, out(u / 3))], t, { scale: 2, thrust: 0.4, trail: false }); f.land({ dist: [170, 150] }); },
+    },
+  });
+
+  film('coreshard', {
+    place: 'Eight thousand tonnes of iron, still glowing', card: 'pass', dim: 1,
+    lines: [Q('pass', 5), L('tow', 'kessa', 'You’re not towing that. Nobody’s towing that. So let’s be clever about it.'), L('land', 'reyes', 'Throw it, and let Earth do the pulling. It’s been catching things for four billion years.')],
+    build(f) {
+      f.sh = [[15, 3], [10, 5], [11, 8]].map(([r, s]) => { const g = f.group(q => { const m = f.chunk('core', r, s, 0, 0, 0); q.userData.m = m; }); g.add(K.glowSprite(0xff6a20, r * 7)); return g; });
+      f.path = (u, r, y) => [Math.cos(u) * r, (y || 0) + Math.sin(u * 2) * 8, Math.sin(u) * r * 0.86]; f.b = f.beam(0xffb35e, 1.3); f.arc = []; for (let i = 0; i < 60; i++) f.arc.push(f.glow(0xffd166, 7, 0, 0, 0, 0));
+      f.spin = (g, k) => { const m = g.userData.m.userData.mesh || g.userData.m; m.rotation.x += f.dt * k; m.rotation.y += f.dt * k * 0.7; };
+      f.trailOf = p => { for (let i = 0; i < 2; i++) f.emit(p[0] + rnd(-5, 5), p[1] + rnd(-5, 5), p[2] + rnd(-5, 5), rnd(-4, 4), rnd(-3, 3), rnd(-4, 4), rnd(1, 2), rnd(2, 5), [1, 0.42, 0.12], 0.4); };
+    },
+    shots: {
+      pass(f, t) {   // three glowing mountains come round the edge of the world
+        f.sh.forEach((g, i) => { const u = 2.7 - t * 0.3 + i * 0.34, p = f.path(u, 215 + i * 24, i * 9 - 6); g.position.set(...p); f.spin(g, 0.25); f.trailOf(p); }); f.sfx(0.3, 'lift'); f.sfx(2.4, 'rock'); f.cam({ at: [[-60, 0, 90], [30, 0, 120]], dist: [230, 250], yaw: [PI / 2 + 0.35, PI / 2 - 0.1], pitch: [0.08, 0.2], dur: 5 });
+      },
+      tow(f, t) {   // the tug pulls. The shard does not care. The beam gives up first.
+        const snap = 2.8, g = f.sh[0], j = f.reduce ? 0 : Math.sin(t * 50) * 0.35, c = [0, 0, 215]; g.position.set(c[0], 0, c[2]); f.spin(g, 0.03); f.sh[1].position.set(-120, 24, 150); f.sh[2].position.set(130, -20, 130); f.spin(f.sh[1], 0.1); f.spin(f.sh[2], 0.1);
+        const u = Math.max(0, t - snap), x = 46 + (t < snap ? 2 * out(t) : 60 * out(u / 1.6)); f.tug({ x: x + (t < snap ? j : 0), y: 1, z: c[2] + (t < snap ? j * 0.4 : Math.sin(u * 7) * 5 * Math.exp(-u)), h: t < snap ? 0 : Math.sin(u * 6) * 0.9 * Math.exp(-u * 0.8), thrust: t < snap ? 1 : 0.1, scale: 2, trail: false }); f.b.aim([x - 6, 1, c[2]], [13, 0, c[2]], t < snap ? 0.75 + 0.2 * Math.sin(t * 34) : 0);
+        f.sfx(0.3, 'tow'); f.sfx(1.6, 'warn'); f.sfx(snap, 'clunk'); f.sfx(snap + 0.05, 'boost'); f.shake(snap, 2.5); f.cue(snap, () => f.sparks(28, 1, c[2], 60, 0xffb35e, 30, 1.1, 1)); f.cam({ at: [[10, 0, c[2]], [34, 0, c[2]]], dist: [84, 104], yaw: [PI / 2 + 0.4, PI / 2 + 0.05], pitch: [0.12, 0.2], dur: 5.5 });
+      },
+      land(f, t) {   // the plan, drawn in gold: once round the world and home
+        f.b.visible = false; const n = f.arc.length, k = out(seg(t, 0.3, 2.8)) * n; f.arc.forEach((s, i) => { const u = 3.5 + i / n * 5, p = [Math.cos(u) * (290 - Math.sin(i / n * PI) * 80), 1, Math.sin(u) * (260 - Math.sin(i / n * PI) * 60)]; s.position.set(...p); s.material.opacity = i < k ? 0.55 + 0.4 * Math.sin(t * 5 - i * 0.4) : 0; });
+        const q = seg(t, 1.2, 6.5), u = 3.5 + q * 5, p = [Math.cos(u) * (290 - Math.sin(q * PI) * 80), 1, Math.sin(u) * (260 - Math.sin(q * PI) * 60)]; f.sh[0].position.set(...p); f.spin(f.sh[0], 0.5); if (q > 0 && q < 1) f.trailOf(p); f.sh[1].visible = f.sh[2].visible = false; f.sfx(1.2, 'streak'); f.cam({ at: [0, 0, 0], dist: [520, 640], yaw: [PI / 2 + 0.3, PI / 2], pitch: [0.5, 1.02], dur: 4.4, drift: 0 });
+      },
+    },
+  });
+
+  film('dynamo', {
+    place: 'Six thousand kilometres down', card: 'fall', cardFor: 4.4, fill: 0.5,
+    lines: [Q('fall', 5), L('still', 'reyes', 'This is the middle of the world, Wren. It turned for four billion years. And then Hammer hit, and it stopped.'), L('ark', 'oduya', 'All decks, this is your captain. Go and find a window.'), L('land', 'pip', 'Everybody’s watching, Wren. All of us. No pressure! Well. Some pressure.')],
+    build(f) {
+      const iron = f.own(new T.MeshStandardMaterial({ color: 0x0d0a09, metalness: 0.4, roughness: 0.6, envMap: PR.env, envMapIntensity: 0.35 })), hot = f.basic(0xffa040, 0.0, true); f.hot = hot;
+      f.core = f.glow(0xff6a20, 120, 0, 0, 0, 0.7); f.ball = new T.Mesh(new T.SphereGeometry(15, 40, 28), f.basic(0xff8a30, 0.95)); f.put(f.ball); f.ball2 = f.glow(0xffd080, 44, 0, 0, 0, 0.8);
+      f.rings = [0, 1, 2, 3].map(i => f.group(g => { const r0 = 24 + i * 16, sh = new T.Shape(); sh.absarc(0, 0, r0 + 13, 0, TAU, false); const h = new T.Path(); h.absarc(0, 0, r0, 0, TAU, true); sh.holes.push(h); g.add(new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 4, bevelEnabled: true, bevelSize: 0.5, bevelThickness: 0.5, curveSegments: 64 }).rotateX(-PI / 2), iron)); for (let k = 0; k < 3; k++) { const m = new T.Mesh(new T.TorusGeometry(r0 + 6.5, 0.9, 8, 40, 1.1 + (i + k) % 3 * 0.3).rotateX(PI / 2), hot); m.position.y = 5; m.rotation.y = k * 2.1 + i; g.add(m); } }));
+      f.wall = []; for (let i = 0; i < 46; i++) { const a = i * 2.39996, r = 74 + (i % 5) * 13, m = f.chunk(i % 3 ? 'mantle' : 'core', 9 + (i % 4) * 4, i + 2, Math.cos(a) * r, 60 + i * 15, Math.sin(a) * r); f.wall.push(m); }
+      f.in('ark', () => { f.arkWin = [];
+        const hull = f.own(new T.MeshStandardMaterial({ color: 0x20262e, metalness: 0.3, roughness: 0.7, envMap: PR.env, envMapIntensity: 0.5 })), trim = f.own(new T.MeshStandardMaterial({ color: 0x0c0f13, metalness: 0.3, roughness: 0.8 })), who = f.basic(0x0a0806, 1);
+        const box = (w, h, d, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(w, h, d), m); f.put(b, x, y, z); return b; };
+        box(320, 130, 6, hull, 0, 0, -4); for (let y = -3; y <= 2; y++) box(320, 1.1, 2, trim, 0, y * 11 + 5.5, -0.6); for (let x = -12; x <= 12; x += 2) box(0.7, 130, 1.6, trim, x * 13 / 2 * 1 + 6.5, 0, -0.7);
+        for (let y = 0; y < 5; y++) for (let x = 0; x < 13; x++) { box(10.4, 7.4, 0.8, trim, (x - 6) * 13, (y - 2) * 11, -0.5); const n = (x * 5 + y * 3) % 4; for (let k = 0; k < n; k++) { const h = 1 + ((x + k * 3 + y) % 3) * 0.22, px = (x - 6) * 13 + (k - (n - 1) / 2) * 2.4, py = (y - 2) * 11 - 3; const b = new T.Mesh(new T.CircleGeometry(1.15 * h, 14, 0, PI), who); f.put(b, px, py, 0.12); const c = new T.Mesh(new T.CircleGeometry(0.72 * h, 14), who); f.put(c, px, py + 1.75 * h, 0.12); } } for (let y = 0; y < 5; y++) for (let x = 0; x < 13; x++) { const m = new T.Mesh(new T.PlaneGeometry(9, 6), f.basic(0x141c28, 1)); f.put(m, (x - 6) * 13, (y - 2) * 11, 0); f.arkWin.push([m, 0.4 + ((x * 7 + y * 5) % 17) * 0.17]); } });
+      f.turn = (v, k) => { f.rings.forEach((g, i) => { g.visible = true; g.rotation.y += f.dt * v * (i % 2 ? -1 : 1) * (1.3 - i * 0.2); }); f.hot.opacity = k; f.core.material.opacity = 0.4 + 0.4 * k; };
+    },
+    shots: {
+      fall(f, t) {   // down through the mantle, past walls of hot rock, to the heart
+        const k = inn(seg(t, 0, 4.6)); f.wall.forEach((m, i) => { m.visible = true; m.rotation.y = t * 0.1 + i; }); f.turn(0, 0.12); const y = lerp(640, 66, out(seg(t, 0, 4.8))); f.tug({ x: 0, y: y - 34, z: 26, h: -PI / 2, thrust: 0.2, scale: 1.6, trail: false }); f.sfx(0.2, 'lift'); f.sfx(3.6, 'bump'); f.embers(0, y - 120, 0, 60, 60, 60, 0xff7a28, 30);
+        f.cam({ at: [0, y - 40, 0], dist: lerp(118, 150, k), yaw: [PI / 2 + 0.8, PI / 2 + 0.2], pitch: [0.72, 0.5], dur: 5 });
+      },
+      still(f, t) {   // one last twitch, then nothing
+        f.wall.forEach(m => { m.visible = false; }); const v = 0.5 * bump(t, 0.6, 0.5) - 0.2 * bump(t, 1.2, 0.5); f.turn(v, 0.12 + 0.5 * bump(t, 0.6, 1.1)); f.sfx(0.6, 'clunk'); f.sfx(1.3, 'lose'); f.embers(0, 2, 0, 60, 60, 24, 0xff7a28, 5); f.tug({ x: 0, y: 14, z: 104, h: -PI / 2, thrust: 0.05, scale: 1.7, trail: false }); f.cam({ at: [[0, 4, 20], [0, 0, 10]], dist: [120, 172], yaw: [PI / 2 + 0.35, PI / 2 - 0.05], pitch: [0.12, 0.3], dur: 6.5 });
+      },
+      ark(f, t) {   // window by window, the whole ship wakes up
+        f.rings.forEach(g => { g.visible = false; }); f.ball.visible = f.ball2.visible = f.core.visible = false; f.arkWin.forEach(([m, a], i) => { const on = seg(t, a, a + 0.2); m.material.color.setHex(0x141c28).lerp(new T.Color(i % 5 ? 0xffd9a0 : 0xbfe8ff), on); }); for (let i = 0; i < 6; i++) f.sfx(0.5 + i * 0.4, 'blip'); f.cam({ at: [[-10, 0, 0], [0, 0, 0]], dist: [96, 128], yaw: [PI / 2 + 0.3, PI / 2 + 0.05], pitch: 0.04, dur: 5 });
+      },
+      land(f, t) { f.wall.forEach(m => { m.visible = false; }); f.ball.visible = f.ball2.visible = f.core.visible = true; f.turn(0, 0.15 + 0.1 * Math.sin(t * 3)); f.fly(u => [lerp(70, 0, out(u / 3)), 16, lerp(80, 104, out(u / 3))], t, { scale: 1.6, thrust: 0.3, trail: false }); f.land({ dist: [190, 210], pitch: [0.3, 1.05] }); },
+    },
+  });
 })();

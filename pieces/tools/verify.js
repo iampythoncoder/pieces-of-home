@@ -255,15 +255,32 @@ if (want('aroundback')) {
     ok(top < p.gates[0].need - 10 && top < p.run.v, `Around the Back, ${name}: the engine tops out at ${f1(top / 10)} km/s; the gates need ${p.gates.map(g => f1(g.need / 10)).join(' and ')}`);
   }
 }
-if (want('bendit')) {
-  const p = W.puzzles.bendit;
+for (const id of ['bendit', 'coreshard']) if (want(id)) {
+  const p = W.puzzles[id];
   p.stages.forEach((_, i) => {
-    const d = F.beaconStage(p, i), n = d.pads.length, good = [], combos = [[]];
-    for (let a = 0; a < n; a++) { combos.push([a]); if (d.maxBeacons > 1) for (let b = a + 1; b < n; b++) combos.push([a, b]); }
+    const d = F.beaconStage(p, i), n = d.pads.length, good = [], combos = [];
+    const pick = (from, c) => { combos.push(c); if (c.length < d.maxBeacons) for (let a = from; a < n; a++) pick(a + 1, c.concat([a])); };
+    pick(0, []);
     for (const c of combos) if (F.beaconRun(d, W, c, 1 / 60, false).ok) good.push(c);
-    ok(good.length >= 1 && good.length <= 2 && good.every(c => c.length === d.maxBeacons), `Bend It, stage ${i + 1}: ${good.length} of ${combos.length} beacon choices work (pads ${good.map(c => c.map(x => x + 1).join('+')).join(', ')}), using all ${d.maxBeacons}`);
-    ok(good.every(c => F.beaconRun(d, W, c, 1 / 30, false).ok), `Bend It, stage ${i + 1}: the preview line and the real launch agree`);
+    ok(good.length >= 1 && good.length <= 2 && good.every(c => c.length === d.maxBeacons), `${p.name}, stage ${i + 1}: ${good.length} of ${combos.length} beacon choices work (pads ${good.map(c => c.map(x => x + 1).join('+')).join(', ')}), using all ${d.maxBeacons}`);
+    ok(good.every(c => F.beaconRun(d, W, c, 1 / 30, false).ok), `${p.name}, stage ${i + 1}: the preview line and the real launch agree`);
   });
+}
+if (want('dynamo')) {
+  const D = require('../js/dynamo.js'), p = W.puzzles.dynamo, N = D.SLOTS;
+  p.stages.forEach((s, i) => {
+    const t = D.table(s), n0 = D.left(s, D.start(s), t), name = `${p.name}, stage ${i + 1}`;
+    ok(n0 >= 2 && n0 <= 8, `${name}: solvable, in ${n0} turns at best`);
+    ok(t.every(v => v >= 0), `${name}: no position is a dead end (all ${t.length} can still be solved)`);
+    let rot = D.start(s), k = 0, h; while ((h = D.hint(s, rot, t)) && k < 40) { rot = D.turn(s, rot, h.ring, h.dir); k++; }
+    ok(D.won(s, rot) && k === n0, `${name}: following the hints lights every lamp in ${k} turns`);
+    if (s.drag) { const free = Object.assign({}, s, { drag: false }); let r = D.start(s), q = D.start(s), g; const tt = D.table(free); while ((g = D.hint(free, q, tt))) { q = D.turn(free, q, g.ring, g.dir); r = D.turn(s, r, g.ring, g.dir); } ok(!D.won(s, r), `${name}: ignoring the drag doesn't solve it`); }
+    let seed = 5, w = 0; const d = m => { seed = seed * 16807 % 2147483647; return seed % m; };
+    for (let a = 0; a < 3000; a++) { let r = D.start(s); for (let b = 0; b < n0 * 2; b++) { r = D.turn(s, r, d(s.rings.length), d(2) ? 1 : -1); if (D.won(s, r)) { w++; break; } } }
+    ok(w / 3000 <= (i ? 0.1 : 0.4), `${name}: random turning seldom wins (${(w / 30).toFixed(1)}%)`);
+    ok(s.lamps.every(l => l >= 0 && l < N) && new Set(s.lamps).size === s.lamps.length && s.rings.every(r => new Set(r.map(x => x[0])).size === r.length && new Set(r.map(x => x[1])).size === r.length), `${name}: no two channels share an end`);
+  });
+  console.log(`      ★★★ in ${D.par(p) + p.extra} turns (best ${D.par(p)})`);
 }
 if (want('letgo')) {
   const p = W.puzzles.letgo;

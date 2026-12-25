@@ -224,7 +224,7 @@
       const c = K.mk(128, 128), g = c.getContext('2d');
       if (plate) { g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fillStyle = plate; g.fill(); g.lineWidth = 6; g.strokeStyle = col; g.stroke(); }
       g.fillStyle = plate ? '#fff' : col; g.textAlign = 'center'; g.textBaseline = 'middle';
-      if (SHAPE[t]) { g.beginPath(); SHAPE[t](g); g.fill(); } else { g.font = '700 78px "Chakra Petch", system-ui, sans-serif'; g.fillText(t, 64, 70); }
+      if (SHAPE[t]) { g.beginPath(); SHAPE[t](g); g.fill(); } else { g.font = '600 84px Jost, Futura, Arial, sans-serif'; g.fillText(t, 64, 70); }
       const x = new T.CanvasTexture(c); x.encoding = T.sRGBEncoding; return x;
     });
   }
