@@ -40,11 +40,11 @@
     }
     const geo = keep(new T.BufferGeometry()); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
     const pts = new T.Points(geo, keep(new T.PointsMaterial(Object.assign({ size: 3.6, map: K.tex.dot, vertexColors: true }, blend)))); pts.frustumCulled = false; g.add(pts);
-    const M = calm ? 30 : 90, rocks = new T.InstancedMesh(keep(K.rockGeometry(31, 1)), keep(new T.MeshStandardMaterial({ color: 0x4a3a32, roughness: 0.9, emissive: 0x5a1c06, emissiveIntensity: 0.8 })), M), rk = []; rocks.frustumCulled = false; rocks.count = 0; g.add(rocks);
+    const M = calm ? 30 : 90, rocks = new T.InstancedMesh(keep(K.rockGeometry(31, 1)), keep(new T.MeshStandardMaterial({ color: 0x1e1713, roughness: 0.95, emissive: 0x5a1c06, emissiveIntensity: 0.5 })), M), rk = []; rocks.frustumCulled = false; rocks.count = 0; g.add(rocks);
     for (let i = 0; i < M; i++) { const a = Math.random() * PI * 2, c = Math.random() * 1.2, sp = 30 + Math.random() * 130; rk.push({ v: n.clone().multiplyScalar(Math.cos(c) * sp).addScaledVector(u, Math.sin(c) * Math.cos(a) * sp).addScaledVector(w, Math.sin(c) * Math.sin(a) * sp), s: 0.5 + Math.pow(Math.random(), 3) * 4, r: [Math.random() * 6, Math.random() * 6, Math.random() * 3 - 1.5] }); }
     return { X, S, K, T, g, n, hit, own, skin, balls, ring, ring2, pts, pos, col, v, rocks, rk, calm, t: 0, hitDone: false, broke: false, tmp: new T.Object3D() };
   }
-  function breakUp(quiet) { if (st.broke) return; st.broke = true; st.t = Math.max(st.t, BREAK); st.breakUp(); if (!quiet) { st.X.A.play('shatter'); st.X.G.flash = st.calm ? 0.15 : 0.7; if (!st.calm) st.S.shake(9); } }
+  function breakUp(quiet) { if (st.broke) return; st.broke = true; if (!quiet && st.S.fx && st.S.fx()) st.S.fx().burst({ at: [0, 0, 0], n: 9000, speed: 190, life: 5.5, size: 1.2, drag: 0.45, swirl: 20, src: 84, colors: [0xffe0a8, 0xff6a1c, 0x7a1604] }); st.t = Math.max(st.t, BREAK); st.breakUp(); if (!quiet) { st.X.A.play('shatter'); st.X.G.flash = st.calm ? 0.15 : 0.7; if (!st.calm) st.S.shake(9); } }
   const I = SG.Impact = {
     get on() { return !!st; }, HOLD: 8.2,
     start(X, split) { I.stop(); st = make(X); st.breakUp = split; },
@@ -53,12 +53,12 @@
       if (!st) return; const s = st, S = s.S, T = s.T, t = s.t += dt, a = t - HIT, b = t - BREAK, c01 = x => Math.max(0, Math.min(1, x));
       // The last seconds of the fall.
       if (t < HIT) { const k = Math.pow(1 - t / HIT, 1.15), d = 116 + k * 720, p = s.n.clone().multiplyScalar(d); S.asteroid({ x: p.x, y: p.y, z: p.z, dx: -s.n.x, dy: -s.n.y, dz: -s.n.z }); }
-      else if (!s.hitDone) { s.hitDone = true; S.asteroid(null); s.X.A.play('impact'); s.X.G.flash = s.calm ? 0.2 : 1; if (!s.calm) S.shake(12); }
+      else if (!s.hitDone) { s.hitDone = true; S.asteroid(null); if (S.fx && S.fx()) { const h = [s.hit.x, s.hit.y, s.hit.z], d = [s.n.x, s.n.y, s.n.z]; S.fx().puff({ at: s.n.clone().multiplyScalar(122).toArray(), size: 62, life: 3.4 }); S.fx().burst({ at: h, n: 9000, speed: 300, life: 4.6, size: 1.3, drag: 0.7, swirl: 26, src: 8, dir: d, cone: 0.42 }); } s.X.A.play('impact'); s.X.G.flash = s.calm ? 0.2 : 1; if (!s.calm) S.shake(12); }
       if (b >= 0) breakUp();
       const U = s.skin.material.uniforms; U.uT.value = t; U.uA.value = Math.max(0, a) * 1.35; U.uK.value = a < 0 ? 0 : b < 0 ? 0.75 + 0.55 * c01((a - 1.6) / 1.2) : Math.max(0, 1.3 - b * 1.6); s.skin.visible = U.uK.value > 0;
       s.balls.forEach((q, i) => { const k = c01(a / [0.7, 1.7, 3][i]); q.material.opacity = a < 0 ? 0 : (1 - k) * (1 - k) * [1, 0.95, 0.8][i]; q.scale.setScalar([170, 210, 300][i] * (0.25 + 0.75 * Math.sqrt(k))); });
-      const rk = c01(a / 2.4); s.ring.scale.setScalar(6 + 420 * (1 - Math.pow(1 - rk, 2.2))); s.ring.material.uniforms.uK.value = a < 0 ? 0 : (1 - rk) * 0.9; s.ring.visible = a > 0 && rk < 1;
-      const r2 = c01(b / 3); s.ring2.scale.setScalar(90 + 620 * (1 - Math.pow(1 - r2, 2))); s.ring2.material.uniforms.uK.value = b < 0 ? 0 : (1 - r2) * 0.7; s.ring2.visible = b > 0 && r2 < 1;
+      const rk = c01(a / 2.4); s.ring.scale.setScalar(6 + 420 * (1 - Math.pow(1 - rk, 2.2))); s.ring.material.uniforms.uK.value = a < 0 ? 0 : (1 - rk) * (1 - rk) * 0.32; s.ring.visible = a > 0 && rk < 1;
+      const r2 = c01(b / 3); s.ring2.scale.setScalar(90 + 620 * (1 - Math.pow(1 - r2, 2))); s.ring2.material.uniforms.uK.value = b < 0 ? 0 : (1 - r2) * 0.4; s.ring2.visible = b > 0 && r2 < 1;
       for (let i = 0; i < s.v.length; i++) { const q = s.v[i], e = t - q.t0, o = i * 3; if (e < 0 || e > q.life) { s.col[o] = s.col[o + 1] = s.col[o + 2] = 0; continue; } const m = (1 - Math.exp(-q.drag * e)) / q.drag, f = 1 - e / q.life, h = f * (0.6 + 0.4 * q.h); s.pos[o] = q.p.x + q.v.x * m; s.pos[o + 1] = q.p.y + q.v.y * m; s.pos[o + 2] = q.p.z + q.v.z * m; s.col[o] = f; s.col[o + 1] = 0.12 * f + 0.68 * h * h; s.col[o + 2] = 0.5 * Math.pow(h, 5); }
       s.pts.geometry.attributes.position.needsUpdate = s.pts.geometry.attributes.color.needsUpdate = true;
       s.rocks.count = a > 0 ? s.rk.length : 0; if (a > 0) { const m = (1 - Math.exp(-0.4 * a)) / 0.4; s.rk.forEach((q, i) => { const o = s.tmp; o.position.copy(s.hit).addScaledVector(q.v, m); o.rotation.set(q.r[0] + a * q.r[2], q.r[1] + a, 0); o.scale.setScalar(q.s * Math.min(1, a * 5)); o.updateMatrix(); s.rocks.setMatrixAt(i, o.matrix); }); s.rocks.instanceMatrix.needsUpdate = true; }

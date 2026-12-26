@@ -183,10 +183,19 @@
 
     /* ---------- materials ---------- */
     const std = o => new T.MeshStandardMaterial(Object.assign({ envMap: env, envMapIntensity: 1.0 }, o));
+    /* Full PBR sets from one painted picture: relief (seams, rivets, hatches) becomes a normal map; bright worn paint
+     * is smooth, grime and seams are rough. three.js reads roughness from green and metalness from blue. */
+    function pbr(c, o) {
+      o = o || {}; const w = c.width, h = c.height, s = c.getContext('2d').getImageData(0, 0, w, h).data, n = mk(w, h), r = mk(w, h), gn = n.getContext('2d'), gr = r.getContext('2d'), N = gn.createImageData(w, h), Q = gr.createImageData(w, h), H = new Float32Array(w * h), k = o.depth || 2.2, r0 = o.smooth === undefined ? 0.26 : o.smooth, r1 = o.rough === undefined ? 0.86 : o.rough;
+      for (let i = 0; i < w * h; i++) H[i] = (s[i * 4] * 0.3 + s[i * 4 + 1] * 0.59 + s[i * 4 + 2] * 0.11) / 255;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, l = H[y * w + (x + w - 1) % w], q = H[y * w + (x + 1) % w], u = H[((y + h - 1) % h) * w + x], d = H[((y + 1) % h) * w + x], a = (l - q) * k, b = (d - u) * k, m = 1 / Math.sqrt(a * a + b * b + 1), j = i * 4, e = clamp01((H[i] - 0.45) / 0.45), f = N3(x / w * 9, y / h * 9, 4.2); N.data[j] = 127.5 + 127.5 * a * m; N.data[j + 1] = 127.5 + 127.5 * b * m; N.data[j + 2] = 127.5 + 127.5 * m; Q.data[j] = 255; Q.data[j + 1] = 255 * clamp01(r1 + (r0 - r1) * e + (f - 0.5) * 0.35); Q.data[j + 2] = 255 * clamp01(0.35 + 0.65 * e); N.data[j + 3] = Q.data[j + 3] = 255; }
+      gn.putImageData(N, 0, 0); gr.putImageData(Q, 0, 0); const rt = texOf(r, false); return { normalMap: texOf(n, false), normalScale: new T.Vector2(o.k || 0.8, o.k || 0.8), roughnessMap: rt, metalnessMap: o.metal === false ? null : rt };
+    }
+    const panelPBR = pbr(panelTex.image);
     const mat = {
-      light: std({ color: 0xe2e7ee, map: panelTex, metalness: 0.5, roughness: 0.42 }),
-      mid: std({ color: 0x8e9aab, map: panelTex, metalness: 0.6, roughness: 0.4 }),
-      dark: std({ color: 0x343c48, map: panelTex, metalness: 0.55, roughness: 0.5 }),
+      light: std(Object.assign({ color: 0xe2e7ee, map: panelTex, metalness: 0.62, roughness: 0.80 }, panelPBR)),
+      mid: std(Object.assign({ color: 0x8e9aab, map: panelTex, metalness: 0.75, roughness: 0.78 }, panelPBR)),
+      dark: std(Object.assign({ color: 0x343c48, map: panelTex, metalness: 0.70, roughness: 0.92 }, panelPBR)),
       black: std({ color: 0x14181e, metalness: 0.4, roughness: 0.6 }),
       gold: std({ color: 0xe5b452, metalness: 1, roughness: 0.28, envMapIntensity: 1.3 }),
       copper: std({ color: 0xcf7c4c, metalness: 1, roughness: 0.34, envMapIntensity: 1.2 }),
@@ -904,7 +913,7 @@
       return g;
     }
 
-    return { env, mat, rockMat, rockFlat, hammerMat, chunk, deck, cursor, ent, pieceCells, beam, catcher, pad, gravBeacon, slingHub, launcher, panelTex, lamp, merge, Bucket, M, rbox, lathe, cyl, torusY };
+    return { env, mat, rockMat, rockFlat, hammerMat, chunk, deck, cursor, ent, pieceCells, beam, catcher, pad, gravBeacon, slingHub, launcher, panelTex, pbr, panelPBR, lamp, merge, Bucket, M, rbox, lathe, cyl, torusY };
   }
 
   SG.Props = { make };

@@ -221,8 +221,9 @@
   }
   function showStuck(on, count) {
     const z = G.pz; z.stuck = on; if (on && count) z.stucks = (z.stucks || 0) + 1;
-    setWarn(on ? 'Dead end: no way to finish from here. Undo (Z), or H shows how far back.' : '');
-    $('#b-undo').classList.toggle('pulse', on);
+    // Nobody gets stuck: a move that leaves no way to finish is taken back by itself, after a moment to see why.
+    z.back = on && z.hist.length && !z.train && !z.recover ? 1.5 : 0;
+    setWarn(on ? (z.back ? 'Dead end! Taking that move back…' : 'Dead end: no way to finish from here. Start over (R).') : '');
   }
   /* Known answers: a route, null (a dead end) or 'unsure' (the search gave up on size). */
   const dead = r => r === null, keep = (z, k, q) => (z.known[k] = q.result || (q.capped ? 'unsure' : null));
@@ -413,8 +414,9 @@
   }
   function stepMend(dt) {
     readPadBoard(); MV.insets(boardInsets()); MV.update(dt); stepCheck(3); stepHint();
-    // Still for a long while? Nudge the Hint button (no text, no spoilers).
     const z = G.pz;
+    if (z.back && !z.done && !z.winning && !MV.busy() && !modalOpen() && !G.paused) { z.back -= dt; if (z.back <= 0) { z.back = 0; mendUndo(); A.play('whoosh'); } }
+    // Still for a long while? Nudge the Hint button (no text, no spoilers).
     if (demoOn()) { stepDemo(dt); return; }
     if (z.train && !z.done && !z.winning && !MV.inArrival() && !MV.busy() && !modalOpen()) { z.train.idle += dt; if (z.train.idle > 5 && !z.train.shown) coachReveal(); }
     if (!z.train && !z.done && !z.winning && !MV.inArrival() && !modalOpen()) { z.idle = (z.idle || 0) + dt; if (z.idle > 40 && !z.idleNudged) { z.idleNudged = true; $('#b-hint').classList.add('pulse'); } }

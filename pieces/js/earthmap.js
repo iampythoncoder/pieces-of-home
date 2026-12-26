@@ -426,6 +426,7 @@
   /* Where on Earth the pieces without a map of their own belong (puzzle id → lon, lat).
    * Spread out at mid-latitudes, so every pin can be turned to face the camera. */
   const PLACES = {
+    gap: { name: 'Australia', lon: 134, lat: -25 }, smash: { name: 'Borneo', lon: 114, lat: 1 },
     lights: { name: 'The Nile Valley', lon: 31, lat: 24 }, wind: { name: 'The Sahara', lon: 2, lat: 25 },
     council: { name: 'Lake Chad', lon: 18, lat: 12 }, aroundback: { name: 'Great Plains', lon: -100, lat: 40 }, bendit: { name: 'Amazon', lon: -62, lat: -8 },
     mirror: { name: 'Carpathians', lon: 25, lat: 47 }, letgo: { name: 'Philippines', lon: 122, lat: 13 }, pushpull: { name: 'Mongolia', lon: 102, lat: 47 },
@@ -437,6 +438,8 @@
   };
   SG.EarthMap = {
     places: PLACES,
+    /* One landmass's outline, [[lon, lat]], with depth rounds of coastal detail. */
+    coast: (name, depth) => wiggle(LAND[name], depth || 0),
     /* A puzzle's place on Earth: its map region, or its entry in PLACES. */
     placeOf: (id, def) => (def && def.map && REGIONS[def.map]) || PLACES[id] || null,
     paint: (w, h, opt) => paintBox(-180, -90, 180, 90, w || 2048, h || 1024, opt),

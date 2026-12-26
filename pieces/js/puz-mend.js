@@ -12,29 +12,29 @@
   'use strict';
   const PI = Math.PI;
   return {
-    /* VENT. Your tug can ride it first, then you send a piece over it. */
+    /* VENT. The first island: two moves. Your own tug rides the geyser and knocks one half into the other. */
     iceland: {
       name: 'Iceland', type: 'mend', kind: 'Spatial', map: 'iceland', at: { x: -150, z: 250 },
-      brief: 'Iceland is in two pieces, and there’s a geyser on the board. Anything that slides over it gets blown the way it points.',
-      intro: ["reyes", "Iceland, in two pieces, and look: a geyser came along with it! The word geyser even comes from Iceland. Anything that slides over the vent gets blown the way it points. See if you can use that."], aim: 'Send one piece over the geyser and up beside the other',
-      introBy: { kessa: 'Iceland is in two pieces, and a geyser is still blowing between them. Anything that slides over the vent gets blown the way it points. Use it.' },
-      grid: ['....B.', '..S...', '......', '.A.^..'], region: ['AB'],
+      brief: 'Iceland is in two pieces, and there’s a geyser on the board. Fly into it and it blows you the way it points.',
+      intro: ["reyes", "Iceland, in two pieces, and look: a geyser came along with it! The word geyser even comes from Iceland. Fly into the vent and it blows you the way it points. Go for a ride!"], aim: 'Ride the geyser and knock the two halves together',
+      introBy: { kessa: 'Iceland is in two pieces, and there’s a geyser still blowing beside them. Fly into the vent and it blows you the way it points. Go for a ride.' },
+      grid: ['.....', '.....', '>A..B', '...S.'], region: ['AB'],
       idea: ['Geyser', 'Anything that slides over it is blown the way it points. Your tug too.'],
-      goal: { kind: 'ride', text: 'Ride the geyser in your own tug' },
+      goal: { kind: 'noundo', text: 'Finish with no undo, reset or hint' },
       note: 'newton',
-      hints: ['The left piece is in the same row as the geyser. Send it to the right and the geyser does the rest.', 'You can push it from the left, or pull it from the right.'],
+      hints: ['The geyser points at the left half. Get your tug underneath it, then fly up into it.'],
     },
-    /* STONES. The stone catches the piece you knock, then takes the hit and slides away. */
+    /* STONES. The stone stops your tug in line with the top half. Then one PULL finishes it: two moves. */
     srilanka: {
       name: 'Sri Lanka', type: 'mend', kind: 'Logic', map: 'srilanka', at: { x: -60, z: 260 },
-      brief: 'A stepping stone is floating here too. It slides when it’s hit, but it can stop a piece in just the right place.',
-      intro: ["reyes", "Sri Lanka. A chain of sandbanks and low islands almost joins it to India, like stepping stones. One of those stones is floating here. It slides when you hit it, but it can also stop a piece in just the right place."], aim: 'Use the stepping stone to stop a piece in the right place',
-      introBy: { tomas: 'Go gently with Sri Lanka, please. See that loose stepping stone? If a piece slides into it, the piece stops and the stone takes the knock. That could be handy.' },
-      grid: ['.....', '.....', '..S..', '.....', '.oAB.'], region: ['A', 'B'],
-      idea: ['Stepping stone', 'It slides when hit, like a piece, but never welds. A piece that hits it stops.'],
+      brief: 'A stepping stone is floating here too. It’s a good place to stop. Then pull (E).',
+      intro: ["reyes", "Sri Lanka. A chain of sandbanks and low islands almost joins it to India, like stepping stones. One of those stones is floating here. It can stop your tug in just the right place. Then switch to pull."], aim: 'Stop beside the stepping stone, then pull',
+      introBy: { tomas: 'Go gently with Sri Lanka, please. See that loose stepping stone? Fly up to it and it will stop you in just the right place. Then pull, don’t push.' },
+      grid: ['.AS.o', '..B..', '.....', '.....'], region: ['A', 'B'],
+      idea: ['Stepping stone', 'Whatever flies into it stops there. It never welds.'],
       goal: { kind: 'noundo', text: 'Finish with no undo, reset or hint' },
       note: 'momentum',
-      hints: ['The top half has to end up above the bottom half. You’re already in line to pull it up.', 'Now knock the bottom half to the left. The stone will stop it right underneath.'],
+      hints: ['The top half has to slide one square to the right. Pushing would send it too far, so get to the right of it and pull.'],
     },
     madagascar: {
       name: 'Madagascar', type: 'mend', kind: 'Spatial', map: 'madagascar', at: { x: 40, z: 255 },

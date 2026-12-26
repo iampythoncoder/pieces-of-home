@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/talk.css">
 <link rel="stylesheet" href="css/films.css">
 <link rel="stylesheet" href="css/globe.css">
+<link rel="stylesheet" href="css/action.css">
 </head>
 <body>
 <canvas id="scene" aria-label="3D view"></canvas>
@@ -28,7 +29,7 @@
   <section id="title-screen" class="hidden pre" aria-label="Title">
     <div class="title-wrap">
       <h1 class="logo" aria-label="Pieces of Home"><span>P</span><span>I</span><span>E</span><span>C</span><span>E</span><span>S</span><br><em>of</em> <span>H</span><span>O</span><span>M</span><span>E</span></h1>
-      <p class="tagline">Earth broke into 30 pieces. You have a tug, a tractor beam, and a lot of puzzles.</p>
+      <p class="tagline">Earth broke into 32 pieces. You have a tug, a tractor beam, and a lot of puzzles.</p>
       <nav id="title-menu" class="menu" aria-label="Main menu"></nav>
       <p class="title-foot">Keyboard, mouse, gamepad or touch · Best with sound on</p>
     </div>
@@ -57,7 +58,7 @@
         </div>
       </div>
     </div>
-    <div class="earth-meter"><b id="earth-count">0</b><span>/30 pieces home</span><div class="bar"><i id="earth-bar"></i></div></div>
+    <div class="earth-meter"><b id="earth-count">0</b><span>/32 pieces home</span><div class="bar"><i id="earth-bar"></i></div></div>
   </section>
 
   <section id="ark" class="hidden" aria-label="The Ark">
@@ -157,6 +158,8 @@
 <script src="js/puz-core.js"></script>
 <script src="js/globerules.js"></script>
 <script src="js/puz-globe.js"></script>
+<script src="js/smash.js"></script>
+<script src="js/puz-action.js"></script>
 <script src="js/puzzles.js"></script>
 <script src="js/content.js"></script>
 <script src="js/campaign.js"></script>
@@ -167,6 +170,7 @@
 <script src="js/props.js"></script>
 <script src="js/arkmodel.js"></script>
 <script src="js/cinema.js"></script>
+<script src="js/gpufx.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/globe.js"></script>
 <script src="js/impact.js"></script>
@@ -180,8 +184,12 @@
 <script src="js/play-dynamo.js"></script>
 <script src="js/play-lights.js"></script>
 <script src="js/play-wind.js"></script>
+<script src="js/landform.js"></script>
+<script src="js/play-gap.js"></script>
+<script src="js/play-smash.js"></script>
 <script src="js/films.js"></script>
 <script src="js/story.js"></script>
+<script src="js/boarding.js"></script>
 <script src="js/opening.js"></script>
 <script src="js/home.js"></script>
 <script src="js/main.js"></script>

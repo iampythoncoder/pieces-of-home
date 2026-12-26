@@ -282,6 +282,24 @@ if (want('dynamo')) {
   });
   console.log(`      ★★★ in ${D.par(p) + p.extra} turns (best ${D.par(p)})`);
 }
+if (want('smash')) {
+  const Z = require('../js/smash.js'), p = W.puzzles.smash;
+  p.stages.forEach((d, i) => {
+    const name = `Break It Out, stage ${i + 1}`, N = 180; let good = 0;
+    for (let k = 0; k < N; k++) { if (Z.won(Z.play(Z.start(d), (k / (N - 1) - 0.5) * 2.4))) good++; }
+    ok(good / N >= 0.15, `${name}: one throw wins from ${Math.round(good / N * 100)}% of angles`);
+    const s0 = Z.start(d), h = Z.hint(s0, 90); ok(h && Z.won(Z.play(s0, h.a)), `${name}: the hint's throw wins`);
+    // Throwing anywhere at all, as many times as it takes, always gets there in the end.
+    let seed = 3, most = 0, sum = 0; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, T = 60;
+    for (let t = 0; t < T; t++) { let s = Z.start(d), n = 0; while (!Z.won(s) && n < 60) { s = Z.play(s, (rnd() - 0.5) * 2.4); n++; } most = Math.max(most, n); sum += n; }
+    ok(most < 60, `${name}: random throws always finish (${(sum / T).toFixed(1)} on average, ${most} at worst)`);
+  });
+}
+if (want('gap')) {
+  const p = W.puzzles.gap, win = { SG: {} }; new Function('window', 'document', require('fs').readFileSync(__dirname + '/../js/earthmap.js', 'utf8'))(win, {}); const co = n => win.SG.EarthMap.coast(n, 1);
+  ok(p.rows.every(r => r[1].length >= 1 && r[1].length <= 2 && r[1].every(k => k !== r[0] || (r[2] && r[2].flip))), 'Into the Crack: every row has one right gate and one or two wrong ones');
+  ok(p.rows.every(r => [r[0], ...r[1]].every(k => (co(k) || []).length > 8)), 'Into the Crack: every gate is a real coastline from the map');
+}
 if (want('lights')) {
   const { L } = require('../js/globerules.js'), p = W.puzzles.lights;
   p.stages.forEach((s, i) => {
@@ -486,7 +504,7 @@ if (!only) {
     ok(K.pending(sv, 1) === 'c1' && K.lockedWhy(sv, 'iceland') && K.lockedWhy(sv, 'madagascar'), `${pick}: Level 1 waits for the Ark decision`);
     ok(K.commit(sv, 'c1', pick) && !K.commit(sv, 'c1', other) && sv.camp.choices.c1 === pick, `${pick}: commit sticks; a second commit is refused`);
     const ord = K.order(sv, 1, W.levels[0].puzzles);
-    ok(ord[0] === 'lights' && ord[1] === pick && ord[2] === 'wind' && ord[3] === other && ord[4] === 'madagascar' && ord.length === 7, `${pick}: order ${ord.slice(0, 5).join(' → ')} → …`);
+    ok(ord.slice(0, 7).join() === ['gap', 'smash', 'lights', pick, 'wind', other, 'madagascar'].join() && ord.length === 9, `${pick}: order ${ord.slice(0, 7).join(' → ')} → …`);
     ok(sv.camp.trust[dept] === 2 && sv.camp.trust[odept] === 1 && K.isDeferred(sv, other), `${pick}: ${dept} trust up, ${other} deferred`);
     const t = K.mendTools(sv, 'madagascar', W.puzzles.madagascar);
     ok(pick === 'iceland' ? t.brakes === 1 && !t.brace.length : t.brakes === 0 && t.brace[0] === 'A', `${pick}: Madagascar tools ${JSON.stringify(t)}`);

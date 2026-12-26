@@ -27,6 +27,8 @@
     relay: svg('M3 18h6V6h6v12h6'),
     mirror: svg('M5 19L19 5M3 9h7M10 9V3M14 21v-6h7'),
     fit: svg('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15 15h5v5h-5z'),
+    gap: svg('M3 4l5 8-5 8M21 4l-5 8 5 8M12 7l3 8-3-2-3 2z'),
+    smash: svg('M12 3v4M12 17v4M3 12h4M17 12h4M5.600 5.600l2.900 2.900M15.500 15.500l2.900 2.900M5.600 18.400l2.900-2.900M15.500 8.500l2.900-2.900M12 10.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3'),
     lights: svg('M4 17l6-9 5 5 5-8M4 17h.01M10 8h.01M15 13h.01M20 5h.01M3 21h18'),
     wind: svg('M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2'),
     dynamo: svg('M12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M12 5.500a6.500 6.500 0 1 0 6.500 6.500M12 2a10 10 0 1 1-10 10'),
@@ -101,6 +103,10 @@
 
   /* ---------- field notes: the real science, one per puzzle ---------- */
   C.notes = {
+    mapsize: { title: 'Maps tell fibs', text: 'You can’t flatten a ball without stretching it. On many flat maps Greenland looks about as big as Africa. Really, Africa is about fourteen times bigger. A globe is the only map that gets every shape and size right.',
+      q: { ask: 'On many flat maps Greenland looks as big as Africa. How much bigger is Africa really?', opts: ['About twice', 'About 5 times', 'About 14 times'], a: 2, why: 'Africa covers about 30 million square kilometres and Greenland about 2 million. Flat maps stretch land near the poles.' } },
+    domino: { title: 'Small push, big bang', text: 'A falling domino can knock over one that’s one and a half times its size. A scientist once lined up thirteen like that. The first was smaller than a fingernail, and the last would come up past your knee. That’s a chain reaction: the first push only sets free energy that’s already stored.',
+      q: { ask: 'Where does the energy in a line of falling dominoes mostly come from?', opts: ['Your finger', 'Standing each one up beforehand', 'The table'], a: 1, why: 'Lifting each domino upright stores energy in it. Your tap only starts the first one falling, and each sets free the next.' } },
     euler: { title: 'The seven bridges', text: 'In 1736 people in the city of Königsberg wondered if they could cross all seven of its bridges once each. Leonhard Euler proved they couldn’t: too many places had an odd number of bridges. His idea started graph theory, which now plans power grids, delivery routes and the internet.',
       q: { ask: 'You want to draw a shape without lifting your pen or repeating a line. How many corners can have an odd number of lines?', opts: ['Any number', 'None or two', 'Exactly one'], a: 1, why: 'Every time you pass through a corner you use two lines. Only the start and the end can have one left over.' } },
     dustwind: { title: 'The desert that feeds a forest', text: 'Every year the wind carries millions of tonnes of dust from the Sahara across the Atlantic. Some of it lands on the Amazon. It holds phosphorus, which plants need, and which heavy rain keeps washing out of the soil there.',
@@ -172,22 +178,23 @@
       { who: 'oduya', shot: 'over', cut: 6.6, sub: true, text: 'Two years ago, we saw it coming.' },
       { who: 'oduya', shot: 'strike', cut: 4.3, sub: true, text: 'We threw everything we had at it.' },
       { who: 'oduya', shot: 'strike', cut: 2.9, sub: true, text: 'It didn’t even slow down.' },
-      { who: 'oduya', shot: 'exodus', cut: 4.1, sub: true, text: 'So we got everybody off.' },
-      { who: 'oduya', shot: 'exodus', cut: 3.9, sub: true, text: 'Eight billion people. Not one left behind.' },
+      { who: 'oduya', shot: 'board', cut: 5.0, sub: true, text: 'So we got everybody off.' },
+      { who: 'oduya', shot: 'bay', cut: 4.3, sub: true, text: 'Eight billion people. Not one left behind.' },
+      { shot: 'exodus', hold: 6.3 },
       { shot: 'rush', hold: 1.05 }, { shot: 'near', hold: 1.0 }, { shot: 'sky', hold: 1.65 }, { shot: 'hush', hold: 0.7 },
       { shot: 'impact', hold: 9 },
       { shot: 'title', hold: 6.6 },
-      { who: 'reyes', shot: 'loom', text: 'Thirty giant pieces. But the core is still warm, and that glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home.' },
+      { who: 'reyes', shot: 'loom', text: 'Thirty-two giant pieces. But the core is still warm, and that glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home.' },
       { who: 'pip', shot: 'tug', text: 'And that’s your tug, Wren! No weapons. Just a clamp, a tractor beam and a scanner.' },
       { who: 'oduya', shot: 'go', text: 'Every piece out there is stuck in a puzzle. Bring our planet back, Wren.' },
     ],
     // The same opening without a word, for Highlights.
     trailer: [
-      { shot: 'launch', hold: 4.1 }, { shot: 'over', hold: 5.4 }, { shot: 'rush', hold: 1.05 }, { shot: 'near', hold: 1.0 }, { shot: 'sky', hold: 1.65 }, { shot: 'hush', hold: 0.7 },
+      { shot: 'launch', hold: 4.1 }, { shot: 'over', hold: 5.4 }, { shot: 'board', hold: 3.8 }, { shot: 'rush', hold: 1.05 }, { shot: 'near', hold: 1.0 }, { shot: 'sky', hold: 1.65 }, { shot: 'hush', hold: 0.7 },
       { shot: 'impact', hold: 9 }, { shot: 'title', hold: 6.6 },
     ],
     l1_start: [
-      { who: 'reyes', shot: 'dead', text: 'One problem. The Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up.' },
+      { who: 'reyes', shot: 'dead', text: 'Two pieces home already! But the Loom is working half asleep. It can’t call the islands in until it remembers what Earth looked like. So let’s wake it up.' },
     ],
     l1_end: [
       { who: 'pip', shot: 'home', text: 'Look! Japan, Iceland, Madagascar, they’re all back where they belong!' },

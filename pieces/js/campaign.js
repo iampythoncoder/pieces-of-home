@@ -121,11 +121,11 @@
   /* ---------- order and gates ---------- */
   /* The level's puzzles in the order this campaign plays them. */
   K.order = function (save, level, base) {
-    const camp = K.ensure(save), list = base.slice(), lead = ['lights', 'wind'].filter(id => list.includes(id));
+    const camp = K.ensure(save), list = base.slice(), lead = ['gap', 'smash', 'lights'].filter(id => list.includes(id)), storm = ['wind'].filter(id => list.includes(id));
     if (level === 1 && camp.choices.c1) {
-      const first = camp.choices.c1, other = otherOf('c1', first), rest = list.filter(id => ![first, other, 'madagascar'].concat(lead).includes(id));
+      const first = camp.choices.c1, other = otherOf('c1', first), rest = list.filter(id => ![first, other, 'madagascar'].concat(lead, storm).includes(id));
       // The storm (The Long Wind) sits between the two islands; the shared board comes once both ideas are taught.
-      return lead.slice(0, 1).concat(first, lead.slice(1), other, 'madagascar', rest);
+      return lead.concat(first, storm, other, 'madagascar', rest);
     }
     return list;
   };
@@ -176,6 +176,8 @@
   };
   /* A crew member's reaction after a region comes home for the first time (or null). */
   const LATER = {
+    gap: ['pip', 'You flew INTO the planet. And then OUT of it. Can we do that again? Please?'],
+    smash: ['kessa', 'Forty years I’ve been telling people not to do that. Beautiful work.'],
     lights: ['pip', 'I can see my street! Well, I can see the light where my street was. Same thing.'],
     wind: ['sol', 'You just steered a hurricane by poking it. The storm’s moving off. Both islands are clear now.'],
     britain: ['tomas', 'My grandmother was from Leeds. She’d have made you a cup of tea and told you to sit down.'],

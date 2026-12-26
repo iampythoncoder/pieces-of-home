@@ -1,0 +1,15 @@
+/* PIECES OF HOME — the two action puzzles (Into the Crack, Break It Out). */
+#gap-key { position: fixed; left: 50%; top: 18px; z-index: 5; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; text-align: center; pointer-events: none; text-shadow: 0 0 10px #000, 0 1px 3px #000; transition: opacity .4s; }
+#gap-key span { font-size: 16px; font-weight: 400; opacity: .9; }
+#gap-key b { font-size: 22px; font-weight: 500; color: #ffd98a; }
+#gap-key svg { width: 128px; height: 128px; overflow: visible; filter: drop-shadow(0 0 12px rgba(255, 180, 70, .75)); }
+#gap-key path { fill: rgba(255, 196, 90, .30); stroke: #ffd98a; stroke-width: .045; stroke-linejoin: round; }
+#gap-key.gone { opacity: 0; }
+#gap-key.pop svg { animation: gap-pop .55s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes gap-pop { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
+body.action #scene { touch-action: none; }
+body.large-text #gap-key span { font-size: 19px; }
+body.large-text #gap-key b { font-size: 26px; }
+@media (max-width: 720px) { #gap-key { top: 118px; } #gap-key svg { width: 84px; height: 84px; } #gap-key b { font-size: 18px; } #gap-key span { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { #gap-key.pop svg { animation: none; } }
+@media (max-width: 720px) { body.action #tip { bottom: 24px; } body.action:has(#board-bar:not(.hidden)) #tip { bottom: 76px; } }

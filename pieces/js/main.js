@@ -120,7 +120,7 @@
       L.progress = 0.35; await fonts; L.progress = 0.45;
       L.status = 'Painting the oceans'; await wait(30);
       await S.makeCanvases(k => { L.progress = 0.45 + 0.25 * k; }); L.progress = 0.7;
-      L.status = 'Cracking Earth into 30 pieces'; await wait(30);
+      L.status = 'Cracking Earth into 32 pieces'; await wait(30);
       S.init($('#scene'), Wd); applySettings(); titleEarth(); S.arkStatus(K.status(save), true); H3.init(); V.loadRecordings();
       S.camOrbit({ x: 0, z: 0, dist: 520, yaw: 0.7, pitch: 0.32, snap: true }, 0.016); S.frame(0.016); S.warmup(); L.progress = 0.92;
       L.status = 'Charging the Loom'; await wait(30); S.earthNight(SG.Globe.night()); L.progress = 1; L.status = 'Ready';
@@ -234,6 +234,8 @@
   function startLevel(n) {
     hideAll(); endPuzzle(); G.scene = 'story'; S.clear(); S.ship({ visible: false });
     save.level = Math.max(save.level, n); save.unlocked = Math.max(save.unlocked, n); persist(); refreshEarth(false);
+    // The opening flies straight into the first puzzle, with no more talking.
+    if (n === 1 && !isDone('gap')) { levelCard(n, () => startPuzzle('gap')); return; }
     levelCard(n, () => playCutscene('l' + n + '_start', () => {
       save.seen['l' + n + '_start'] = true; persist();
       if (K.pending(save, n)) { toArk(); return; }
@@ -251,9 +253,9 @@
   /* ================= HIGHLIGHTS =================
    * The best puzzle of each kind, back to back, with nothing to unlock. It runs on a borrowed save
    * (a pilot with a few skills), so your own progress is never touched. */
-  const TOUR = { lights: 'Draw one line of light across a dark planet', wind: 'Flip hurricanes to steer a river of dust', letgo: 'Swing a mountain, and let go at the right moment', iceland: 'Push, pull and weld an island back together', coreshard: 'Throw a shard of iron right round the Earth', mirror: 'Aim sunlight with mirrors to melt the ice', dynamo: 'Turn rings of molten iron to restart the core' };
+  const TOUR = { gap: 'Dive into the crack in Earth and find the matching gate', smash: 'One rock, a lot of fuel tanks, and a very big bang', lights: 'Draw one line of light across a dark planet', wind: 'Flip hurricanes to steer a river of dust', letgo: 'Swing a mountain, and let go at the right moment', iceland: 'Push, pull and weld an island back together', coreshard: 'Throw a shard of iron right round the Earth', mirror: 'Aim sunlight with mirrors to melt the ice', dynamo: 'Turn rings of molten iron to restart the core' };
   function tourModal() {
-    const m = openModal(`<h2>Highlights</h2><p class="dim">Seven puzzles, seven different ideas. Start with the first, or pick any. Your own save isn’t touched.</p>
+    const m = openModal(`<h2>Highlights</h2><p class="dim">Eight puzzles, eight different ideas. Start with the first, or pick any. Your own save isn’t touched.</p>
       <div class="chlist tour">${Wd.tour.map((id, i) => `<button class="chap" data-t="${i}"><span class="ic">${TYPE_ICON[PZ[id].type]}</span><b>${esc(PZ[id].name)}</b><span>${esc(TOUR[id])}</span></button>`).join('')}</div>`, { cls: 'wide' });
     m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { A.play('ui'); closeModal(true); startTour(+b.dataset.t); });
     const f = m.querySelector('[data-t]'); if (f) f.focus({ preventScroll: true });
@@ -273,7 +275,7 @@
 
   /* ================= THE LEVEL MAP ================= */
   const TYPE_ICON = C.icons;
-  const TYPE_NAME = { mend: 'Mending', flight: 'Flying', scan: 'Scanning', beacon: 'Gravity', slide: 'Sliding', relay: 'Signal', mirror: 'Light', fit: 'Jigsaw', talk: 'Conversation', dynamo: 'The core', lights: 'City lights', wind: 'Wind' };
+  const TYPE_NAME = { mend: 'Mending', flight: 'Flying', scan: 'Scanning', beacon: 'Gravity', slide: 'Sliding', relay: 'Signal', mirror: 'Light', fit: 'Jigsaw', talk: 'Conversation', dynamo: 'The core', lights: 'City lights', wind: 'Wind', gap: 'Flying', smash: 'Demolition' };
   function countHome() { return Object.keys(save.done).length; }
   function refreshEarth(animate) {
     const st = new Array(Wd.pieceCount).fill(0);
@@ -492,11 +494,13 @@
       if (Wd.order.some(k => PZ[k].type === 'flight' && isDone(k))) save.flown = true;
       else { G.trainAfter = () => startPuzzle(id, noFilm); startPuzzle('flyschool'); return; }
     }
-    // The first sliding puzzle comes after its lesson, where the computer plays a round first.
-    if (PZ[id].type === 'mend' && !PZ[id].training && !save.trained) {
+    // The first sliding puzzle comes after its lesson, where the computer plays a round first (not in Highlights: its island takes two moves).
+    if (!tour && PZ[id].type === 'mend' && !PZ[id].training && !save.trained) {
       save.trained = true; persist();
       if (!Wd.order.some(k => PZ[k].type === 'mend' && isDone(k))) { startTraining(() => startPuzzle(id, noFilm)); return; }
     }
+    // The crew explain the Loom just before the puzzle that wakes it.
+    if (id === 'lights' && !tour && !save.seen.l1_start && !isDone(id)) { save.seen.l1_start = true; persist(); endPuzzle(); hideAll(); G.scene = 'story'; S.clear(); S.ship({ visible: false }); playCutscene('l1_start', () => startPuzzle(id, noFilm)); return; }
     if (film && !noFilm && !(G.pz && G.pz.id === id) && !save.seen['film_' + id]) { playFilm(id, () => startPuzzle(id, true)); return; }
     endPuzzle(); hideAll();
     if (G.freshHome !== id) G.freshHome = null;
@@ -521,7 +525,7 @@
     $('#b-undo').classList.remove('pulse'); $('#b-rot').classList.remove('pull');
     $('#toasts').innerHTML = '';
     S.clear(); S.snapCamera(); S.magnet(false, true);
-    ({ mend: startMend, flight: startFlight, scan: startFlight, beacon: startBeacon, slide: startSlide, relay: startRelay, mirror: startMirror, fit: startFit, talk: startTalk, dynamo: startDynamo, lights: startLights, wind: startWind })[def.type](def);
+    ({ mend: startMend, flight: startFlight, scan: startFlight, beacon: startBeacon, slide: startSlide, relay: startRelay, mirror: startMirror, fit: startFit, talk: startTalk, dynamo: startDynamo, lights: startLights, wind: startWind, gap: startGap, smash: startSmash })[def.type](def);
     starLine();
     // A character tells you what to do. Flying puzzles wait until you touch a control.
     if (def.intro && def.type !== 'talk') { G.pz.waiting = def.type === 'flight' || def.type === 'scan'; briefing(def.intro[0], def.intro[1]); }
@@ -535,6 +539,8 @@
     if (def.sling) return k('E', 'let go');
     if (def.type === 'flight' || def.type === 'scan') return k('↑', 'thrust') + k('← →', 'turn') + k('↓', 'brake') + (def.goal && (def.goal.kind === 'touch' || def.goal.kind === 'reach') ? '' : k('E', 'clamp / let go')) + k('Tab', 'zoom');
     if (def.type === 'dynamo') return k('↑ ↓', 'pick a ring') + k('← →', 'turn it') + k('Drag', 'a ring') + k('Z', 'undo') + k('H', 'hint');
+    if (def.type === 'gap') return k('Mouse', 'steer') + k('Arrows', 'steer') + k('H', 'hint');
+    if (def.type === 'smash') return k('Mouse / ↑ ↓', 'aim') + k('Click / Space', 'throw') + k('R', 'start over') + k('H', 'hint');
     if (def.type === 'lights') return k('Drag', 'from city to city') + k('← →', 'pick a cable') + k('Space', 'draw') + k('Z', 'undo') + k('H', 'hint');
     if (def.type === 'wind') return k('Click', 'a storm') + k('← →', 'pick') + k('Space', 'flip') + k('Z', 'undo') + k('H', 'hint');
     if (def.type === 'beacon') return k('Click', 'a pad') + k('Enter', 'launch') + k('H', 'hint');
@@ -558,6 +564,7 @@
     else if (s.mistakes) t = '★★★ for no wrong answers';
     else if (s.launches) t = '★★★ on your first launch';
     else if (s.tries) t = '★★★ on your first throw';
+    else if (z.type === 'gap') t = `★★★ with ${z.par} wrong gate or none`;
     else if (z.par !== undefined) t = `★★★ in ${z.star || z.par} ${z.unit || 'moves'} or fewer`;
     else if (d.type === 'fit') t = '★★★ with no wrong placements';
     $('#obj-stars').innerHTML = `<span class="g">${esc(t)}</span>`;
@@ -798,8 +805,9 @@
     if (s.launches) return `${z.launches} launch${z.launches > 1 ? 'es' : ''}`;
     if (s.tries) return `${z.fails + 1} throw${z.fails ? 's' : ''}`;
     if (d.type === 'fit') return z.mistakes ? `${z.mistakes} wrong placement${z.mistakes > 1 ? 's' : ''}` : 'No wrong placements';
+    if (z.type === 'gap') return `${z.moves ? `${z.moves} wrong gate${z.moves > 1 ? 's' : ''}` : 'Every gate first time'} · ${z.sparks} spark${z.sparks === 1 ? '' : 's'}`;
     if (z.par === 0) return z.moves ? `${z.moves} ${z.moves === 1 ? 'hit' : z.unit} (★★★ for none)` : `No ${z.unit}`;
-    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || ['beacon', 'dynamo', 'lights', 'wind'].includes(z.type) ? '★★★ in' : 'best possible'} ${z.par}`;
+    if (z.par !== undefined) return `${z.moves} ${z.unit || 'moves'} · ${z.type === 'flight' || ['beacon', 'dynamo', 'lights', 'wind', 'smash'].includes(z.type) ? '★★★ in' : 'best possible'} ${z.par}`;
     return '';
   }
   /* After a puzzle: level ups, then the map, or the end of the level. */
@@ -1264,6 +1272,7 @@
     A.play('ui');
   }
   // Mouse and touch on the 3D view.
+  for (const k of ['pointerup', 'pointercancel']) window.addEventListener(k, e => { if (G.pz) hook('release', e); });
   const canvasEl = $('#scene');
   function boardCellFromEvent(e) { const p = S.pick(e.clientX, e.clientY); return p ? S.cellAt(p.x, p.z) : null; }
   canvasEl.addEventListener('pointerdown', e => {
@@ -1355,8 +1364,9 @@
   function endDialogueSilently() { G.dlg = null; $('#dialogue').classList.add('hidden'); }
   function howToModal(after) {
     openModal(`<h2>How to play</h2>
-      <p>Earth broke into 30 pieces. Every piece you bring home is a puzzle. Solve puzzles to earn stars and XP, level up your pilot, and pick skills that open new ways through.</p>
+      <p>Earth broke into 32 pieces. Every piece you bring home is a puzzle. Solve puzzles to earn stars and XP, level up your pilot, and pick skills that open new ways through.</p>
       <div class="how">
+        <div><h3>Into the Crack and Break It Out</h3><p>Steer with the mouse, your finger or the arrow keys, and fly through the gate that matches the gold shape. To throw a rock, point where you want it to go and click. Or aim with <kbd>↑</kbd> <kbd>↓</kbd> and throw with <kbd>Space</kbd>.</p></div>
         <div><h3>City Lights and The Long Wind</h3><p>Drag from city to city to draw one line through every cable. Click a storm to flip its spin. Or use <kbd>←</kbd> <kbd>→</kbd> to choose and <kbd>Space</kbd> to do it.</p></div>
         <div><h3>Mending puzzles</h3><p>Arrow keys or WASD (or click a cell in line with your tug): you drift until something stops you. Hit a piece and it drifts on. Pieces weld when their coastlines line up. <kbd>E</kbd> switches the tractor between PUSH (cyan) and PULL (amber). Point at a direction to preview the move. <kbd>Z</kbd> undo · <kbd>R</kbd> reset · <kbd>H</kbd> hint from where you are.</p>${G.pz ? '' : '<button class="btn" id="how-train">Replay flight school</button>'}</div>
         <div><h3>Flying puzzles</h3><p><kbd>W</kbd>/<kbd>↑</kbd> thrust · <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> turn · <kbd>S</kbd>/<kbd>↓</kbd> retro thrusters · <kbd>E</kbd> clamp, let go or scan · <kbd>Tab</kbd> zoom out. No brakes in space: to stop, push the other way. The dotted line shows where you’ll drift.</p>${G.pz ? '' : '<button class="btn" id="how-fly">Replay flying lesson</button>'}</div>
@@ -1401,7 +1411,7 @@
       <ul class="tech">
         <li><b>Eight puzzle engines</b> (mend.js, boards.js, dynamo.js, globerules.js): lines of light, steering the wind, knocking and welding islands, zero-g sliding, signal relays, light beams, a continent jigsaw and the core’s turning rings. Each has a solver that finds the fewest moves, which sets the three-star target.</li>
         <li><b>Physics</b> (physics.js, flight.js): a fixed 1/120 s step, inverse-square gravity, tethers that pull only when taut, momentum-sharing collisions, slingshots and solar flares.</li>
-        <li><b>The broken Earth</b> (scene.js): an icosphere split into 30 pieces with rocky edges, around a glowing core. Every texture is painted in code. No image files.</li>
+        <li><b>The broken Earth</b> (scene.js): an icosphere split into 32 pieces with rocky edges, around a glowing core. Every texture is painted in code. No image files.</li>
         <li><b>Sound</b>: synthesized live with the Web Audio API. No audio files.</li>
         <li><b>Testing</b>: tools/verify.js solves every puzzle with the real rules: searches for the grid puzzles, an autopilot for the flying ones.</li>
       </ul>
@@ -1458,6 +1468,8 @@
       else if (z.type === 'dynamo') stepDynamo(dt);
       else if (z.type === 'lights') stepLights(dt);
       else if (z.type === 'wind') stepWind(dt);
+      else if (z.type === 'gap') stepGap(dt);
+      else if (z.type === 'smash') stepSmash(dt);
       if (!z.done) z.t = z.T ? z.T.t : (z.t + dt);
     } else if (!z) {
       attract += dt;
@@ -1496,7 +1508,7 @@
   /* ================= PARTS =================
    * Each puzzle type's code lives in its own play-*.js file and gets X: everything it may use from here. */
   const X = { get save() { return save; }, on: {}, $, DIRN: ['Up', 'Right', 'Down', 'Left'], playFilm, hook, SG, P, B, M, MV, F, Wd, C, S, A, L, V, H3, K, THREE_CDN, THREE_LOCAL, THREE_URLS, esc, clamp, hyp, fmt, wait, PZ, pieceIndex, SAVE_KEY, SET_KEY, load, store, freshSave, persist, settings, saveSettings, applySettings, G, toast, showTipBox, tip, hideTip, callout, banner, setWarn, setPrompt, avatar, showPerson, speak, stars, pips, openModal, closeModal, modalOpen, isTouch, loadScript, boot, toPress, begin, buildTitleMenu, titleEarth, titleAction, confirmNew, hideTitle, toTitle, hideAll, newGame, backgroundPicker, levelStrip, startLevel, levelCard, TYPE_ICON, TYPE_NAME, countHome, refreshEarth, isDone, lvList, unlockedIn, nextPuzzle, toMap, buildMap, toArk, arkView, arkLook, shipSvg, buildArk, arkTalk, confirmCommit, scrollFresh, mapPins, briefModal, startPuzzle, keysLine, endPuzzle, restartPuzzle, starLine, earnedStars, showHint, canSkip, stepSkip, askSkip, failPuzzle, skipPuzzle, winPuzzle, showResults, pitchFor, pinFor, returnShot, mapFrame, fitDist, stepReturn, endReturn, pinLabel, placePinLabel, resultLine, afterPuzzle, levelComplete, showEnding, addXP, checkLevel, levelUpModal, openDialogue, reqOk, reqText, showLine, stepDialogue, renderChoices, goTo, choose, advanceDialogue, endDialogue, earthAll, MOON, PALLAS, SHOTS, playCutscene, nextCutLine, readTime, stepCutscene, endCutscene, briefing, endBriefing, briefingClosed, startText, stepBriefing, quizHtml, bindQuiz, notesModal, boardOpen, cpos, stepBoard, modeText, setStats, KEY, DIRKEY, readInput, pad, padEdge, readPadBoard, boardDir, boardAction, boardUndo, shown, menuRoot, menuItems, menuMove, padMenu, boardReset, canvasEl, boardCellFromEvent, arkDragEnd, togglePause, endDialogueSilently, howToModal, optionsModal, aboutModal, levelsModal, frame, step, startFlight, schoolStep, schoolWin, stepFlight, label, startBeacon, beaconPreview, toggleBeacon, launchBeacon, stepBeacon, startMend, mendMode, mendBrace, mendMove, mendUndo, mendReset, mendHint, startTraining, demoOn, demoNext, trainEnd, boardInsets, stepMend, startSlide, slideDraw, slideMove, stepSlide, slideUndo, slideCheck, slideHint, startRelay, relayDraw, relayClick, startMirror, mirrorDraw, mirrorClick, startFit, fitDraw, fitPick, fitRotate, fitPlace, fitHover, fitClick, startTalk, stepTalk };
-  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk', 'dynamo', 'lights', 'wind']) part[k] = SG.Play[k](X);
+  const part = {}; for (const k of ['flight', 'mend', 'boards', 'talk', 'dynamo', 'lights', 'wind', 'gap', 'smash']) part[k] = SG.Play[k](X);
   // from play-flight.js
   function startFlight(...a) { return part.flight.startFlight(...a); }
   function schoolStep(...a) { return part.flight.schoolStep(...a); }
@@ -1555,6 +1567,11 @@
   function stepLights(...a) { return part.lights.stepLights(...a); }
   function startWind(...a) { return part.wind.startWind(...a); }
   function stepWind(...a) { return part.wind.stepWind(...a); }
+  // from play-gap.js and play-smash.js
+  function startGap(...a) { return part.gap.startGap(...a); }
+  function stepGap(...a) { return part.gap.stepGap(...a); }
+  function startSmash(...a) { return part.smash.startSmash(...a); }
+  function stepSmash(...a) { return part.smash.stepSmash(...a); }
 
   /* ---------- wiring ---------- */
   $('#press-start').addEventListener('click', begin);

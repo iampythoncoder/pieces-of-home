@@ -218,6 +218,7 @@
 
     // Detailed props (js/props.js): rock and hardware materials, board decks, machines.
     PR = SG.Props ? SG.Props.make(T, { renderer, sunDir, mk, hash, fbm, rng: P.rng, cell: S.CELL, glowSprite, flatRing, rockGeometry, smoothNormals, fresnel, canv }) : null;
+    fxg = SG.GpuFx ? SG.GpuFx.make(T, { renderer, scene, camera, sunDir }) : null;
     scene.add(buildSky()); scene.add(buildStars());
     buildEarth(); buildMoon(); buildArk(); buildBelt();
     dust = buildDust(); scene.add(dust.obj);
@@ -255,7 +256,8 @@
    * looked up each frame. uTint leans it toward each level's colour. */
   let skyMat = null;
   const SKY_TINT = [[0.62, 0.78, 0.9], [0.74, 0.68, 0.92], [0.95, 0.72, 0.62], [0.62, 0.92, 0.8]], skyTo = SKY_TINT[0].slice();
-  S.skyMood = level => { const t = SKY_TINT[(level || 1) - 1] || SKY_TINT[0]; for (let i = 0; i < 3; i++) skyTo[i] = t[i]; };
+  let mood = 'space', fxg = null; S.fx = () => fxg;
+  S.skyMood = level => { mood = ['space', 'moon', 'belt', 'core'][(level || 1) - 1] || 'space'; const t = SKY_TINT[(level || 1) - 1] || SKY_TINT[0]; for (let i = 0; i < 3; i++) skyTo[i] = t[i]; };
   function stepSky(dt) { if (!skyMat) return; const u = skyMat.uniforms.uTint.value, k = Math.min(1, dt * 0.8); u.x += (skyTo[0] - u.x) * k; u.y += (skyTo[1] - u.y) * k; u.z += (skyTo[2] - u.z) * k; }
   function buildSky() {
     const vert = 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }';
@@ -355,7 +357,17 @@
     };
     m.customProgramCacheKey = () => cloud ? 'air-cloud' : 'air-land'; return m;
   }
-  const AIR_FS = 'uniform vec3 uSunW; uniform float uK; varying vec3 vW; varying vec3 vN; void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); float d = clamp(-dot(n, v) * 2.45, 0.0, 1.0), nl = dot(n, uSunW), s = smoothstep(-0.42, 0.45, nl); float toward = pow(max(dot(-v, uSunW), 0.0), 5.0); vec3 c = mix(vec3(0.03, 0.09, 0.30), vec3(0.30, 0.60, 1.0), s); c = mix(c, vec3(1.0, 0.50, 0.20), exp(-pow((nl + 0.05) * 3.4, 2.0)) * (0.35 + 0.65 * toward)); float a = pow(d, 2.4) * 0.75 + pow(d, 9.0) * 0.6; gl_FragColor = vec4(c * a * uK * (0.22 + 0.95 * s + 1.5 * toward * s), 1.0); }';
+  /* The air, worked out the way light really behaves: along each line of sight, sunlight is bent aside by the gas
+   * (Rayleigh: blue most, so what's left at sunset is red) and by dust (Mie: a white glare around the Sun), and
+   * dimmed by all the air it crossed on the way in. R = 1 is the ground; H sets how quickly the air thins. */
+  const AIR_FS = `uniform vec3 uSunW, uC; uniform float uK, uR; varying vec3 vW; varying vec3 vN;
+    const float RA = 1.10, HR = 0.013, HM = 0.006; const vec3 BR = vec3(4.4, 10.3, 25.0); const float BM = 4.0;
+    vec2 hit(vec3 o, vec3 d, float r){ float b = dot(o, d), c = dot(o, o) - r * r, h = b * b - c; if (h < 0.0) return vec2(1e5, -1e5); h = sqrt(h); return vec2(-b - h, -b + h); }
+    void main(){ vec3 o = (cameraPosition - uC) / uR, d = normalize(vW - cameraPosition); vec2 a = hit(o, d, RA), g = hit(o, d, 0.985); float t0 = max(a.x, 0.0), t1 = g.x > 0.0 ? min(a.y, g.x) : a.y, st = (t1 - t0) / 12.0; vec3 R = vec3(0.0), M = vec3(0.0); vec2 od = vec2(0.0);
+      for (int i = 0; i < 12; i++) { vec3 p = o + d * (t0 + (float(i) + 0.5) * st); float h = max(length(p) - 1.0, 0.0); vec2 n = exp(-h / vec2(HR, HM)) * st; od += n;
+        float ls = hit(p, uSunW, RA).y / 4.0; vec2 lo = vec2(0.0); for (int j = 0; j < 4; j++) { float q = max(length(p + uSunW * (float(j) + 0.5) * ls) - 1.0, 0.0); lo += exp(-q / vec2(HR, HM)) * ls; }
+        float nl = dot(p, uSunW), miss = length(p - uSunW * nl), lit = nl > 0.0 ? 1.0 : smoothstep(0.955, 1.02, miss); vec3 T = exp(-(BR * (od.x + lo.x) + BM * 1.1 * (od.y + lo.y))) * lit; R += T * n.x; M += T * n.y; }
+      float c = dot(d, uSunW), pr = 0.0597 * (1.0 + c * c), e = 0.78, pm = 0.1194 * (1.0 - e * e) * (1.0 + c * c) / ((2.0 + e * e) * pow(1.0 + e * e - 2.0 * e * c, 1.5)); vec3 L = (R * BR * pr + M * BM * pm) * 9.0; L = 1.0 - exp(-L); gl_FragColor = vec4(sqrt(L) * uK * 0.92, 1.0); }`;
   /* City lights: k = how much of the world is lit. */
   let cityTo = 0;
   S.earthCity = (k, snap) => { cityTo = k; if (snap) air.uCity.value = k; };
@@ -499,7 +511,7 @@
     const coreGlow = glowSprite(0xff6a20, R * 3.2); coreGlow.material.opacity = 0.55; group.add(coreGlow);
     atmMat = fresnel(0x6fb6ff, 2.6, 0.25);
     const atm = new T.Mesh(new T.SphereGeometry(R * 1.05, 64, 48), atmMat); group.add(atm);
-    airMat = new T.ShaderMaterial({ uniforms: { uSunW: air.uSunW, uK: { value: 0 } }, vertexShader: 'varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: AIR_FS, side: T.BackSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+    airMat = new T.ShaderMaterial({ uniforms: { uSunW: air.uSunW, uK: { value: 0 }, uR: { value: R }, uC: { value: new T.Vector3(b.x, 0, b.z) } }, vertexShader: 'varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: AIR_FS, side: T.BackSide, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
     group.add(new T.Mesh(new T.SphereGeometry(R * 1.1, 96, 64), airMat));
     // The Loom: a faint gravity lattice around the core.
     const lat = new T.LineSegments(new T.EdgesGeometry(new T.IcosahedronGeometry(R * 1.42, 1)), new T.LineBasicMaterial({ color: 0x5ef0ff, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -1035,7 +1047,7 @@
     if (!s.g.visible) { s.trail.pts.length = 0; return; }
     const bob = Math.sin(clock * 2) * 0.15;
     s.g.position.set(st.x, (st.y || 0.4) + bob, st.z);
-    s.g.rotation.set(st.bank || 0, -st.h, 0);
+    s.g.rotation.set(st.bank || 0, -st.h, st.pitch || 0);
     s.g.scale.setScalar(st.scale || 1);
     const th = st.thrust || 0, bt = st.boost || 0, flick = 0.85 + Math.random() * 0.3, L = (0.25 + th * 1.0 + (bt ? 1.1 : 0)) * flick;
     if (s.update) {
@@ -1490,7 +1502,8 @@
     updateBoard(dt);
     for (const f of frameHooks) f(dt, clock);
     updateDust();
-    if (cinema) cinema.render(scene, camera, { dt, cine: S.cine, calm: S.calm, burst: S.burst, sun: sunFar }); else renderer.render(scene, camera);
+    if (fxg) { fxg.calm = S.calm; fxg.low = cinema ? cinema.level > 2 : true; fxg.step(dt); }
+    if (cinema) cinema.render(scene, camera, { dt, cine: S.cine, calm: S.calm, burst: S.burst, sun: sunFar, focus: cam.pos.distanceTo(cam.look), blur: S.blur === undefined ? (S.cine ? 1 : 0) : S.blur, grade: S.look || mood }); else renderer.render(scene, camera);
   };
   S.cinema = () => cinema;
   const _v = { x: 0, y: 0, on: false, front: true };

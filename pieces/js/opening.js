@@ -2,7 +2,9 @@
  * title screen, and is cut to its own score (A.score in audio.js):
  *   launch   the camera is torn off Earth, past the Moon, out into the dark
  *   over     the Hammer goes over your head
- *   strike   everything we threw at it          exodus   everybody leaves, and the lights go out
+ *   strike   everything we threw at it
+ *   board, bay   everyone runs for the Arks, and the door shuts behind the last of them (boarding.js)
+ *   exodus   the Arks take off, and the lights go out
  *   rush, near, sky   three quick cuts, then silence        impact   (impact.js)
  *   title    the name builds itself out of shards, with the Sun behind the broken Earth
  *   loom, tug, go     what you have, and what to do
@@ -41,6 +43,7 @@
   };
   /* A ball of fire that boils, cools to smoke and tears apart. b.go(k, size) with k 0..1. */
   F.fire = function (seed) {
+    const fx = S().fx && S().fx(), vol = fx && fx.volume({ seed: seed * 0.37, steps: this.reduce ? 18 : 30 }); if (vol) { this.put(vol); return vol; }   // a real volume where the browser can (gpufx.js), else this shell
     const Tn = T(), m = new Tn.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { k: { value: 0 }, s: { value: seed || 0 } },
       vertexShader: `uniform float k, s; varying vec3 vP; varying float vF; varying float vH; float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
         float n(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h(i), h(i+vec3(1,0,0)), f.x), mix(h(i+vec3(0,1,0)), h(i+vec3(1,1,0)), f.x), f.y), mix(mix(h(i+vec3(0,0,1)), h(i+vec3(1,0,1)), f.x), mix(h(i+vec3(0,1,1)), h(i+vec3(1,1,1)), f.x), f.y), f.z); }
@@ -89,7 +92,7 @@
   /* ---------- the shots ---------- */
   const flash = (f, v) => { S().burst = Math.max(S().burst || 0, f.reduce ? v * 0.14 : v); };
   const rock = (p, s, d) => { d = d || OUTW; S().asteroid({ x: p[0], y: p[1], z: p[2], dx: d[0], dy: d[1], dz: d[2], s }); };
-  const HARD = { over: 1, near: 1, sky: 1, hush: 1, rush: 1, impact: 1 };
+  const HARD = { bay: 1, over: 1, near: 1, sky: 1, hush: 1, rush: 1, impact: 1 };
   // The evacuation is filmed low over the night side, looking along the ground to the sunrise.
   const DAWN = 0.40;                                                      // how far past the edge of night the camera hangs
   function dawnSpot(turn) { const a = unit(cross(SUN, [0, 1, 0])), b = unit(cross(a, SUN)), r = [0, 1, 2].map(i => b[i] * Math.cos(turn) + a[i] * Math.sin(turn)); return unit(add(r, SUN, -DAWN)); }
@@ -102,6 +105,7 @@
       f.ball = [f.fire(3), f.fire(11), f.fire(23)]; f.ring = f.wave(0x8a5a34, 0, 0, 0); f.bits = [];
       for (let i = 0; i < 22; i++) { const m = f.rock(i + 60, rnd(0.8, 3.6), 0, 0, 0, 1); f.bits.push({ m, v: unit([rnd(-1, 1), rnd(-1, 1), rnd(0.1, 1.1)]), s: rnd(16, 62), r: rnd(-3, 3) }); }
     });
+    f.in('board', () => { f.field = f.boarding(); });
     f.in('exodus', () => { let best = 0, bd = -9; for (let i = 0; i < 24; i++) { const c = dawnSpot(i / 24 * TAU), l = c[1] * 0.2 + S().cityGlow(from(c, unit(add(SUN, c, -dot(SUN, c))), 0.16)); if (l > bd) { bd = l; best = c; } } f.c0 = best; f.fw = unit(add(SUN, best, -dot(SUN, best))); f.out = f.exodus(f.c0, f.fw, f.reduce ? 200 : 700); });
     f.in('loom', () => { f.threads = [0, 1, 2, 3, 4].map(() => f.beam(0x18b8ff, 4, 0x8ff0ff)); f.spark = f.glow(0xbff6ff, 26, 0, 0, 0, 0); });
     f.in('tug', () => { f.ray = f.beam(0x5ef0ff, 0.5); f.scan = f.wave(0x7dffb2, 0, 0, 0); f.rk = f.chunk('crust', 4.6, 9, 0, 0, 0); });
@@ -138,7 +142,7 @@
         const T1 = q.hit, k = seg(t, T1 - 0.95, T1), k2 = Math.max(0, k - 0.18), a = [62 + q.o[0], -20 + q.o[1], 330], b = [q.d[0] * R0, q.d[1] * R0, q.d[2] * R0 * 0.95 + 9 * T1], c = u => toW([0, 1, 2].map(j => lerp(a[j], b[j], u))), p = c(k), on = k > 0 && k < 1;
         q.p.position.set(...p); q.p.material.opacity = on ? 1 : 0; q.b.aim(c(k2), p, on ? 0.9 : 0); const z = seg(t, T1, T1 + (i < 8 ? 0.5 : 1.1)), w = c(1);
         q.fl.position.set(...from(w, OUTW, 6)); q.fl.material.opacity = z > 0 ? Math.pow(1 - z, 2) : 0; q.fl.scale.setScalar((i < 8 ? 46 : 330) * (0.35 + 0.65 * Math.sqrt(z)));
-        f.cue(T1, () => { if (i < 8) { score('hit', 0.8 + i * 0.05); f.sparks(w[0], w[1], w[2], 26, 0xffb060, 42, 3, 1); if (!f.reduce) S().shake(0.8); } else { kit.A.score && kit.A.score.cut(0.02); score('drop'); score('boom', 1.1); flash(f, 0.6); f.sparks(w[0], w[1], w[2], 240, 0xffa040, 120, 4.4, 2.6); if (!f.reduce) S().shake(7); } });
+        f.cue(T1, () => { if (i < 8) { score('hit', 0.8 + i * 0.05); S().fx() && S().fx().burst({ at: w, n: 420, speed: 64, life: 1.2, size: 0.9, dir: OUTW, cone: 0.35 }); if (!f.reduce) S().shake(0.8); } else { kit.A.score && kit.A.score.cut(0.02); score('drop'); score('boom', 1.1); flash(f, 0.6); S().fx() && S().fx().burst({ at: w, n: 9000, speed: 330, life: 4.2, size: 1.7, drag: 0.9, swirl: 30, src: 14, dir: OUTW, cone: 0.25 }); if (!f.reduce) S().shake(7); } });
       });
       const c0 = toW([0, 0, R0 + 32]); f.ball.forEach((b, i) => { b.position.set(...from(c0, SIDE, [0, -34, 30][i], UP, [0, 17, -14][i], OUTW, [0, -12, -4][i])); b.rotation.set(i, t * 0.12, i * 2); b.go(seg(t, 3.35 + i * 0.07, 6.5 + i * 0.25), lerp(20, [92, 70, 64][i], out(seg(t, 3.35, 5.4)))); });
       f.ring.position.set(...c0); f.ring.quaternion.setFromUnitVectors(new (T().Vector3)(0, 0, 1), new (T().Vector3)(...unit(from([0, 0, 0], OUTW, 1, UP, 0.5)))); f.ring.go(big * 1.6, 10, 330);
@@ -147,10 +151,22 @@
       if (t > 4.6 && t < 7) f.embers && !f.reduce && [0, 1, 2, 3].forEach(() => { const q = from(h, SIDE, rnd(-36, 36), UP, rnd(-36, 36), OUTW, 24); f.emit(q[0], q[1], q[2], OUTW[0] * 60 + rnd(-30, 30), OUTW[1] * 60 + rnd(-30, 30), OUTW[2] * 60 + rnd(-30, 30), 1.2, rnd(1, 3), kit.rgb(0xff8a38), 0.5); });
       f.lens(from(base, SIDE, -8 * io(t / 7)), from(H0, OUTW, 9 * t + go * 0.6), { fov: lerp(40, 32, io(seg(t, 0, 3.2))) + 24 * io(seg(t, 5, 6.7)), hand: 0.25 + 1.2 * bump(t, 3.3, 1.6) + 1.5 * io(seg(t, 5.4, 6.8)), roll: -0.05 + 0.1 * seg(t, 0, 7) });
     },
+    board(f, t) {   // running with them, then up over their heads to see how many there are
+      const B = f.field, V = 9.5; B.step(t); B.door(0, 1); f.cue(0, () => { S().asteroid(null); f.mus = S().kit().clock() + (f.id === 'trailer' ? 7.4 : 14.2); score('exodus', f.id === 'trailer' ? 7.4 : 14.2); }); f.cue(0.05, () => score('crowd', f.id === 'trailer' ? 3.3 : 5.2));
+      const k = io(seg(t, 1.5, 4.7)), x = -92 + V * Math.min(t, 1.5) + (1 - Math.exp(-0.9 * Math.max(0, t - 1.5))) / 0.9 * V, c = [x - 6 * k, lerp(2.7, 31, k), lerp(1.5, -20, k)];
+      B.crowd(t + 9, { from: -112, to: 104, cam: k < 0.35 ? [c[0], c[2]] : null, crew: [[-3, 18.5, -2.4], [-3, -18.5, 2.4], [24, 18, -1.9]] }); if (!f.reduce) B.steam(1);
+      f.lens(B.at(...c), B.at(lerp(30, 58, k), lerp(9.5, 47, k), lerp(-1, 7, k)), { fov: lerp(62, 58, k), hand: lerp(1.5, 0.2, k), roll: 0.03 * Math.sin(t * 2.1) * (1 - k) });
+    },
+    bay(f, t) {   // from inside: the last of them come up the ramp, with that thing burning in the sky behind
+      const B = f.field, shut = Math.pow(seg(t, 2.55, 4.0), 1.5); f.sets.board.visible = true; B.step(t + 5); B.door(shut, 0.16); f.cue(0, () => score('crowd', 2.8)); f.cue(2.45, () => score('door', 1.5));
+      B.crowd(t, { last: 2.75, n: 170, crew: [[33, 17.5, -2.2]] });
+      f.lens(B.at(lerp(98, 90, t / 4.2), lerp(23, 21.5, t / 4.2), -5), B.at(0, lerp(21, 25, io(t / 4)), lerp(-1, 3, io(t / 4))), { fov: lerp(52, 44, io(t / 4)), hand: 0.3 }); f.cue(4.0, () => { if (!f.reduce) S().shake(1.2); });
+    },
     exodus(f, t) {   // low over the last lit cities, with everyone rising past the camera into the sunrise
-      f.cue(0, () => { S().arkShow(true); S().loomShow(false); }); const c = f.c0, k = io(seg(t, 0, 8)), alt = lerp(5, 40, Math.pow(seg(t, 0, 8), 1.9)), dir = unit(add(c, f.fw, 0.12 * k)), p = dir.map(v => v * (110 + alt)), lift = lerp(0.02, 0.12, k);
-      const l = from(p, f.fw, 100, c, -16 + 100 * lift); f.out.go(t); f.cue(0, () => score('exodus', 8.2)); f.cue(4.7, () => S().earthCity(0));
-      f.lens(p, mix(l, ARK, 0.12 * k + 0.62 * io(seg(t, 4, 8))), { fov: lerp(58, 44, k), hand: 0.16, up: dir, roll: 0.06 * (1 - k) });
+      const E = 6.4; f.cue(0, () => { S().arkShow(true); S().loomShow(false); if (f.mus && f.mus - S().kit().clock() < 4) score('exodus', 6.6); });   // a slow voice can outlast the music, so it goes round again
+      const c = f.c0, k = io(seg(t, 0, E)), alt = lerp(5, 40, Math.pow(seg(t, 0, E), 1.9)), dir = unit(add(c, f.fw, 0.12 * k)), p = dir.map(v => v * (110 + alt)), lift = lerp(0.02, 0.12, k);
+      const l = from(p, f.fw, 100, c, -16 + 100 * lift); f.out.go(t * 1.2); f.cue(3.7, () => S().earthCity(0));
+      f.lens(p, mix(l, ARK, 0.12 * k + 0.62 * io(seg(t, 3.2, E))), { fov: lerp(58, 44, k), hand: 0.16, up: dir, roll: 0.06 * (1 - k) });
     },
     rush(f, t) {   // riding on its back
       f.cue(0, () => { score('drive', 3.75, 1.25); score('riser', 3.7, 1.1); }); const h = IN.map(v => v * lerp(1150, 620, t / 1.1)); rock(h, 2);
@@ -207,8 +223,11 @@
     },
   };
 
+  // Every shot has its own colour grade (cinema.js).
+  const LOOK = { over: 'fire', strike: 'fire', board: 'dusk', bay: 'dusk', exodus: 'dusk', rush: 'fire', near: 'moon', sky: 'fire', hush: 'hush', impact: 'fire', title: 'dusk' };
+  for (const k in shots) { const f0 = shots[k]; shots[k] = (f, t, dt) => { S().look = LOOK[k] || null; f0(f, t, dt); }; }
   const spec = { build, shots, hard: HARD };
-  const tidy = id => { const m = SG.Films[id], stop = m.stop; m.stop = x => { const s = kit.A && kit.A.score; stop(x); S().asteroid(null); S().guides(true); S().arkShow(true); S().loomShow(true); S().burst = Math.min(S().burst || 0, 0.4); document.querySelectorAll('#op-title').forEach(e => e.remove()); if (s) { s.off(); kit.A.startMusic('calm'); } }; };
+  const tidy = id => { const m = SG.Films[id], stop = m.stop; m.stop = x => { const s = kit.A && kit.A.score; stop(x); S().look = null; if (S().fx()) S().fx().clear(); S().asteroid(null); S().guides(true); S().arkShow(true); S().loomShow(true); S().burst = Math.min(S().burst || 0, 0.4); document.querySelectorAll('#op-title').forEach(e => e.remove()); if (s) { s.off(); kit.A.startMusic('calm'); } }; };
   story('intro', spec); tidy('intro');
   story('trailer', spec); tidy('trailer');
 })();

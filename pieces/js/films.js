@@ -176,7 +176,7 @@
   F.fadeCone = function (hex, k) {
     return this.own(new T.ShaderMaterial({ uniforms: { c: { value: new T.Color(hex) }, k: { value: k } }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
       vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'uniform vec3 c; uniform float k; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float a = pow(vU.y, 1.3) * pow(abs(dot(normalize(vN), normalize(vV))), 1.4) * k; gl_FragColor = vec4(c * a, 1.0); }' }));
+      fragmentShader: 'uniform vec3 c; uniform float k; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ float a = pow(max(vU.y, 0.0), 1.3) * pow(abs(dot(normalize(vN), normalize(vV))), 1.4) * k; gl_FragColor = vec4(c * a, 1.0); }' }));
   };
   /* A light beam between two points: b.aim([x,y,z], [x,y,z], opacity). */
   F.beam = function (hex, w, mid) {
@@ -1249,5 +1249,5 @@
     },
   });
   /* story.js builds the scenes between levels with the same tools. */
-  SG.FilmKit = { F, film, seg, io, out, inn, lerp, clamp, rnd, bump, rgb, Q, L, get X() { return X; }, get S() { return S; }, get A() { return A; }, get K() { return K; }, get T() { return T; } };
+  SG.FilmKit = { F, film, seg, io, out, inn, lerp, clamp, rnd, bump, rgb, Q, L, get X() { return X; }, get S() { return S; }, get A() { return A; }, get K() { return K; }, get T() { return T; }, get PR() { return PR; } };
 })();

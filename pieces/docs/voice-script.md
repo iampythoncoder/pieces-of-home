@@ -32,6 +32,7 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `oduya-1vnq97z` | Cutscene: l3_end | So the last job is the hardest one. We restart the heart of the world. |
 | `oduya-1ubch3e` | Cutscene: l4_start | Level four: the Core. This is the last one, Wren. |
 | `oduya-1ubf3ou` | Cutscene: l4_end | Two years ago I told everyone on this ship that we’d go home. I wasn’t sure it was true. Thank you, Wren. |
+| `oduya-1edivsq` | Puzzle intro: Into the Crack | You’re going right down the crack, Wren! The Loom has opened gates in there, and only the one shaped like your piece will let you through. Steer! |
 | `oduya-erd7yr` | Puzzle intro: The Council | The council can’t agree which region to restore next. Ask each of us what we need, then cross places off until one is left. |
 | `oduya-o90ia9` | Puzzle intro: Around the Back | That piece is falling away faster than your engine can go. So steal some speed. Fly into the glowing ring round the Moon, let it swing you behind, then steer out through the gate. |
 | `oduya-1i9ls29` | Puzzle intro: Rock Rhythm | Hear that beat? The rocks step on it. Stop at the lamps, wait for green, then fly straight across. Grab the piece and bring it back. |
@@ -64,8 +65,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 
 | File name | Where | Line |
 |---|---|---|
-| `reyes-dax8pj` | Cutscene: intro | Thirty giant pieces. But the core is still warm, and that glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home. |
-| `reyes-iyvfcm` | Cutscene: l1_start | One problem. The Loom can’t call anything home until it remembers what Earth looked like. So first, we wake it up. |
+| `reyes-1q6nigu` | Cutscene: intro | Thirty-two giant pieces. But the core is still warm, and that glowing net around it is the Loom. Bring a piece close, and the Loom pulls it home. |
+| `reyes-mlsbaw` | Cutscene: l1_start | Two pieces home already! But the Loom is working half asleep. It can’t call the islands in until it remembers what Earth looked like. So let’s wake it up. |
 | `reyes-6s7bgp` | Cutscene: l1_end | Low orbit is clear. But the impact threw other pieces all the way out to the Moon. |
 | `reyes-vmu1ql` | Cutscene: l2_start | Level two: the Moon. Out here, gravity, sunlight and magnets are your tools. |
 | `reyes-11jjqdk` | Cutscene: l2_end | The biggest pieces flew farthest: all the way out to the asteroid belt. |
@@ -76,9 +77,9 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | `reyes-1xt86xw` | Cutscene: l4_end | It’s turning. The iron is moving! Wren, look at the poles! |
 | `reyes-1g27mt4` | Cutscene: l4_end | Yes. That’s an aurora. It’s what a planet looks like when it can look after itself. |
 | `reyes-1qwi7k3` | Puzzle intro: City Lights | This is the Loom’s memory of Earth at night. Wake it up, and it can call the real pieces home. Draw one line of light through every cable. Don’t use any cable twice. |
-| `reyes-3zguc8` | Puzzle intro: Iceland | Iceland, in two pieces, and look: a geyser came along with it! The word geyser even comes from Iceland. Anything that slides over the vent gets blown the way it points. See if you can use that. |
+| `reyes-1mqesmd` | Puzzle intro: Iceland | Iceland, in two pieces, and look: a geyser came along with it! The word geyser even comes from Iceland. Fly into the vent and it blows you the way it points. Go for a ride! |
 | `reyes-gd6pbv` | Puzzle intro: The Long Wind | Here’s a true story, Wren. Every year, wind carries dust from the Sahara right across the Atlantic, and it feeds the Amazon rainforest. But these storms are in the way. Tap one to flip its spin, and bend the wind. |
-| `reyes-kkhttx` | Puzzle intro: Sri Lanka | Sri Lanka. A chain of sandbanks and low islands almost joins it to India, like stepping stones. One of those stones is floating here. It slides when you hit it, but it can also stop a piece in just the right place. |
+| `reyes-rdwmlw` | Puzzle intro: Sri Lanka | Sri Lanka. A chain of sandbanks and low islands almost joins it to India, like stepping stones. One of those stones is floating here. It can stop your tug in just the right place. Then switch to pull. |
 | `reyes-13itf7` | Puzzle intro: Japan | Boss puzzle: Japan. Four of Earth's plates meet here, so expect the ground to move. It's quiet now, but every weld wakes it up. Watch the glowing row. The lamps show when it's about to jolt, and which way. |
 | `reyes-unei8o` | Puzzle intro: Tasmania | Tasmania! It gets left off maps so often that people make jokes about it. One of its pieces is only an outline, so you can fly right through it. Press C to scan along your row and column, and it turns solid. Pick your moment. |
 | `reyes-16sh6nc` | Puzzle intro: Bend It | Click a pad to place a gravity beacon. It pulls the piece's path toward it. Bend the line through the gold chip and into the catcher, then press Launch. |
@@ -251,8 +252,9 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 | File name | Where | Line |
 |---|---|---|
 | `kessa-nawhh9` | Cutscene: l4_start | Every engineer I have checked your tug last night. Twice. Bring it back with some paint on it. |
-| `kessa-nfwtyl` | Puzzle intro: Iceland | The storm’s left us a gap. Iceland is in two pieces, and a geyser is still blowing between them. Anything that slides over the vent gets blown the way it points. Use it. |
-| `kessa-1hswh6p` | Puzzle intro: Iceland | The storm’s passed. Iceland is in two pieces, and a geyser is still blowing between them. Anything that slides over the vent gets blown the way it points. Use it. |
+| `kessa-pl2l0s` | Puzzle intro: Break It Out | There’s a piece of Earth stuck inside all that rock, and it’s parked in a cloud of old fuel tanks. You see where I’m going with this. Point, click, and stand clear. |
+| `kessa-1qd8r7k` | Puzzle intro: Iceland | The storm’s left us a gap. Iceland is in two pieces, and there’s a geyser still blowing beside them. Fly into the vent and it blows you the way it points. Go for a ride. |
+| `kessa-lp4cgk` | Puzzle intro: Iceland | The storm’s passed. Iceland is in two pieces, and there’s a geyser still blowing beside them. Fly into the vent and it blows you the way it points. Go for a ride. |
 | `kessa-16231jp` | Puzzle intro: Madagascar | Madagascar. I’ve added a brake to your tug. Press B, then an arrow, and you stop after exactly one square. Use it to park somewhere no wall would stop you. |
 | `kessa-1asosz7` | Film: iceland | And my archive is somewhere in the middle. In one piece, I hope. Unlike the island. |
 | `kessa-gdvtbc` | Film: iceland | The storm’s gone, Wren. My archive is still on that island. Let’s get it back in one piece. |
@@ -266,8 +268,8 @@ To make every line with an AI voice instead, run `node tools/make-voices.js` (se
 
 | File name | Where | Line |
 |---|---|---|
-| `tomas-1y4lzot` | Puzzle intro: Sri Lanka | The storm’s passed. Go gently with Sri Lanka, please. See that loose stepping stone? If a piece slides into it, the piece stops and the stone takes the knock. That could be handy. |
-| `tomas-1clmc8p` | Puzzle intro: Sri Lanka | The storm’s left us a gap. Go gently with Sri Lanka, please. See that loose stepping stone? If a piece slides into it, the piece stops and the stone takes the knock. That could be handy. |
+| `tomas-1ufe5xf` | Puzzle intro: Sri Lanka | The storm’s passed. Go gently with Sri Lanka, please. See that loose stepping stone? Fly up to it and it will stop you in just the right place. Then pull, don’t push. |
+| `tomas-p23kpb` | Puzzle intro: Sri Lanka | The storm’s left us a gap. Go gently with Sri Lanka, please. See that loose stepping stone? Fly up to it and it will stop you in just the right place. Then pull, don’t push. |
 | `tomas-enjwkc` | Puzzle intro: Madagascar | Madagascar. Our tug, the Plough, is flying with you. Press C and she holds the top piece still. Anything you knock into it stops dead against it. So hold it first, then start knocking. |
 | `tomas-9ki6u0` | Film: srilanka | We waited for this one, Wren. There’s a seed vault in those hills. Please, bring it home. |
 | `tomas-sw04f6` | Film: srilanka | There’s a seed vault in those hills. Four hundred people are waiting for what’s inside. |
